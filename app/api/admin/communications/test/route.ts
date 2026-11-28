@@ -4,6 +4,8 @@ import { sendEmail } from "@/app/lib/emailService";
 import { sendResultSMS } from "@/app/lib/resultDispatcher";
 import { getCommunicationServicesConfig } from "@/app/lib/platformConfig";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: NextRequest) {
   try {
     const admin = await getAdminSession(request);

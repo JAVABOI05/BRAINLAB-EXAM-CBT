@@ -3,6 +3,8 @@ import { getAdminSession } from "@/app/lib/adminAuth";
 import { adminHasPermission } from "@/app/lib/adminRoles";
 import { getSupabaseServerClient } from "@/app/lib/supabaseServer";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }

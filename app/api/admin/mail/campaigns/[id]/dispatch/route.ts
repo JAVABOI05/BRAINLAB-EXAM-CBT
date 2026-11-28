@@ -4,6 +4,8 @@ import { adminHasPermission } from "@/app/lib/adminRoles";
 import { getSupabaseServerClient } from "@/app/lib/supabaseServer";
 import { sendEmail, substituteTokens } from "@/app/lib/emailService";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(
   request: NextRequest,
   props: { params: Promise<{ id: string }> }

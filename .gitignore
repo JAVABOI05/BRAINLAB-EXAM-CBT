@@ -21,3 +21,5 @@ Clean-Vercel.ps1
 *.ps1
 .agents/
 artifacts/
+.vercel
+.env*

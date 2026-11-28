@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest, getSupabaseServerClient } from "../../lib/supabaseServer";
 import { canManageClassroom, resolveClassroomStaffAccess } from "../../lib/liveClassroom/authorization";
 
+export const dynamic = "force-dynamic";
+
 const ADMIN_ROLES = ["super_admin", "platform_admin"];
 
 async function isPlatformAdmin(supabase: any, userId: string) {
