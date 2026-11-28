@@ -4,6 +4,8 @@ import { adminHasPermission } from "@/app/lib/adminRoles";
 import { getSupabaseServerClient } from "@/app/lib/supabaseServer";
 import { getCommunicationServicesConfig } from "@/app/lib/platformConfig";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
   try {
     const admin = await getAdminSession(request);
