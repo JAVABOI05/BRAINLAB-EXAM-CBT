@@ -12,10 +12,6 @@ interface Announcement {
   link_label?: string;
 }
 
-const LEGACY_TUTORIAL_MESSAGE =
-  /welcome to brainlab academy/i.test("Welcome to BrainLab Academy") &&
-  /tutorials/i.test("For more details on our tutorials, send a message.");
-
 function isWhatsAppUrl(value?: string): boolean {
   if (!value) return false;
 
@@ -34,7 +30,6 @@ function isWhatsAppUrl(value?: string): boolean {
 
 function isLegacyTutorialAnnouncement(announcement: Announcement): boolean {
   return (
-    LEGACY_TUTORIAL_MESSAGE &&
     /welcome to brainlab academy/i.test(announcement.message) &&
     /tutorials/i.test(announcement.message) &&
     /send a message/i.test(announcement.message) &&
@@ -104,8 +99,7 @@ export default function GlobalAnnouncementBanner() {
     setDismissed(true);
   }
 
-  const isExternalLink =
-    !!linkUrl && /^https?:\/\//i.test(linkUrl);
+  const isExternalLink = !!linkUrl && /^https?:\/\//i.test(linkUrl);
 
   return (
     <aside
