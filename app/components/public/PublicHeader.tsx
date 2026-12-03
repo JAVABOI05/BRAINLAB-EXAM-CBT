@@ -392,7 +392,7 @@ export function PublicHeader() {
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle theme"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            className="active-press flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
           >
             {isDark ? (
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -409,7 +409,7 @@ export function PublicHeader() {
             onClick={() => setMobileDrawerOpen(!mobileDrawerOpen)}
             aria-expanded={mobileDrawerOpen}
             aria-label="Toggle mobile menu"
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 bl-focus-ring"
+            className="active-press flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 bl-focus-ring"
           >
             <svg
               className="h-6 w-6"
@@ -430,7 +430,7 @@ export function PublicHeader() {
 
       {/* Mobile Drawer */}
       {mobileDrawerOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-[var(--bl-color-surface)] px-4 py-6 shadow-xl dark:border-slate-800 animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="bl-drawer-enter md:hidden border-t border-slate-200 bg-[var(--bl-color-surface)] px-4 py-6 shadow-xl dark:border-slate-800">
           <nav className="flex flex-col space-y-2">
             {config.navigation.map((item) => (
               <div key={item.id} className="border-b border-slate-100 pb-2 dark:border-slate-800/60">
