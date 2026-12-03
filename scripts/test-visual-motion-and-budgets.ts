@@ -126,7 +126,7 @@ assert(
   "CBT question navigation uses the lightweight question-enter transition"
 );
 assert(
-  globalsContent.includes(".exam-question-transition {\\n    animation: none !important;"),
+  /@media \\(prefers-reduced-motion: reduce\\) \\{\\s*\\.exam-question-transition \\{\\s*animation: none !important;/.test(globalsContent),
   "CBT question transition explicitly disables animation for reduced-motion users"
 );
 
