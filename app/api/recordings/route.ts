@@ -8,12 +8,21 @@ export const dynamic = "force-dynamic";
 const ADMIN_ROLES = ["super_admin", "platform_admin"];
 
 async function isPlatformAdmin(supabase: any, userId: string) {
-  const { data } = await supabase
+  const { data: profile } = await supabase
     .from("admin_profiles")
     .select("role")
     .eq("user_id", userId)
     .maybeSingle();
-  return Boolean(data && ADMIN_ROLES.includes(data.role));
+  if (profile && ADMIN_ROLES.includes(profile.role)) {
+    return true;
+  }
+
+  const { data: legacyAdmin } = await supabase
+    .from("admin_users")
+    .select("role")
+    .eq("id", userId)
+    .maybeSingle();
+  return Boolean(legacyAdmin && ADMIN_ROLES.includes(legacyAdmin.role));
 }
 
 export async function GET(request: NextRequest) {
