@@ -174,6 +174,10 @@ export default function AssessmentRunnerPage() {
   // 5. Submit Attempt
   const submitAttempt = useCallback(async () => {
     if (!attemptId || !attemptToken) return;
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
     setPhase("submitting");
 
     try {

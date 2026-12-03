@@ -40,7 +40,8 @@
     "test:password": "npx tsx scripts/test-password-strength-and-seeding.ts",
     "test:community": "node scripts/test-community-phase1.cjs && node scripts/test-community-phase2.cjs && node scripts/test-community-phase3.cjs && node scripts/test-community-phase4.cjs && node scripts/test-community-phase5.cjs && node scripts/test-cohort-instructor-studio.cjs",
     "test:cohort:studio": "node scripts/test-cohort-instructor-studio.cjs",
-    "test:learning-assessment-security": "npx tsx scripts/test-learning-assessment-security.ts"
+    "test:learning-assessment-security": "npx tsx scripts/test-learning-assessment-security.ts",
+    "test:assessment-scheduling": "npx tsx scripts/test-assessment-scheduling-security.ts"
   },
   "dependencies": {
     "@google/genai": "^2.30.0",
