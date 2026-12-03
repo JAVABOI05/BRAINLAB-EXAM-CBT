@@ -120,6 +120,23 @@ assert(
   globalsContent.includes("animation-duration: 0.01ms !important") || globalsContent.includes("animation: none !important"),
   "Reduced-motion completely neutralizes animations to prevent disorientation or nausea"
 );
+assert(
+  globalsContent.includes("@keyframes bl-exam-question-enter") &&
+    globalsContent.includes(".exam-question-transition"),
+  "CBT question navigation uses the lightweight question-enter transition"
+);
+assert(
+  globalsContent.includes(".exam-question-transition {\\n    animation: none !important;"),
+  "CBT question transition explicitly disables animation for reduced-motion users"
+);
+
+const examPagePath = path.join(rootDir, "app/exam/page.tsx");
+assert(fs.existsSync(examPagePath), "CBT exam page exists");
+const examPageContent = fs.readFileSync(examPagePath, "utf8");
+assert(
+  (examPageContent.match(/key={currentIndex} className="exam-soft-card exam-question-transition/g) || []).length === 2,
+  "Both CBT question layouts remount only the question panel when the question index changes"
+);
 
 // ---------------------------------------------------------------------------
 // 4. THREE.JS ISOLATION & VIDEO POLICIES
