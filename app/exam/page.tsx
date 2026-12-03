@@ -1415,7 +1415,7 @@ export default function ExamPage() {
 
                 {/* Right Column: Question & Options */}
                 <div className="lg:col-span-6 xl:col-span-5 flex flex-col">
-                  <div className="exam-soft-card mb-6 p-5">
+                  <div key={currentIndex} className="exam-soft-card exam-question-transition mb-6 p-5">
                     <p className="exam-question-text">
                       {currentIndex + 1}. {cleanQuestionText(currentQuestion.question)}
                     </p>
@@ -1531,7 +1531,7 @@ export default function ExamPage() {
               </div>
             ) : (
               <>
-                <div className="exam-soft-card mb-6 p-5">
+                <div key={currentIndex} className="exam-soft-card exam-question-transition mb-6 p-5">
                   <p className="exam-question-text">
                     {currentIndex + 1}. {cleanQuestionText(currentQuestion.question)}
                   </p>
