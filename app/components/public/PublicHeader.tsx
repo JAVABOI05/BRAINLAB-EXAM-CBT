@@ -294,7 +294,7 @@ export function PublicHeader() {
                   {/* Dropdown Panel */}
                   {isOpen && (
                     <div
-                      className="absolute left-0 mt-1 w-80 rounded-2xl border border-slate-200/90 bg-[var(--bl-color-surface)] p-2 shadow-xl dark:border-slate-800 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+                      className="bl-drawer-enter absolute left-0 mt-1 w-80 rounded-2xl border border-slate-200/90 bg-[var(--bl-color-surface)] p-2 shadow-xl dark:border-slate-800 z-50"
                       role="menu"
                     >
                       {item.dropdown?.map((sub) => (
