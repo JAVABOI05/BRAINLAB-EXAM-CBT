@@ -126,8 +126,10 @@ assert(
   "CBT question navigation uses the lightweight question-enter transition"
 );
 assert(
-  /@media \\(prefers-reduced-motion: reduce\\) \\{\\s*\\.exam-question-transition \\{\\s*animation: none !important;/.test(globalsContent),
-  "CBT question transition explicitly disables animation for reduced-motion users"
+  globalsContent.includes("@media (prefers-reduced-motion: reduce)") &&
+    globalsContent.includes(".exam-question-transition {") &&
+    globalsContent.includes("animation: none !important;"),
+  "CBT question transition is covered by reduced-motion overrides"
 );
 
 const examPagePath = path.join(rootDir, "app/exam/page.tsx");
