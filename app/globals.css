@@ -297,6 +297,31 @@ button:disabled,
   letter-spacing: 0.05em;
 }
 
+/* Question changes use a short, low-distance transition. The question index is
+   the React key so only the content panel remounts; exam state and timer stay put. */
+@keyframes bl-exam-question-enter {
+  from {
+    opacity: 0.72;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.exam-question-transition {
+  animation: bl-exam-question-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exam-question-transition {
+    animation: none !important;
+    will-change: auto;
+  }
+}
+
 .exam-question-text {
   font-size: 1.15rem;
   line-height: 1.9;
