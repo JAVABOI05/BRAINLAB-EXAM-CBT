@@ -226,7 +226,7 @@ export default function DailyLearningFeedWidget() {
 
   if (loading) {
     return (
-      <div className="rounded-3xl border border-indigo-100/80 bg-white/60 p-6 shadow-xs animate-pulse dark:border-white/[0.08] dark:bg-[#070D18]/60">
+      <div className="rounded-3xl border border-indigo-100/80 bg-white/60 p-6 shadow-xs bl-skeleton-shimmer dark:border-white/[0.08] dark:bg-[#070D18]/60">
         <div className="h-4 w-48 bg-slate-200 rounded dark:bg-slate-800" />
         <div className="mt-4 h-20 bg-slate-100 rounded-2xl dark:bg-slate-800/50" />
       </div>
@@ -270,7 +270,7 @@ export default function DailyLearningFeedWidget() {
         <div
           role="status"
           aria-live="polite"
-          className={`mt-4 rounded-xl p-3 text-xs font-bold transition flex items-center justify-between ${
+          className={`bl-drawer-enter mt-4 rounded-xl p-3 text-xs font-bold transition flex items-center justify-between ${
             feedback.type === "success"
               ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
               : "bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
@@ -297,7 +297,7 @@ export default function DailyLearningFeedWidget() {
             feed.today_assessments.map((a) => (
               <div
                 key={a.id}
-                className="rounded-2xl border border-indigo-200/80 bg-white/95 p-4 shadow-xs dark:border-white/[0.08] dark:bg-[#0E172A]/90 flex items-center justify-between gap-3 hover:border-indigo-400 transition"
+                className="bl-card-lift rounded-2xl border border-indigo-200/80 bg-white/95 p-4 shadow-xs dark:border-white/[0.08] dark:bg-[#0E172A]/90 flex items-center justify-between gap-3 hover:border-indigo-400"
               >
                 <div>
                   <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-black uppercase text-blue-800 dark:bg-blue-950/80 dark:text-cyan-300 border border-blue-200 dark:border-blue-800/60">
@@ -351,7 +351,7 @@ export default function DailyLearningFeedWidget() {
               return (
                 <div
                   key={quest.id}
-                  className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 dark:border-white/[0.08] dark:bg-[#0E172A]/90 shadow-xs"
+                  className="bl-card-lift rounded-2xl border border-slate-200/80 bg-white/95 p-4 dark:border-white/[0.08] dark:bg-[#0E172A]/90 shadow-xs"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -375,7 +375,7 @@ export default function DailyLearningFeedWidget() {
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/[0.08]">
                         <div
-                          className="h-full bg-gradient-to-r from-blue-600 to-indigo-500 transition-all duration-300 rounded-full"
+                          className="bl-progress-fill h-full bg-gradient-to-r from-blue-600 to-indigo-500 rounded-full"
                           style={{ width: `${percent}%` }}
                         />
                       </div>

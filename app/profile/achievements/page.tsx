@@ -566,7 +566,7 @@ export default function AchievementsPage() {
 
           {notice && (
             <div
-              className={`mb-6 rounded-2xl p-4 text-xs font-bold ${
+              className={`bl-drawer-enter mb-6 rounded-2xl p-4 text-xs font-bold ${
                 notice.type === "success"
                   ? "border border-emerald-300 bg-emerald-50 text-emerald-900"
                   : "border border-rose-300 bg-rose-50 text-rose-900"
@@ -596,7 +596,7 @@ export default function AchievementsPage() {
                 {/* Progress bar */}
                 <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-white/20">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-500"
+                    className="bl-progress-fill h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500"
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
@@ -705,7 +705,7 @@ export default function AchievementsPage() {
                   return (
                     <div
                       key={badge.id}
-                      className={`relative flex flex-col justify-between rounded-2xl border p-5 transition-all ${
+                      className={`bl-card-lift relative flex flex-col justify-between rounded-2xl border p-5 ${
                         isEarned
                           ? `${rarityStyle} shadow-sm hover:shadow-md`
                           : "border-slate-200 bg-white/70 opacity-60 hover:opacity-80"

@@ -61,7 +61,7 @@ export default function UserBadges({
   if (loading) {
     return (
       <span className={`inline-flex items-center gap-1 ${className}`}>
-        <span className="h-4 w-4 animate-pulse rounded-full bg-slate-200" />
+        <span className="h-4 w-4 bl-skeleton-shimmer rounded-full bg-slate-200" />
       </span>
     );
   }
@@ -89,10 +89,10 @@ export default function UserBadges({
             onMouseLeave={() => interactive && setActiveTooltip(null)}
           >
             <span
-              className={`inline-flex items-center justify-center rounded-full border transition-transform duration-150 hover:scale-110 ${SIZE_MAP[size]} ${rarityClass} ${
+              className={`bl-achievement-badge inline-flex items-center justify-center rounded-full border ${SIZE_MAP[size]} ${rarityClass} ${
                 isGlowing ? "ring-2 ring-amber-300 ring-offset-1" : ""
               } ${hasFlame ? "ring-2 ring-red-400 ring-offset-1" : ""} ${
-                hasSparkle ? "ring-2 ring-purple-300 ring-offset-1 animate-pulse" : ""
+                hasSparkle ? "ring-2 ring-purple-300 ring-offset-1 motion-safe:animate-pulse" : ""
               }`}
               title={`${b.name} (${b.rarity})`}
             >
@@ -103,7 +103,7 @@ export default function UserBadges({
             {interactive && activeTooltip === b.badge_id && (
               <span
                 role="tooltip"
-                className="absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-medium text-white shadow-lg pointer-events-none transition-opacity duration-150"
+                className="bl-drawer-enter absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-medium text-white shadow-lg pointer-events-none"
               >
                 <span className="font-bold text-amber-300">{b.name}</span>
                 <span className="mx-1 text-slate-400">·</span>

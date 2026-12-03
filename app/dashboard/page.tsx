@@ -381,17 +381,17 @@ export default function LearnerDashboardPage() {
       <main id="main" className="min-h-[70vh] max-w-5xl mx-auto px-5 py-12 space-y-8 animate-fade-in-up">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="space-y-2">
-            <div className="h-4 w-32 rounded-full bg-slate-200 animate-pulse" />
-            <div className="h-8 w-64 rounded-xl bg-slate-200 animate-pulse" />
+            <div className="h-4 w-32 rounded-full bg-slate-200 bl-skeleton-shimmer" />
+            <div className="h-8 w-64 rounded-xl bg-slate-200 bl-skeleton-shimmer" />
           </div>
-          <div className="h-10 w-28 rounded-full bg-slate-200 animate-pulse" />
+          <div className="h-10 w-28 rounded-full bg-slate-200 bl-skeleton-shimmer" />
         </div>
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="h-4 w-44 rounded-full bg-slate-200 mb-4 animate-pulse" />
+          <div className="h-4 w-44 rounded-full bg-slate-200 mb-4 bl-skeleton-shimmer" />
           <StatsSkeleton count={4} />
         </div>
         <div className="space-y-3">
-          <div className="h-4 w-40 rounded-full bg-slate-200 animate-pulse" />
+          <div className="h-4 w-40 rounded-full bg-slate-200 bl-skeleton-shimmer" />
           <CardSkeleton count={3} />
         </div>
       </main>
@@ -1119,10 +1119,10 @@ export default function LearnerDashboardPage() {
             </p>
           </div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {spaces.map((space) => (
+            {spaces.map((space, idx) => (
               <article
                 key={space.href}
-                className={`group relative overflow-hidden flex min-h-[285px] flex-col justify-between rounded-[2rem] border ${space.border} bg-gradient-to-br ${space.gradient} bg-white dark:bg-[#091021] p-6 shadow-xs transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl ${space.hoverShadow}`}
+                className={`group relative overflow-hidden flex min-h-[285px] flex-col justify-between rounded-[2rem] border ${space.border} bg-gradient-to-br ${space.gradient} bg-white dark:bg-[#091021] p-6 shadow-xs bl-card-lift animate-bl-fade-up bl-stagger-${(idx % 4) + 1} hover:shadow-xl ${space.hoverShadow}`}
               >
                 <div>
                   <div className="flex items-center justify-between">

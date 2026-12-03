@@ -8,7 +8,7 @@ export function CardSkeleton({ count = 1 }: { count?: number }) {
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs animate-pulse"
+          className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs bl-skeleton-shimmer"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="h-4 w-20 rounded-full bg-slate-200" />
@@ -35,7 +35,7 @@ export function ListSkeleton({ count = 4 }: { count?: number }) {
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs flex items-center gap-3 animate-pulse"
+          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs flex items-center gap-3 bl-skeleton-shimmer"
         >
           <div className="h-10 w-10 shrink-0 rounded-2xl bg-slate-200" />
           <div className="flex-1 min-w-0 space-y-2">
@@ -55,7 +55,7 @@ export function StatsSkeleton({ count = 4 }: { count?: number }) {
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 animate-pulse"
+          className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 bl-skeleton-shimmer"
         >
           <div className="h-3 w-24 rounded-full bg-slate-200" />
           <div className="mt-3 h-8 w-16 rounded-xl bg-slate-300" />
@@ -68,9 +68,9 @@ export function StatsSkeleton({ count = 4 }: { count?: number }) {
 
 export function AiResponseSkeleton() {
   return (
-    <div className="space-y-3 p-4 rounded-2xl border border-blue-100 bg-blue-50/30 animate-pulse">
+    <div className="space-y-3 p-4 rounded-2xl border border-blue-100 bg-blue-50/30 bl-skeleton-shimmer">
       <div className="flex items-center gap-2">
-        <span className="h-2.5 w-2.5 rounded-full bg-blue-500 animate-ping" />
+        <span className="h-2.5 w-2.5 rounded-full bg-blue-500 motion-safe:animate-ping" />
         <div className="h-3.5 w-36 rounded-full bg-blue-200" />
       </div>
       <div className="space-y-2 pt-2">
