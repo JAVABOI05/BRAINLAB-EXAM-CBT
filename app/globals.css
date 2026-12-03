@@ -297,6 +297,31 @@ button:disabled,
   letter-spacing: 0.05em;
 }
 
+/* Question changes use a short, low-distance transition. The question index is
+   the React key so only the content panel remounts; exam state and timer stay put. */
+@keyframes bl-exam-question-enter {
+  from {
+    opacity: 0.72;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.exam-question-transition {
+  animation: bl-exam-question-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exam-question-transition {
+    animation: none !important;
+    will-change: auto;
+  }
+}
+
 .exam-question-text {
   font-size: 1.15rem;
   line-height: 1.9;
@@ -1627,6 +1652,10 @@ button:disabled,
   animation: bl-pulse-subtle 2s ease-in-out infinite;
 }
 
+.animate-fade-in-up {
+  animation: bl-fade-up var(--bl-duration-normal) var(--bl-ease) both;
+}
+
 .bl-stagger-1 {
   animation-delay: 50ms;
 }
@@ -1643,17 +1672,94 @@ button:disabled,
   animation-delay: 200ms;
 }
 
-/* Interactive Feedback Micro-Interactions */
+/* Interactive Feedback Micro-Interactions (touch-safe for Android & low-end devices) */
 .bl-interactive-hover {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--bl-duration-fast) var(--bl-ease), box-shadow var(--bl-duration-fast) var(--bl-ease);
 }
 
-.bl-interactive-hover:hover {
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .bl-interactive-hover:hover {
+    transform: translateY(-2px);
+  }
 }
 
 .bl-interactive-hover:active {
   transform: scale(0.98);
+}
+
+.bl-card-lift,
+.hover-lift {
+  transition: transform var(--bl-duration-fast) var(--bl-ease),
+              box-shadow var(--bl-duration-fast) var(--bl-ease),
+              border-color var(--bl-duration-fast) var(--bl-ease);
+}
+
+@media (hover: hover) {
+  .bl-card-lift:hover,
+  .hover-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.bl-card-lift:active,
+.hover-lift:active,
+.active-press:active {
+  transform: scale(0.98);
+}
+
+.active-press {
+  transition: transform var(--bl-duration-instant) var(--bl-ease);
+}
+
+/* Lightweight Mobile Drawer & Dropdown Entrance */
+@keyframes bl-drawer-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bl-drawer-enter {
+  animation: bl-drawer-enter var(--bl-duration-fast) var(--bl-ease) both;
+}
+
+/* Progress Bar & Achievement Micro-Interactions */
+.bl-progress-fill {
+  transition: width var(--bl-duration-slow) var(--bl-ease),
+              transform var(--bl-duration-slow) var(--bl-ease);
+}
+
+.bl-achievement-badge {
+  transition: transform var(--bl-duration-fast) var(--bl-ease),
+              box-shadow var(--bl-duration-fast) var(--bl-ease);
+}
+
+@media (hover: hover) {
+  .bl-achievement-badge:hover {
+    transform: scale(1.08);
+  }
+}
+
+.bl-achievement-badge:active {
+  transform: scale(0.96);
+}
+
+/* Low-end-friendly Skeleton Loading Pulse (opacity-only, no gradient repaint) */
+@keyframes bl-skeleton-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.bl-skeleton-shimmer {
+  animation: bl-skeleton-pulse 1.6s ease-in-out infinite;
 }
 
 /* 3D Showcase Card Motion & Perspective */
@@ -1742,6 +1848,17 @@ button:disabled,
   }
   .bl-interactive-hover:hover,
   .bl-interactive-hover:active,
+  .bl-card-lift:hover,
+  .bl-card-lift:active,
+  .hover-lift:hover,
+  .hover-lift:active,
+  .active-press:active,
+  .bl-achievement-badge:hover,
+  .bl-achievement-badge:active,
+  .bl-drawer-enter,
+  .bl-progress-fill,
+  .bl-skeleton-shimmer,
+  .animate-fade-in-up,
   .animate-bl-float-3d,
   .bl-3d-card-stage,
   .bl-3d-card-right:hover,

@@ -359,7 +359,7 @@ export default function StudentPortalShell({ children }: { children: React.React
                 </button>
 
                 {userDropdownOpen && (
-                  <div className="absolute right-0 mt-2.5 w-72 rounded-3xl border border-slate-200/90 bg-white/98 p-3 text-xs shadow-2xl backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#0B132B]/98 z-50 animate-in fade-in slide-in-from-top-2">
+                  <div className="bl-drawer-enter absolute right-0 mt-2.5 w-72 rounded-3xl border border-slate-200/90 bg-white/98 p-3 text-xs shadow-2xl backdrop-blur-xl dark:border-white/[0.1] dark:bg-[#0B132B]/98 z-50">
                     {/* Modern Profile Header */}
                     <div className="rounded-2xl border border-slate-100 bg-gradient-to-br from-slate-50 to-blue-50/40 p-3.5 dark:border-white/[0.06] dark:from-slate-900/80 dark:to-blue-950/30">
                       <div className="flex items-center gap-3">
@@ -570,7 +570,7 @@ export default function StudentPortalShell({ children }: { children: React.React
 
           {/* Mobile Navigation Drawer with Uniform Dimensions */}
           {mobileMenuOpen && (
-            <div className="border-t border-slate-200/80 bg-white/95 px-4 py-3.5 dark:border-white/[0.08] dark:bg-[#070D18]/95 backdrop-blur-xl lg:hidden animate-in fade-in">
+            <div className="bl-drawer-enter border-t border-slate-200/80 bg-white/95 px-4 py-3.5 dark:border-white/[0.08] dark:bg-[#070D18]/95 backdrop-blur-xl lg:hidden">
               <div className="grid grid-cols-2 gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
                 {STUDENT_NAV_LINKS.map((link) => {
                   const isActive =
@@ -583,7 +583,7 @@ export default function StudentPortalShell({ children }: { children: React.React
                       key={link.href}
                       href={link.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`h-12 w-full flex items-center gap-2.5 rounded-xl px-3 border transition active:scale-98 ${
+                      className={`active-press h-12 w-full flex items-center gap-2.5 rounded-xl px-3 border transition ${
                         isActive
                           ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-800 dark:bg-cyan-400/15 dark:text-cyan-300 dark:border-cyan-500/40 font-black shadow-xs"
                           : "border-slate-200/80 bg-slate-50/70 text-slate-700 hover:bg-slate-100 dark:border-white/[0.06] dark:bg-white/[0.03] dark:text-slate-300 dark:hover:bg-white/[0.06] font-bold"

@@ -120,6 +120,84 @@ assert(
   globalsContent.includes("animation-duration: 0.01ms !important") || globalsContent.includes("animation: none !important"),
   "Reduced-motion completely neutralizes animations to prevent disorientation or nausea"
 );
+assert(
+  globalsContent.includes("@keyframes bl-exam-question-enter") &&
+    globalsContent.includes(".exam-question-transition"),
+  "CBT question navigation uses the lightweight question-enter transition"
+);
+assert(
+  globalsContent.includes("@media (prefers-reduced-motion: reduce)") &&
+    globalsContent.includes(".exam-question-transition {") &&
+    globalsContent.includes("animation: none !important;"),
+  "CBT question transition is covered by reduced-motion overrides"
+);
+
+const examPagePath = path.join(rootDir, "app/exam/page.tsx");
+assert(fs.existsSync(examPagePath), "CBT exam page exists");
+const examPageContent = fs.readFileSync(examPagePath, "utf8");
+assert(
+  (examPageContent.match(/key={currentIndex} className="exam-soft-card exam-question-transition/g) || []).length === 2,
+  "Both CBT question layouts remount only the question panel when the question index changes"
+);
+
+// Dashboard, Navigation, Progress, Achievements & Public Micro-Interactions
+assert(
+  globalsContent.includes(".bl-card-lift") &&
+    globalsContent.includes(".active-press") &&
+    globalsContent.includes(".bl-drawer-enter") &&
+    globalsContent.includes(".bl-progress-fill") &&
+    globalsContent.includes(".bl-achievement-badge") &&
+    globalsContent.includes(".bl-skeleton-shimmer"),
+  "Defines mobile-safe motion primitives for dashboard cards, drawers, progress, achievements, and skeletons"
+);
+assert(
+  globalsContent.includes(".bl-drawer-enter,") &&
+    globalsContent.includes(".bl-progress-fill,") &&
+    globalsContent.includes(".bl-skeleton-shimmer,"),
+  "All dashboard and drawer motion primitives are neutralized inside prefers-reduced-motion"
+);
+
+const portalShellPath = path.join(rootDir, "app/dashboard/StudentPortalShell.tsx");
+const portalShellContent = fs.readFileSync(portalShellPath, "utf8");
+assert(
+  portalShellContent.includes("bl-drawer-enter") && !portalShellContent.includes("animate-in fade-in"),
+  "StudentPortalShell uses bl-drawer-enter instead of undefined animate-in classes"
+);
+
+const publicHeaderPath = path.join(rootDir, "app/components/public/PublicHeader.tsx");
+const publicHeaderContent = fs.readFileSync(publicHeaderPath, "utf8");
+assert(
+  publicHeaderContent.includes("bl-drawer-enter") && !publicHeaderContent.includes("animate-in fade-in"),
+  "PublicHeader mobile drawer uses bl-drawer-enter instead of undefined animate-in classes"
+);
+
+const skeletonPath = path.join(rootDir, "app/components/SkeletonLoader.tsx");
+const skeletonContent = fs.readFileSync(skeletonPath, "utf8");
+assert(
+  skeletonContent.includes("bl-skeleton-shimmer") && skeletonContent.includes("motion-safe:animate-ping"),
+  "SkeletonLoader uses low-end-friendly shimmer and reduced-motion-safe indicators"
+);
+
+const feedWidgetPath = path.join(rootDir, "app/components/dashboard/DailyLearningFeedWidget.tsx");
+const feedWidgetContent = fs.readFileSync(feedWidgetPath, "utf8");
+assert(
+  feedWidgetContent.includes("bl-progress-fill") && feedWidgetContent.includes("bl-drawer-enter"),
+  "DailyLearningFeedWidget animates quest progress bars and feedback banners cleanly"
+);
+
+const badgesPath = path.join(rootDir, "app/components/UserBadges.tsx");
+const badgesContent = fs.readFileSync(badgesPath, "utf8");
+assert(
+  badgesContent.includes("bl-achievement-badge") && badgesContent.includes("motion-safe:animate-pulse"),
+  "UserBadges uses tactile achievement badge micro-interactions with reduced-motion safety"
+);
+
+const dashboardPath = path.join(rootDir, "app/dashboard/page.tsx");
+const dashboardContent = fs.readFileSync(dashboardPath, "utf8");
+assert(
+  dashboardContent.includes("bl-card-lift") && dashboardContent.includes("bl-skeleton-shimmer"),
+  "Student dashboard uses bl-card-lift and reduced-motion-safe skeleton loading"
+);
 
 // ---------------------------------------------------------------------------
 // 4. THREE.JS ISOLATION & VIDEO POLICIES

@@ -173,13 +173,13 @@ export function HomeProductShowcase() {
             Story: Concept Breakdown & Socratic Step-by-Step Factoring
             Style: Crisp Elevated White Card on Desktop & Mobile
         ------------------------------------------------------------- */}
-        <div className="relative rounded-2xl sm:rounded-3xl lg:rounded-[2.5rem] border-2 border-slate-200 bg-white shadow-md dark:border-slate-800 dark:bg-gradient-to-br dark:from-[#060D24] dark:via-[#09153A] dark:to-[#050C1F] overflow-hidden transition-all duration-300 hover:border-blue-500/50">
+        <div className="bl-card-lift relative rounded-2xl sm:rounded-3xl lg:rounded-[2.5rem] border-2 border-slate-200 bg-white shadow-md dark:border-slate-800 dark:bg-gradient-to-br dark:from-[#060D24] dark:via-[#09153A] dark:to-[#050C1F] overflow-hidden hover:border-blue-500/50">
           <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-blue-500/40 dark:via-cyan-400/40 to-transparent pointer-events-none" aria-hidden="true" />
           <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-0 lg:min-h-[440px]">
             {/* Left: Text Column */}
             <div className="lg:col-span-6 p-4 sm:p-8 lg:p-10 text-slate-900 dark:text-white flex flex-col justify-center space-y-3 sm:space-y-4 text-left relative z-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300 bg-emerald-50 px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300 self-start">
-                <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
+                <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 motion-safe:animate-pulse" />
                 <span>01 &bull; 24/7 AI STUDY STUDIO</span>
               </div>
 
@@ -215,7 +215,7 @@ export function HomeProductShowcase() {
               <div className="pt-2">
                 <Link
                   href="/products/ai-learning"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition-all group min-h-[44px]"
+                  className="active-press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xs transition-all group min-h-[44px]"
                 >
                   <span>Explore AI Study Studio</span>
                   <span className="transition-transform group-hover:translate-x-1" aria-hidden="true">&rarr;</span>
