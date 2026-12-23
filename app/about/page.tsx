@@ -598,6 +598,21 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+    
+      <section className="border-t border-slate-200 bg-white py-16 dark:border-slate-800 dark:bg-[#0a152b]">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-blue-700 dark:text-cyan-400">Our people &amp; origins</p>
+          <h2 className="mt-3 text-3xl font-black text-slate-950 dark:text-white">The people and story behind BrainLab Academy</h2>
+          <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-600 dark:text-slate-300">
+            BrainLab Academy began as a tutorial initiative in 2025 before expanding into a dedicated EdTech platform. Read the history and learn about the people who originated and developed the platform.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href="/our-story" className="rounded-xl bg-[#1356E8] px-5 py-3 text-sm font-bold text-white hover:bg-blue-700">Our story</Link>
+            <Link href="/founder/medic-phoenix" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800">Medic Phoenix</Link>
+            <Link href="/development-team" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800">Development team</Link>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }
