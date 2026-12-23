@@ -443,6 +443,10 @@ export default function CBTExamPortalPage() {
       })
     );
 
+    // Keep the legacy cache aligned with the explicit candidate access decision.
+    if (codeToUse) localStorage.setItem("access_code", codeToUse);
+    else localStorage.removeItem("access_code");
+
     // Persist subjects globally so candidate combination stays in sync everywhere
     localStorage.setItem("candidate_subjects", JSON.stringify(selectedSubjects));
 
