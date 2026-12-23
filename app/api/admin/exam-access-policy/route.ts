@@ -37,11 +37,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "invalid_setting", message: "Only supported boolean exam access settings can be changed." }, { status: 400 });
     }
 
-    // Permission is checked above using the caller's JWT. The service client
-    // performs the narrowly allow-listed write so RLS cannot silently return
-    // zero updated rows to an otherwise-authorized administrator.
-    const serviceClient = getSupabaseServerClient();
-    const { error: saveError } = await serviceClient
+    // Use the same verified administrator JWT that passed the permission
+    // check. The exam_config RLS policies explicitly allow authenticated
+    // administrators with cbt.config.manage to insert/update these rows.
+    // This avoids relying on a service-role environment variable that may
+    // fall back to the anon key in getSupabaseServerClient().
+    const { error: saveError } = await permissionClient
       .from("exam_config")
       .upsert(
         { config_key: key, config_value: value, updated_at: new Date().toISOString() },
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
 
     // Read the value back from Postgres before reporting success. This prevents
     // the admin UI from treating an unpersisted setting as saved.
-    const { data: savedRow, error: verifyError } = await serviceClient
+    const { data: savedRow, error: verifyError } = await permissionClient
       .from("exam_config")
       .select("config_key, config_value, updated_at")
       .eq("config_key", key)
