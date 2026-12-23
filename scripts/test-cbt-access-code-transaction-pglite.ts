@@ -183,7 +183,10 @@ const checks: string[] = [];
 try {
   assert.match(routeSource, /persistSnapshot:\s*false/);
   assert.match(routeSource, /await freezeAttemptSnapshot\(/);
+  assert.match(routeSource, /create_exam_session_and_consume_code/);
+  assert.doesNotMatch(routeSource, /mark_access_code_used/);
   assert.doesNotMatch(routeSource, /STAGING-MASTER-TEST-001/);
+  assert.match(routeSource, /const cleanCode = accessCodeRequired \? suppliedCode : ""/);
   assert.match(engineSource, /persistSnapshot\?: boolean/);
   assert.match(engineSource, /options\.persistSnapshot === false/);
   checks.push("route defers snapshot persistence until the actual session exists and has no hard-coded staging master code");
