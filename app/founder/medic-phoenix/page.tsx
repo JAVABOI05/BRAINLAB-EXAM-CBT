@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { Metadata } from "next";
 
 const siteUrl = "https://www.brainlabacademy.com.ng";
@@ -53,7 +54,8 @@ export default function MedicPhoenixProfilePage() {
       />
 
       <section className="border-b border-slate-200 bg-white py-20 dark:border-slate-800 dark:bg-[#0a152b] sm:py-28">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+        <div className="mx-auto grid max-w-5xl items-center gap-10 px-4 sm:px-6 md:grid-cols-[1fr_240px]">
+          <div>
           <p className="text-xs font-black uppercase tracking-[0.18em] text-blue-700 dark:text-cyan-400">
             BrainLab Academy · Founding EdTech vision
           </p>
@@ -70,6 +72,16 @@ export default function MedicPhoenixProfilePage() {
             <span className="rounded-full bg-blue-50 px-3 py-2 text-blue-800 dark:bg-blue-950/60 dark:text-cyan-200">Medicine and Surgery</span>
             <span className="rounded-full bg-blue-50 px-3 py-2 text-blue-800 dark:bg-blue-950/60 dark:text-cyan-200">Educational Innovation</span>
             <span className="rounded-full bg-blue-50 px-3 py-2 text-blue-800 dark:bg-blue-950/60 dark:text-cyan-200">Science Education</span>
+          </div>
+          <div className="mx-auto w-full max-w-[240px] overflow-hidden rounded-3xl border border-slate-200 shadow-xl dark:border-slate-700">
+            <Image
+              src="/images/medic-phoenix.jpg"
+              alt="Medic Phoenix, Jayeola Eniola Michael"
+              width={200}
+              height={283}
+              priority
+              className="h-auto w-full object-cover"
+            />
           </div>
         </div>
       </section>
