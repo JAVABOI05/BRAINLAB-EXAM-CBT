@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { checkAccessCode, getPublicSettings, isError } from "../lib/examApi";
+import { getPublicSettings } from "../lib/examApi";
+import { supabase } from "../lib/supabase";
 
 export default function AccessPage() {
   const router = useRouter();
@@ -50,16 +51,27 @@ export default function AccessPage() {
         // Ignore stale or malformed browser data; the candidate can enter details manually.
       }
 
-      const settings = await getPublicSettings(true);
+      const [settings, policyResponse] = await Promise.all([
+        getPublicSettings(true),
+        fetch("/api/exam/access-policy", { cache: "no-store" }),
+      ]).catch(() => [null, null] as const);
 
-      if (!settings) {
-        setErrorText("Could not load exam settings. Please refresh the page.");
+      if (!settings || !policyResponse || !policyResponse.ok) {
+        setErrorText("Could not securely load exam access settings. Please refresh the page.");
+        setPageLoading(false);
+        return;
+      }
+
+      const policy = await policyResponse.json();
+      if (!policy?.ok) {
+        setErrorText("Could not securely verify exam access settings. Please refresh the page.");
         setPageLoading(false);
         return;
       }
 
       setMockEnabled(settings.mock_enabled);
-      setAccessCodeRequired(settings.access_code_required);
+      setAccessCodeRequired(policy.access_code_required === true);
+
       try {
         const annRes = await fetch("/api/announcements/active").then((r) => r.json());
         if (annRes?.maintenance?.active) {
@@ -67,7 +79,48 @@ export default function AccessPage() {
         }
       } catch {}
 
-      if (!settings.access_code_required) {
+      // Match the server-side premium-only policy before displaying the PIN form.
+      // The entitlement endpoint derives identity from the verified bearer token.
+      let hasPremiumMockAccess = false;
+      if (policy.premium_mock_only === true) {
+        try {
+          const { data: authData } = await supabase.auth.getSession();
+          const accessToken = authData.session?.access_token;
+          if (accessToken) {
+            const entitlementResponse = await fetch("/api/subscription/entitlements", {
+              method: "GET",
+              headers: { Authorization: `Bearer ${accessToken}` },
+              cache: "no-store",
+            });
+            if (entitlementResponse.ok) {
+              const entitlement = await entitlementResponse.json();
+              hasPremiumMockAccess =
+                entitlement?.isSubscribed === true &&
+                ["premium", "plus", "pro", "apex", "admin_vip"].includes(
+                  String(entitlement?.planId || "").toLowerCase()
+                );
+            }
+          }
+        } catch {
+          // Fail closed: the exam-start API independently verifies eligibility.
+        }
+
+        if (!hasPremiumMockAccess) {
+          router.push("/cbt");
+          return;
+        }
+      }
+
+      // Open mocks and verified premium/admin candidates do not need a voucher.
+      if (policy.access_code_required !== true || hasPremiumMockAccess) {
+        localStorage.removeItem("access_code");
+        try {
+          const saved = localStorage.getItem("candidate");
+          if (saved) {
+            const candidate = JSON.parse(saved);
+            localStorage.setItem("candidate", JSON.stringify({ ...candidate, code: "" }));
+          }
+        } catch {}
         router.push("/instructions");
         return;
       }
@@ -172,67 +225,8 @@ export default function AccessPage() {
       setLoading(false);
       router.push("/instructions");
     } catch {
-      // Fallback to legacy checkAccessCode RPC
-      const result = await checkAccessCode(normalizedCode, trimmedPhone);
-
-      if (isError(result)) {
-        const nextFail = failedCount + 1;
-        setFailedCount(nextFail);
-        if (nextFail >= 3) {
-          setLockoutRemaining(30);
-          setErrorText("Too many invalid attempts. Please wait 30 seconds before trying again.");
-        } else {
-          setErrorText(result.message || "Invalid access code.");
-        }
-        setLoading(false);
-        return;
-      }
-
-      if (result.type === "none") {
-        const nextFail = failedCount + 1;
-        setFailedCount(nextFail);
-        if (nextFail >= 3) {
-          setLockoutRemaining(30);
-          setErrorText("Too many invalid attempts. Please wait 30 seconds before trying again.");
-        } else {
-          setErrorText("Invalid access code or phone number. Please check your details and try again.");
-        }
-        setLoading(false);
-        return;
-      }
-
-      setFailedCount(0);
-      setLockoutRemaining(0);
-      localStorage.setItem("access_code", normalizedCode);
-
-      const savedCandidate = localStorage.getItem("candidate");
-
-      let candidateData: Record<string, unknown> = {};
-      if (savedCandidate) {
-        try {
-          candidateData = JSON.parse(savedCandidate) || {};
-        } catch {}
-      }
-
-      const existingSubjects = Array.isArray(candidateData.subjects) && candidateData.subjects.length === 4
-        ? candidateData.subjects
-        : ["English", "Mathematics", "Physics", "Chemistry"];
-
-      localStorage.setItem(
-        "candidate",
-        JSON.stringify({
-          ...candidateData,
-          name: candidateData.name || "",
-          phone: trimmedPhone,
-          subject: candidateData.subject || existingSubjects[1] || "Mathematics",
-          subjects: existingSubjects,
-          code: normalizedCode,
-          access_type: result.type === "master" ? "master" : "normal",
-        })
-      );
-
+      setErrorText("Could not reach the secure code-verification service. Please check your connection and try again.");
       setLoading(false);
-      router.push("/instructions");
     }
   };
 
