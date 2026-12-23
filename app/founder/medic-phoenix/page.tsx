@@ -53,12 +53,15 @@ export default function MedicPhoenixProfilePage() {
 
       <section className="mx-auto max-w-4xl space-y-10 px-4 py-16 sm:px-6 sm:py-20">
         <article>
-          <h2 className="text-2xl font-black text-slate-950 dark:text-white">His role in BrainLab Academy's EdTech journey</h2>
+          <h2 className="text-2xl font-black text-slate-950 dark:text-white">The evolution of BrainLab Academy's EdTech platform</h2>
           <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">
-            BrainLab Academy began in early 2025 as a joint tutorial initiative established by Jayeola Eniola Michael, Aremu Francus Ayodeji and Shittu Gbenga. The tutorial initially operated through WhatsApp and Telegram.
+            The BrainLab Academy EdTech initiative emerged from the vision of Jayeola Eniola Michael, popularly known as Medic Phoenix, who conceived the idea of transforming the institution's existing tutorial-based educational activities into a dedicated digital learning platform in late 2025.
           </p>
           <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">
-            In late 2025, Medic Phoenix originated the idea of taking BrainLab Academy into a dedicated digital learning platform. In early 2026, he worked alongside his brothers, Jayeola Emmanuel Ayoola and Jayeola Ajibola Victor, to execute and develop that vision.
+            In early 2026, the vision progressed into technical execution through a collaborative effort involving Medic Phoenix and his two brothers, Jayeola Emmanuel Ayoola and Jayeola Ajibola Victor.
+          </p>
+          <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">
+            Together, the trio undertook the development of the digital platform, translating the original concept into a technology-enabled educational environment. This development represented a significant expansion of BrainLab Academy's educational capabilities and marked a new chapter in its evolution.
           </p>
         </article>
         <article className="rounded-3xl border border-blue-100 bg-blue-50/70 p-6 dark:border-blue-900/60 dark:bg-blue-950/30 sm:p-8">
