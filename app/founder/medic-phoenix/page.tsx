@@ -109,7 +109,7 @@ export default function MedicPhoenixProfilePage() {
           <h2 className="text-2xl font-black text-slate-950 dark:text-white">The evolution of BrainLab Academy's EdTech platform</h2>
           <div className="mt-5 max-w-4xl space-y-4 text-sm leading-7 text-slate-600 dark:text-slate-300 sm:text-base">
             <p>
-              BrainLab Academy began in early 2025 as a tutorial initiative established by Jayeola Eniola Michael (Medic Phoenix), Aremu Francus Ayodeji and Shittu Gbenga. The original tutorial activities operated through WhatsApp and Telegram.
+              BrainLab Academy began in early 2025 as a tutorial initiative established by Jayeola Eniola Michael (Medic Phoenix), Aremu Francis Ayodeji (Prof Chemical) and Shittu Gbenga. The original tutorial activities operated through WhatsApp and Telegram.
             </p>
             <p>
               The BrainLab Academy EdTech initiative emerged from Michael's vision in late 2025. He conceived the idea of transforming the institution's existing tutorial-based educational activities into a dedicated digital learning platform.
