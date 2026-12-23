@@ -76,7 +76,7 @@ export default function DevelopmentTeamPage() {
           <p className="text-xs font-black uppercase tracking-[0.18em] text-blue-700 dark:text-cyan-400">People behind the platform</p>
           <h1 className="mt-4 text-4xl font-black tracking-tight text-slate-950 dark:text-white sm:text-6xl">The EdTech development team</h1>
           <p className="mt-6 max-w-3xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
-            BrainLab Academy's EdTech platform vision was originated by Medic Phoenix and executed through the collaborative work of three brothers in early 2026.
+            BrainLab Academy&apos;s EdTech platform vision was originated by Medic Phoenix and executed through the collaborative work of three brothers in early 2026.
           </p>
         </div>
       </section>
@@ -92,7 +92,7 @@ export default function DevelopmentTeamPage() {
           ))}
         </div>
         <p className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-7 text-slate-600 dark:border-slate-800 dark:bg-[#0a152b] dark:text-slate-300">
-          Individual technical responsibilities, professional backgrounds and project contributions will be described in greater detail as each team member's information is collected and verified. This page does not assign unconfirmed job titles or claim that one person built the platform alone.
+          Individual technical responsibilities, professional backgrounds and project contributions will be described in greater detail as each team member&apos;s information is collected and verified. This page does not assign unconfirmed job titles or claim that one person built the platform alone.
         </p>
         <div className="mt-8 border-t border-slate-200 pt-6 dark:border-slate-800">
           <Link href="/our-story" className="text-sm font-bold text-blue-700 hover:underline dark:text-cyan-300">Read the BrainLab Academy origin story →</Link>
