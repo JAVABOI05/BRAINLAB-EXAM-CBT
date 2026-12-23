@@ -15,9 +15,34 @@ export async function POST(request: NextRequest) {
     const supabase = getSupabaseServerClient();
     // Exposure history is keyed only from a verified Supabase user, never a client-supplied ID.
     const registeredUser = await getUserFromRequest(request);
-    const cleanCode = String(code || "").trim().toUpperCase();
+    const suppliedCode = String(code || "").trim().toUpperCase();
     const cleanName = String(name || "").trim() || "Candidate";
     const cleanPhone = String(phone || "").trim() || "08000000000";
+
+    // Read the authoritative access policy before using the supplied code for
+    // recovery, maintenance checks, or a new attempt. Disabled codes are ignored.
+    const { data: policyRows, error: policyError } = await supabase
+      .from("exam_config")
+      .select("config_key, config_value")
+      .in("config_key", ["access_code_required", "premium_mock_only"]);
+
+    if (policyError) {
+      console.error("[exam/start] Access policy lookup failed:", policyError.message);
+      return NextResponse.json(
+        { ok: false, error: "access_policy_unavailable", message: "Exam access settings are temporarily unavailable. Please try again shortly." },
+        { status: 503 }
+      );
+    }
+
+    const policyValues = new Map((policyRows || []).map((row) => [row.config_key, row.config_value]));
+    const readPolicyBoolean = (value: unknown, fallback: boolean) => {
+      if (typeof value === "boolean") return value;
+      if (typeof value === "string") return value.trim().toLowerCase() === "true";
+      return fallback;
+    };
+    const accessCodeRequired = readPolicyBoolean(policyValues.get("access_code_required"), true);
+    const premiumMockOnly = readPolicyBoolean(policyValues.get("premium_mock_only"), false);
+    const cleanCode = accessCodeRequired ? suppliedCode : "";
     const sessionCode = cleanCode || "OPEN-CBT";
 
     // Maintenance Mode Guard
@@ -113,30 +138,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Resolve the access policy from the same exam_config rows the admin panel edits.
-    // Do not trust the browser's local state or a cached public-settings response.
-    const { data: policyRows, error: policyError } = await supabase
-      .from("exam_config")
-      .select("config_key, config_value")
-      .in("config_key", ["access_code_required", "premium_mock_only"]);
-
-    if (policyError) {
-      console.error("[exam/start] Access policy lookup failed:", policyError.message);
-      return NextResponse.json(
-        { ok: false, error: "access_policy_unavailable", message: "Exam access settings are temporarily unavailable. Please try again shortly." },
-        { status: 503 }
-      );
-    }
-
-    const policyValues = new Map((policyRows || []).map((row) => [row.config_key, row.config_value]));
-    const readPolicyBoolean = (value: unknown, fallback: boolean) => {
-      if (typeof value === "boolean") return value;
-      if (typeof value === "string") return value.trim().toLowerCase() === "true";
-      return fallback;
-    };
-    const accessCodeRequired = readPolicyBoolean(policyValues.get("access_code_required"), true);
-    const premiumMockOnly = readPolicyBoolean(policyValues.get("premium_mock_only"), false);
-
     // A premium entitlement is verified on the server against the authenticated user.
     // Free/public CBT entitlements are deliberately not treated as a paid mock plan.
     let hasPremiumMockAccess = false;
@@ -178,7 +179,7 @@ export async function POST(request: NextRequest) {
     // code is a valid launch; a supplied code is still validated and consumed.
     let isMasterCode = false;
     let preconfiguredSubject: string | null = null;
-    let codeRecordId: string | null = null;
+    let expectedCodeSubject: string | null = null;
 
     if (cleanCode) {
       // Check master code in exam_config
@@ -203,12 +204,19 @@ export async function POST(request: NextRequest) {
         isMasterCode = true;
       } else {
         // Check normal access codes
-        const { data: codeRecord } = await supabase
+        const { data: codeRecord, error: codeLookupError } = await supabase
           .from("access_codes")
           .select("id, code, subject, is_used, used_by")
           .eq("code", cleanCode)
           .maybeSingle();
 
+        if (codeLookupError) {
+          console.error("[exam/start] Access-code lookup failed:", codeLookupError.message);
+          return NextResponse.json(
+            { ok: false, error: "access_code_lookup_unavailable", message: "We could not verify that access code right now. Please try again." },
+            { status: 503 }
+          );
+        }
         if (!codeRecord) {
           return NextResponse.json({ ok: false, error: "invalid_code", message: "Invalid access code." }, { status: 400 });
         }
@@ -218,7 +226,7 @@ export async function POST(request: NextRequest) {
             { status: 400 }
           );
         }
-        codeRecordId = codeRecord.id;
+        expectedCodeSubject = codeRecord.subject ?? null;
         if (codeRecord.subject && isAcademicSubject(codeRecord.subject)) {
           preconfiguredSubject = codeRecord.subject;
         }
@@ -315,104 +323,62 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Consume a normal access code exactly once before creating the session.
-    // A failed session insert restores the code so candidates are not charged for a failed launch.
-    let consumedCodeId: string | null = null;
-    if (cleanCode && !isMasterCode) {
-      const { data: consumed, error: consumeError } = await supabase
-        .from("access_codes")
-        .update({ is_used: true, used_by: cleanPhone })
-        .eq("code", cleanCode)
-        .eq("is_used", false)
-        .select("id")
-        .maybeSingle();
-
-      if (consumeError || !consumed?.id) {
-        return NextResponse.json(
-          { ok: false, error: "code_used", message: "This access code has already been used or could not be reserved. Please contact the administrator if you believe this is an error." },
-          { status: 409 }
-        );
+    // Create the exam session and consume a voucher in one database transaction.
+    // For open/master access the RPC receives the original code value (empty for open),
+    // never the persisted OPEN-CBT session label.
+    const deadlineAt = new Date(Date.now() + durationSeconds * 1000).toISOString();
+    const { data: transactionResult, error: transactionError } = await supabase.rpc(
+      "create_exam_session_and_consume_code",
+      {
+        p_candidate_name: cleanName,
+        p_phone: cleanPhone,
+        p_subject: selectedSubjects.join(", "),
+        p_code: cleanCode,
+        p_expected_code_subject: expectedCodeSubject,
+        p_paper_ids: paperIds,
+        p_duration_seconds: durationSeconds,
+        p_deadline_at: deadlineAt,
+        p_attempt_token: attemptToken,
+        p_is_master_code: isMasterCode,
+        p_elective: selectedSubjects[selectedSubjects.length - 1] || "",
       }
-      consumedCodeId = consumed.id;
-    }
+    );
 
-    // 5. Create the exam session in public.exam_sessions
-    const { data: sessionRow, error: sessionErr } = await supabase
-      .from("exam_sessions")
-      .insert({
-        candidate_name: cleanName,
-        phone: cleanPhone,
-        subject: selectedSubjects.join(", "),
-        access_code: cleanCode || "OPEN-CBT",
-        status: "started",
-        paper_ids: paperIds,
-        time_left_seconds: durationSeconds,
-        duration_seconds: durationSeconds,
-        deadline_at: new Date(Date.now() + durationSeconds * 1000).toISOString(),
-        attempt_token: attemptToken,
-        is_master_code: isMasterCode,
-        elective: selectedSubjects[selectedSubjects.length - 1] || "",
-      })
-      .select()
-      .single();
-
-    if (sessionErr || !sessionRow) {
-      if (consumedCodeId) {
-        await supabase.from("access_codes")
-          .update({ is_used: false, used_by: null })
-          .eq("id", consumedCodeId)
-          .eq("used_by", cleanPhone);
-      }
+    if (transactionError) {
+      console.error("[exam/start] Atomic session creation failed:", transactionError.message);
       return NextResponse.json(
-        { ok: false, error: "session_failed", message: `Could not initialize examination session: ${sessionErr?.message}` },
-        { status: 500 }
+        { ok: false, error: "session_creation_unavailable", message: "We could not securely initialize your examination. Please try again shortly." },
+        { status: 503 }
       );
     }
 
-    // 5. ATOMIC ACCESS CODE CONSUMPTION: Mark access code as used (if voucher and not master code)
-    if (!isMasterCode && cleanCode && cleanCode !== "OPEN-CBT") {
-      const usedByString = cleanPhone && cleanPhone !== "08000000000"
-        ? `${cleanName} (${cleanPhone})`
-        : cleanName;
-
-      try {
-        const { data: rpcRes, error: rpcErr } = await supabase.rpc("mark_access_code_used", {
-          p_code: cleanCode,
-          p_used_by: usedByString,
-          p_session_id: sessionRow.id,
-        });
-
-        if (rpcErr || (rpcRes && typeof rpcRes === "object" && (rpcRes as { ok?: boolean }).ok === false)) {
-          // Direct table update fallback
-          const updatePayload: Record<string, unknown> = {
-            is_used: true,
-            used_by: usedByString,
-            used_at: new Date().toISOString(),
-            exam_session_id: sessionRow.id,
-          };
-          const { error: updateErr } = await supabase
-            .from("access_codes")
-            .update(updatePayload)
-            .eq("code", cleanCode);
-
-          if (updateErr) {
-            // Safe fallback if used_at or exam_session_id column does not exist yet
-            await supabase
-              .from("access_codes")
-              .update({ is_used: true, used_by: usedByString })
-              .eq("code", cleanCode);
-          }
-        }
-      } catch (err) {
-        console.warn("[exam/start] Error updating access code:", err);
-        try {
-          await supabase
-            .from("access_codes")
-            .update({ is_used: true, used_by: usedByString })
-            .eq("code", cleanCode);
-        } catch {}
-      }
+    const transaction = transactionResult as { ok?: boolean; session_id?: string; error?: string } | null;
+    if (!transaction?.ok || !transaction.session_id) {
+      const transactionCode = transaction?.error || "session_creation_failed";
+      const status =
+        transactionCode === "invalid_code" ? 400 :
+        ["code_used", "ambiguous_code", "code_subject_changed", "active_attempt_exists", "active_attempt_exists_identity_required"].includes(transactionCode) ? 409 :
+        ["invalid_master_code", "invalid_access_mode"].includes(transactionCode) ? 403 : 422;
+      const messages: Record<string, string> = {
+        invalid_code: "Invalid access code.",
+        code_used: "This access code has already been used.",
+        ambiguous_code: "This access code needs administrator attention. Please contact support.",
+        code_subject_changed: "The access code changed while your exam was being prepared. Please try again.",
+        active_attempt_exists: "An active attempt already exists for this access code and candidate.",
+        active_attempt_exists_identity_required: "An open or shared-access attempt already exists. Contact the invigilator to verify your identity before recovery.",
+        invalid_master_code: "The configured master access code could not be verified.",
+        invalid_access_mode: "This access code is not valid for the selected access mode.",
+        invalid_candidate: "Please provide your candidate name and phone number.",
+        invalid_session_payload: "The examination session details could not be validated.",
+        invalid_paper_ids: "The examination paper could not be validated. Please try again.",
+      };
+      return NextResponse.json(
+        { ok: false, error: transactionCode, message: messages[transactionCode] || "The examination could not be initialized. Please try again." },
+        { status }
+      );
     }
+
+    const sessionRow = { id: transaction.session_id };
 
     // Record question exposure for this registered candidate only after the session exists.
     if (registeredUser && paperIds.length) {
