@@ -54,9 +54,9 @@ export default function AccessPage() {
       const [settings, policyResponse] = await Promise.all([
         getPublicSettings(true),
         fetch("/api/exam/access-policy", { cache: "no-store" }),
-      ]);
+      ]).catch(() => [null, null] as const);
 
-      if (!settings || !policyResponse.ok) {
+      if (!settings || !policyResponse || !policyResponse.ok) {
         setErrorText("Could not securely load exam access settings. Please refresh the page.");
         setPageLoading(false);
         return;
@@ -83,10 +83,10 @@ export default function AccessPage() {
       // The entitlement endpoint derives identity from the verified bearer token.
       let hasPremiumMockAccess = false;
       if (policy.premium_mock_only === true) {
-        const { data: authData } = await supabase.auth.getSession();
-        const accessToken = authData.session?.access_token;
-        if (accessToken) {
-          try {
+        try {
+          const { data: authData } = await supabase.auth.getSession();
+          const accessToken = authData.session?.access_token;
+          if (accessToken) {
             const entitlementResponse = await fetch("/api/subscription/entitlements", {
               method: "GET",
               headers: { Authorization: `Bearer ${accessToken}` },
@@ -100,9 +100,9 @@ export default function AccessPage() {
                   String(entitlement?.planId || "").toLowerCase()
                 );
             }
-          } catch {
-            // Fail closed: the exam-start API independently verifies eligibility.
           }
+        } catch {
+          // Fail closed: the exam-start API independently verifies eligibility.
         }
 
         if (!hasPremiumMockAccess) {
