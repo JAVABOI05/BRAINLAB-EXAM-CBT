@@ -401,8 +401,13 @@ export default function CBTExamPortalPage() {
       ? (examCodeInput.trim().toUpperCase() || localStorage.getItem("access_code") || "")
       : "";
 
-    // 2. If student typed a code that hasn't been verified yet, resolve it on-the-fly
-    if (examCodeInput.trim() && (!resolvedExam || resolvedExam.code !== examCodeInput.trim().toUpperCase())) {
+    // Ignore and clear stale codes for open or premium-entitled mock access.
+    if (!accessCodeRequired || hasServerCbtAccess) {
+      localStorage.removeItem("access_code");
+    }
+
+    // 2. Resolve a typed code only when this mock actually requires one.
+    if (accessCodeRequired && !hasServerCbtAccess && examCodeInput.trim() && (!resolvedExam || resolvedExam.code !== examCodeInput.trim().toUpperCase())) {
       try {
         const res = await fetch("/api/exam/resolve-code", {
           method: "POST",
