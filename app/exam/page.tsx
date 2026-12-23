@@ -310,8 +310,8 @@ export default function ExamPage() {
       setShowMarksInExam(settings.show_marks_in_exam !== false);
       setShowTopicInExam(settings.show_topic_in_exam !== false);
       if (!settings.mock_enabled) { router.push("/access"); return; }
-      const hasCandidateAccess = Boolean(parsedCandidate.code || (parsedCandidate.user_id && parsedCandidate.user_id.length > 5));
-      if (settings.access_code_required && !hasCandidateAccess) { router.push("/access"); return; }
+      // The exam-start API is authoritative for code, premium and open-access policy.
+      // Do not block a valid open launch using cached public settings on this page.
 
       // Check if candidate arrived from /instructions with start=true
       const isStartParam = typeof window !== "undefined" && window.location.search.includes("start=true");
