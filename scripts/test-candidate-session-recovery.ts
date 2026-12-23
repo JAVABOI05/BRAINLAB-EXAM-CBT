@@ -34,7 +34,9 @@ check(
   accessPolicySaveRoute.includes("Read the value back from Postgres before reporting success") &&
     accessPolicySaveRoute.includes(".select(\"config_key, config_value, updated_at\")") &&
     accessPolicySaveRoute.includes("savedRow.config_value !== value") &&
-    accessPolicySaveRoute.includes("persisted: true")
+    accessPolicySaveRoute.includes("persisted: true") &&
+    accessPolicySaveRoute.includes("await permissionClient") &&
+    !accessPolicySaveRoute.includes("await serviceClient")
 );
 
 check(
