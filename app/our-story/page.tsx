@@ -33,21 +33,21 @@ const storyJsonLd = {
 const milestones = [
   {
     date: "Early 2025",
-    title: "A tutorial initiative begins",
+    title: "The tutorial initiative begins",
     body:
       "BrainLab Academy began as a joint tutorial initiative established by Jayeola Eniola Michael (Medic Phoenix), Aremu Francus Ayodeji and Shittu Gbenga. The early learning community operated through WhatsApp and Telegram.",
   },
   {
     date: "Late 2025",
-    title: "The EdTech vision takes shape",
+    title: "The EdTech vision emerges",
     body:
-      "Jayeola Eniola Michael, popularly known as Medic Phoenix, originated the idea of expanding BrainLab Academy beyond its tutorial format into a dedicated EdTech platform.",
+      "The BrainLab Academy EdTech initiative emerged from the vision of Jayeola Eniola Michael, popularly known as Medic Phoenix, who conceived the idea of transforming the institution's existing tutorial-based educational activities into a dedicated digital learning platform.",
   },
   {
     date: "Early 2026",
-    title: "The platform is developed",
+    title: "The vision becomes a digital platform",
     body:
-      "The EdTech vision moved into execution through the collaborative work of Medic Phoenix and his brothers, Jayeola Emmanuel Ayoola and Jayeola Ajibola Victor.",
+      "The vision progressed into technical execution through a collaborative effort involving Medic Phoenix and his two brothers, Jayeola Emmanuel Ayoola and Jayeola Ajibola Victor. Together, the trio undertook the development of the digital platform, translating the original concept into a technology-enabled educational environment.",
   },
 ];
 
@@ -76,7 +76,7 @@ export default function OurStoryPage() {
           <p className="text-xs font-black uppercase tracking-[0.18em] text-blue-700 dark:text-cyan-400">The timeline</p>
           <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">How BrainLab Academy developed</h2>
           <p className="mt-4 leading-relaxed text-slate-600 dark:text-slate-300">
-            The history matters because the original tutorial initiative and the EdTech platform have distinct founding and development stories. This account recognises both without confusing their roles.
+            The evolution of BrainLab Academy's EdTech platform represents a significant expansion of its educational capabilities and marks a new chapter in the institution's development. The account recognises the tutorial initiative's origins while clearly explaining the later EdTech vision and collaborative execution.
           </p>
         </div>
         <ol className="space-y-5">
