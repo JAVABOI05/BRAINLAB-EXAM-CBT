@@ -36,6 +36,21 @@ check(
 
 
 check(
+  "Open Mock ignores every supplied/stale code and stores the shared OPEN-CBT marker without consuming a voucher",
+  startRoute.includes('if (!accessCodeRequired || hasPremiumMockAccess) cleanCode = "";') &&
+    startRoute.includes('sessionCode = cleanCode || "OPEN-CBT";') &&
+    startRoute.includes('if (cleanCode && !isMasterCode)') &&
+    startRoute.includes('if (!isMasterCode && cleanCode && cleanCode !== "OPEN-CBT")')
+);
+
+check(
+  "Premium-only mode is enforced server-side before any exam paper or session is created",
+  startRoute.includes('if (premiumMockOnly && !hasPremiumMockAccess)') &&
+    startRoute.indexOf('if (premiumMockOnly && !hasPremiumMockAccess)') <
+      startRoute.indexOf('const attemptToken = crypto.randomUUID()')
+);
+
+check(
   "Candidate start route looks up the same phone + PIN active attempt before PIN consumption",
   startRoute.indexOf("Recovery takes precedence over access-code consumption") < startRoute.indexOf("Consume a normal access code") &&
     startRoute.includes('.eq("phone", cleanPhone)') &&
