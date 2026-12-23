@@ -23,6 +23,14 @@ const routeSource = await readFile(
   resolve(process.cwd(), "app/api/exam/start/route.ts"),
   "utf8",
 );
+const launchpadSource = await readFile(
+  resolve(process.cwd(), "app/cbt/page.tsx"),
+  "utf8",
+);
+const examPageSource = await readFile(
+  resolve(process.cwd(), "app/exam/page.tsx"),
+  "utf8",
+);
 const engineSource = await readFile(
   resolve(process.cwd(), "app/lib/examEngine/index.ts"),
   "utf8",
@@ -186,7 +194,9 @@ try {
   assert.match(routeSource, /create_exam_session_and_consume_code/);
   assert.doesNotMatch(routeSource, /mark_access_code_used/);
   assert.doesNotMatch(routeSource, /STAGING-MASTER-TEST-001/);
-  assert.match(routeSource, /const cleanCode = accessCodeRequired \? suppliedCode : ""/);
+  assert.match(routeSource, /const cleanCode = accessCodeRequired && !hasPremiumMockAccess \? suppliedCode : ""/);
+  assert.doesNotMatch(launchpadSource, /if \(premiumMockOnly && !hasServerCbtAccess\)/);
+  assert.doesNotMatch(examPageSource, /localStorage\.getItem\("access_code"\) \|\| ""/);
   assert.match(engineSource, /persistSnapshot\?: boolean/);
   assert.match(engineSource, /options\.persistSnapshot === false/);
   checks.push("route uses the atomic session/code RPC and defers snapshot persistence until the session exists");
