@@ -391,11 +391,8 @@ export default function CBTExamPortalPage() {
       return;
     }
 
-    if (premiumMockOnly && !hasServerCbtAccess) {
-      toast.error("This mock is reserved for students with an active Premium, Plus, Pro or Apex subscription.");
-      setStarting(false);
-      return;
-    }
+    // The server verifies premium entitlements and administrator roles.
+    // Do not block Super Admin here based on the browser's subscription-only check.
 
     let codeToUse = accessCodeRequired && !hasServerCbtAccess
       ? (examCodeInput.trim().toUpperCase() || localStorage.getItem("access_code") || "")
