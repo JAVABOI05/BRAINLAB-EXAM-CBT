@@ -66,7 +66,7 @@ export default function OurStoryPage() {
             From a tutorial community to an EdTech platform.
           </h1>
           <p className="mx-auto mt-6 max-w-3xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
-            BrainLab Academy's story has two connected chapters: the tutorial initiative that established the name, and the later vision to build a dedicated digital learning platform for students.
+            BrainLab Academy&apos;s story has two connected chapters: the tutorial initiative that established the name, and the later vision to build a dedicated digital learning platform for students.
           </p>
         </div>
       </section>
@@ -76,7 +76,7 @@ export default function OurStoryPage() {
           <p className="text-xs font-black uppercase tracking-[0.18em] text-blue-700 dark:text-cyan-400">The timeline</p>
           <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">How BrainLab Academy developed</h2>
           <p className="mt-4 leading-relaxed text-slate-600 dark:text-slate-300">
-            The evolution of BrainLab Academy's EdTech platform represents a significant expansion of its educational capabilities and marks a new chapter in the institution's development. The account recognises the tutorial initiative's origins while clearly explaining the later EdTech vision and collaborative execution.
+            The evolution of BrainLab Academy&apos;s EdTech platform represents a significant expansion of its educational capabilities and marks a new chapter in the institution&apos;s development. The account recognises the tutorial initiative&apos;s origins while clearly explaining the later EdTech vision and collaborative execution.
           </p>
         </div>
         <ol className="space-y-5">
