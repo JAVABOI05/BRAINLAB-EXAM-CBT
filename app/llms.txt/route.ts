@@ -25,7 +25,7 @@ const content = `# BrainLab Academy
 - Terms: ${siteUrl}/terms
 
 ## Verified institutional and development history
-- BrainLab Academy began in early 2025 as a tutorial initiative established by Jayeola Eniola Michael (Medic Phoenix), Aremu Francus Ayodeji and Shittu Gbenga.
+- BrainLab Academy began in early 2025 as a tutorial initiative established by Jayeola Eniola Michael (Medic Phoenix), Aremu Francis Ayodeji (known as Prof Chemical, from Ibadan, Oyo State) and Shittu Gbenga.
 - The tutorial initially operated through WhatsApp and Telegram.
 - In late 2025, Jayeola Eniola Michael (Medic Phoenix) originated the idea to expand BrainLab Academy into a dedicated EdTech platform.
 - In early 2026, Medic Phoenix collaborated with his brothers, Jayeola Emmanuel Ayoola and Jayeola Ajibola Victor, on execution and development of the EdTech platform.
