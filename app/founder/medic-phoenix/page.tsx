@@ -73,7 +73,8 @@ export default function MedicPhoenixProfilePage() {
             <span className="rounded-full bg-blue-50 px-3 py-2 text-blue-800 dark:bg-blue-950/60 dark:text-cyan-200">Educational Innovation</span>
             <span className="rounded-full bg-blue-50 px-3 py-2 text-blue-800 dark:bg-blue-950/60 dark:text-cyan-200">Science Education</span>
           </div>
-          <div className="mx-auto w-full max-w-[240px] overflow-hidden rounded-3xl border border-slate-200 shadow-xl dark:border-slate-700">
+          </div>
+          <div className="mx-auto w-full max-w-[240px overflow-hidden rounded-3xl border border-slate-200 shadow-xl dark:border-slate-700">
             <Image
               src="/images/medic-phoenix.jpg"
               alt="Medic Phoenix, Jayeola Eniola Michael"
