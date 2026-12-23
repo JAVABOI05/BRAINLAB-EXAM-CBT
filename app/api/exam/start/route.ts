@@ -42,7 +42,27 @@ export async function POST(request: NextRequest) {
     };
     const accessCodeRequired = readPolicyBoolean(policyValues.get("access_code_required"), true);
     const premiumMockOnly = readPolicyBoolean(policyValues.get("premium_mock_only"), false);
-    const cleanCode = accessCodeRequired ? suppliedCode : "";
+
+    // Resolve paid/admin entitlement before selecting a launch mode. Premium
+    // students and verified administrators do not need to submit a voucher.
+    let hasPremiumMockAccess = false;
+    if (registeredUser && (premiumMockOnly || accessCodeRequired)) {
+      try {
+        const adminRole = await resolveAdminRole(registeredUser.id);
+        if (adminRole) {
+          hasPremiumMockAccess = true;
+        } else {
+          const entitlement = await getStudentSubscriptionAndEntitlements(registeredUser.id);
+          hasPremiumMockAccess =
+            entitlement.isSubscribed &&
+            ["premium", "plus", "pro", "apex", "admin_vip"].includes(String(entitlement.planId || "").toLowerCase());
+        }
+      } catch (entitlementError) {
+        console.error("[exam/start] Could not verify premium mock eligibility:", entitlementError);
+      }
+    }
+
+    const cleanCode = accessCodeRequired && !hasPremiumMockAccess ? suppliedCode : "";
     const sessionCode = cleanCode || "OPEN-CBT";
 
     // Maintenance Mode Guard
@@ -136,25 +156,6 @@ export async function POST(request: NextRequest) {
         last_saved_at: existingSession.last_saved_at,
         subjects: [...new Set(recoveredQuestions.map((question: { subject?: string }) => question.subject).filter(Boolean))],
       });
-    }
-
-    // A premium entitlement is verified on the server against the authenticated user.
-    // Free/public CBT entitlements are deliberately not treated as a paid mock plan.
-    let hasPremiumMockAccess = false;
-    if (registeredUser && (premiumMockOnly || (accessCodeRequired && !cleanCode))) {
-      try {
-        const adminRole = await resolveAdminRole(registeredUser.id);
-        if (adminRole) {
-          hasPremiumMockAccess = true;
-        } else {
-          const entitlement = await getStudentSubscriptionAndEntitlements(registeredUser.id);
-          hasPremiumMockAccess =
-            entitlement.isSubscribed &&
-            ["premium", "plus", "pro", "apex", "admin_vip"].includes(String(entitlement.planId || "").toLowerCase());
-        }
-      } catch (entitlementError) {
-        console.error("[exam/start] Could not verify premium mock eligibility:", entitlementError);
-      }
     }
 
     if (premiumMockOnly && !hasPremiumMockAccess) {
