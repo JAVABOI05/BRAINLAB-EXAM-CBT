@@ -131,6 +131,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.65,
     },
     {
+      url: `${siteUrl}/our-story`,
+      lastModified,
+      changeFrequency: "yearly",
+      priority: 0.75,
+    },
+    {
+      url: `${siteUrl}/founder/medic-phoenix`,
+      lastModified,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: `${siteUrl}/development-team`,
+      lastModified,
+      changeFrequency: "yearly",
+      priority: 0.7,
+    },
+    {
       url: `${siteUrl}/faq`,
       lastModified,
       changeFrequency: "monthly",
