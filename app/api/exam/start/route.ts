@@ -175,8 +175,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Validate a supplied access code. When codes are disabled, an empty
-    // code is a valid launch; a supplied code is still validated and consumed.
+    // 1. Validate a supplied access code only when the authoritative policy
+    // requires codes. Disabled-code mode has already normalized it to empty.
     let isMasterCode = false;
     let preconfiguredSubject: string | null = null;
     let expectedCodeSubject: string | null = null;
