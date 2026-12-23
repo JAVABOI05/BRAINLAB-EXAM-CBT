@@ -94,31 +94,31 @@ export default function MedicPhoenixProfilePage() {
           <h2 className="text-2xl font-black text-slate-950 dark:text-white">Education and personal journey</h2>
           <div className="mt-5 max-w-4xl space-y-4 text-sm leading-7 text-slate-600 dark:text-slate-300 sm:text-base">
             <p>
-              His path to medical school included challenges familiar to many students navigating Nigeria's university admission process. After sitting the Unified Tertiary Matriculation Examination (UTME) twice and spending a year waiting before gaining admission, he developed a deeper appreciation of the uncertainty and persistence involved in pursuing higher education.
+              His path to medical school included challenges familiar to many students navigating Nigeria&apos;s university admission process. After sitting the Unified Tertiary Matriculation Examination (UTME) twice and spending a year waiting before gaining admission, he developed a deeper appreciation of the uncertainty and persistence involved in pursuing higher education.
             </p>
             <p>
               That experience strengthened his desire to help other students access useful guidance, effective learning resources and the support they need to pursue their academic goals. He considers gaining admission to study Medicine and Surgery one of his most significant personal accomplishments so far.
             </p>
             <p>
-              Michael also identifies his family and upbringing as important influences on his outlook, determination and approach to life's challenges.
+              Michael also identifies his family and upbringing as important influences on his outlook, determination and approach to life&apos;s challenges.
             </p>
           </div>
         </article>
 
         <article>
-          <h2 className="text-2xl font-black text-slate-950 dark:text-white">The evolution of BrainLab Academy's EdTech platform</h2>
+          <h2 className="text-2xl font-black text-slate-950 dark:text-white">The evolution of BrainLab Academy&apos;s EdTech platform</h2>
           <div className="mt-5 max-w-4xl space-y-4 text-sm leading-7 text-slate-600 dark:text-slate-300 sm:text-base">
             <p>
               BrainLab Academy began in early 2025 as a tutorial initiative established by Jayeola Eniola Michael (Medic Phoenix), Aremu Francis Ayodeji (Prof Chemical) and Shittu Gbenga. The original tutorial activities operated through WhatsApp and Telegram.
             </p>
             <p>
-              The BrainLab Academy EdTech initiative emerged from Michael's vision in late 2025. He conceived the idea of transforming the institution's existing tutorial-based educational activities into a dedicated digital learning platform.
+              The BrainLab Academy EdTech initiative emerged from Michael&apos;s vision in late 2025. He conceived the idea of transforming the institution&apos;s existing tutorial-based educational activities into a dedicated digital learning platform.
             </p>
             <p>
               In early 2026, the vision progressed into technical execution through a collaborative effort involving Medic Phoenix and his two brothers, Jayeola Emmanuel Ayoola and Jayeola Ajibola Victor.
             </p>
             <p>
-              Together, the trio undertook the development of the digital platform, translating the original concept into a technology-enabled educational environment. This development represented a significant expansion of BrainLab Academy's educational capabilities and marked a new chapter in its evolution.
+              Together, the trio undertook the development of the digital platform, translating the original concept into a technology-enabled educational environment. This development represented a significant expansion of BrainLab Academy&apos;s educational capabilities and marked a new chapter in its evolution.
             </p>
             <p>
               For Michael, BrainLab Academy is an opportunity to combine his interest in teaching with innovation and to help students access the guidance and resources that can support their academic progress.
@@ -144,7 +144,7 @@ export default function MedicPhoenixProfilePage() {
         <article className="rounded-3xl border border-blue-100 bg-blue-50/70 p-6 dark:border-blue-900/60 dark:bg-blue-950/30 sm:p-8">
           <h2 className="text-xl font-black text-slate-950 dark:text-white">A collaborative digital platform</h2>
           <p className="mt-3 text-sm leading-7 text-slate-700 dark:text-slate-300">
-            The vision for BrainLab Academy's EdTech platform originated with Medic Phoenix. Its technical execution and development were collaborative efforts involving Jayeola Emmanuel Ayoola and Jayeola Ajibola Victor.
+            The vision for BrainLab Academy&apos;s EdTech platform originated with Medic Phoenix. Its technical execution and development were collaborative efforts involving Jayeola Emmanuel Ayoola and Jayeola Ajibola Victor.
           </p>
           <Link href="/development-team" className="mt-5 inline-flex text-sm font-bold text-blue-700 hover:underline dark:text-cyan-300">
             Meet the development team →
