@@ -35,7 +35,7 @@ const milestones = [
     date: "Early 2025",
     title: "The tutorial initiative begins",
     body:
-      "BrainLab Academy began as a joint tutorial initiative established by Jayeola Eniola Michael (Medic Phoenix), Aremu Francus Ayodeji and Shittu Gbenga. The early learning community operated through WhatsApp and Telegram.",
+      "BrainLab Academy began as a joint tutorial initiative established by Jayeola Eniola Michael (Medic Phoenix), Aremu Francis Ayodeji (Prof Chemical), from Ibadan, Oyo State, and Shittu Gbenga. The early learning community operated through WhatsApp and Telegram.",
   },
   {
     date: "Late 2025",
@@ -101,7 +101,7 @@ export default function OurStoryPage() {
             <p className="text-xs font-black uppercase tracking-[0.18em] text-blue-700 dark:text-cyan-400">The original tutorial initiative</p>
             <h2 className="mt-3 text-2xl font-black text-slate-950 dark:text-white">Three original stakeholders</h2>
             <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
-              The 2025 tutorial initiative was established jointly by Jayeola Eniola Michael, Aremu Francus Ayodeji and Shittu Gbenga. Their role belongs to the origin story of the tutorial operation.
+              The 2025 tutorial initiative was established jointly by Jayeola Eniola Michael, Aremu Francis Ayodeji (Prof Chemical), from Ibadan, Oyo State, and Shittu Gbenga. Their role belongs to the origin story of the tutorial operation.
             </p>
           </div>
           <div>
