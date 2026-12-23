@@ -53,7 +53,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "save_failed", message: "Could not save this exam access setting. Please try again." }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, key, value });
+    // Read the value back from Postgres before reporting success. This prevents
+    // the admin UI from treating an unpersisted setting as saved.
+    const { data: savedRow, error: verifyError } = await serviceClient
+      .from("exam_config")
+      .select("config_key, config_value, updated_at")
+      .eq("config_key", key)
+      .maybeSingle();
+
+    if (verifyError || !savedRow || savedRow.config_value !== value) {
+      console.error("[admin/exam-access-policy] Read-after-write verification failed:", verifyError?.message || "Persisted value did not match the requested value.");
+      return NextResponse.json({ ok: false, error: "save_verification_failed", message: "The setting could not be verified after saving. Please refresh and try again." }, { status: 500 });
+    }
+
+    return NextResponse.json({ ok: true, key, value: savedRow.config_value, updated_at: savedRow.updated_at, persisted: true });
   } catch (error) {
     console.error("[admin/exam-access-policy] Unexpected save error:", error);
     return NextResponse.json({ ok: false, error: "save_failed", message: "Could not save this exam access setting. Please try again." }, { status: 500 });
