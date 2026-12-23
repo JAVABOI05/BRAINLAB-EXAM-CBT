@@ -7,6 +7,7 @@ const startRoute = read("app/api/exam/start/route.ts");
 const resolveRoute = read("app/api/exam/resolve-code/route.ts");
 const adminAction = read("app/api/admin/sessions/[id]/action/route.ts");
 const examPage = read("app/exam/page.tsx");
+const accessPage = read("app/access/page.tsx");
 const migration = read("supabase/migrations/20261121205732_candidate_session_recovery.sql");
 const authClient = read("app/lib/supabase.ts");
 
@@ -16,6 +17,23 @@ function check(name: string, condition: boolean) {
 }
 
 console.log("BRAINLAB CBT — CANDIDATE SESSION RECOVERY CHECKS");
+
+check(
+  "Open Mock and server-entitled premium/admin candidates bypass the access-code page using the no-store server policy",
+  accessPage.includes('fetch("/api/exam/access-policy", { cache: "no-store" })') &&
+    accessPage.includes('policy.access_code_required !== true || hasPremiumMockAccess') &&
+    accessPage.includes('fetch("/api/subscription/entitlements"') &&
+    accessPage.includes('Authorization: `Bearer ${accessToken}`')
+);
+
+check(
+  "Open/premium bypass clears stale local access codes and never falls back to legacy code validation",
+  accessPage.includes('localStorage.removeItem("access_code")') &&
+    !accessPage.includes("checkAccessCode") &&
+    !accessPage.includes("Fallback to legacy")
+);
+
+
 
 check(
   "Candidate start route looks up the same phone + PIN active attempt before PIN consumption",
