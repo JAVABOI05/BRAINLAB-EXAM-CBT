@@ -74,16 +74,23 @@ export async function POST(request: NextRequest) {
     // =========================================================================
     // 1. CHECK MASTER ACCESS CODE (UTME MOCK ENGINE)
     // =========================================================================
-    try {
-      const { data: masterRow } = await supabase
-        .from("exam_config")
-        .select("config_value")
-        .eq("config_key", "master_access_code")
-        .maybeSingle();
+    const { data: masterRow, error: masterCodeError } = await supabase
+      .from("exam_config")
+      .select("config_value")
+      .eq("config_key", "master_access_code")
+      .maybeSingle();
 
-      const masterCode = String(masterRow?.config_value || "STAGING-MASTER-TEST-001").trim().toUpperCase();
+    if (masterCodeError) {
+      console.error("[resolve-code] Master-code configuration lookup failed:", masterCodeError.message);
+      return NextResponse.json(
+        { ok: false, error: "master_code_config_unavailable", message: "Exam access settings are temporarily unavailable. Please try again shortly." },
+        { status: 503 }
+      );
+    }
 
-      if (cleanCode === masterCode) {
+    const masterCode = String(masterRow?.config_value ?? "").trim().toUpperCase();
+
+    if (masterCode && cleanCode === masterCode) {
         // The master code is shared, so it cannot establish candidate identity.
         // It may launch a new attempt, but it never authorises recovery by phone alone.
         const resumedAttempt = false;
@@ -102,9 +109,6 @@ export async function POST(request: NextRequest) {
           destination: "/instructions",
           message: "Authorized Master Access Code verified.",
         });
-      }
-    } catch (e) {
-      console.warn("[resolve-code] Master code check error:", e);
     }
 
     // =========================================================================
