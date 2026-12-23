@@ -112,13 +112,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (accessCodeRequired && !cleanCode && !hasPremiumMockAccess) {
-      return NextResponse.json(
-        { ok: false, error: "access_code_required", message: "A valid examination access code is required before starting this mock." },
-        { status: 403 }
-      );
-    }
-
     // Access policy is authoritative: ignore stale browser codes whenever the
     // mock is open or the authenticated candidate qualifies for premium access.
     // This prevents obsolete/used localStorage codes from blocking legitimate starts.
@@ -191,6 +184,15 @@ export async function POST(request: NextRequest) {
         last_saved_at: existingSession.last_saved_at,
         subjects: [...new Set(recoveredQuestions.map((question: { subject?: string }) => question.subject).filter(Boolean))],
       });
+    }
+
+    // Only require a new access code after attempting to recover an existing
+    // eligible session. Recovery must not be blocked by an omitted launch code.
+    if (accessCodeRequired && !cleanCode && !hasPremiumMockAccess) {
+      return NextResponse.json(
+        { ok: false, error: "access_code_required", message: "A valid examination access code is required before starting this mock." },
+        { status: 403 }
+      );
     }
 
     // 1. Validate a supplied access code only when code protection is enabled
