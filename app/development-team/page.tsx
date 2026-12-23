@@ -29,11 +29,13 @@ const people = [
     name: "Jayeola Emmanuel Ayoola",
     knownAs: "Development team",
     contribution: "Collaborated with Medic Phoenix and Jayeola Ajibola Victor on the execution and development of the EdTech platform in early 2026.",
+    href: undefined,
   },
   {
     name: "Jayeola Ajibola Victor",
     knownAs: "Development team",
     contribution: "Collaborated with Medic Phoenix and Jayeola Emmanuel Ayoola on the execution and development of the EdTech platform in early 2026.",
+    href: undefined,
   },
 ];
 
