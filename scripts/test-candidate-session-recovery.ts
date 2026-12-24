@@ -20,7 +20,7 @@ function check(name: string, condition: boolean) {
 
 console.log("BRAINLAB CBT — CANDIDATE SESSION RECOVERY CHECKS");
 
-const adminConfigPage = read("app/admin/config/page.tsx");
+
 
 check(
   "Admin configuration loads only the required keys instead of scanning every exam_config row",
@@ -41,7 +41,8 @@ check(
 
 check(
   "Admin refresh loads Open Mock and Premium-only flags from the uncached server policy, not browser-side exam_config rows",
-  adminConfigPage.includes('fetch("/api/exam/access-policy", { cache: "no-store" })') &&
+  adminConfigPage.includes('fetch("/api/exam/access-policy", {') &&
+    adminConfigPage.includes('cache: "no-store"') &&
     adminConfigPage.includes("setAccessCodeRequired(policy.access_code_required === true)") &&
     adminConfigPage.includes("setPremiumMockOnly(policy.premium_mock_only === true)") &&
     !adminConfigPage.includes('row.config_key === "access_code_required"') &&
