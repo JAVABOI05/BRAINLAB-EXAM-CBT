@@ -217,7 +217,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: insertError.message }, { status: 500 });
     }
 
-    // Optional: automatically provision examination access code if requested
+    // Provision the required code before reporting success. If provisioning fails,
+    // remove the just-created assessment so it cannot remain unusable and published.
     let createdCode: string | null = null;
     if (accessCodeRequired) {
       const rawCustom = body.custom_code ? String(body.custom_code).trim().toUpperCase() : null;
@@ -229,6 +230,7 @@ export async function POST(request: NextRequest) {
       const maxRedemptions = Math.min(100000, Math.max(1, parseInt(body.max_redemptions || "500", 10)));
       const expiryDate = endsAt || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 
+      let codeInsertError: string | null = null;
       try {
         const { error: codeInsertErr } = await supabase.from("learning_access_codes").insert({
           code_hash: codeHash,
@@ -243,12 +245,46 @@ export async function POST(request: NextRequest) {
           redemption_count: 0,
           created_by: admin.id || null,
         });
-
-        if (!codeInsertErr) {
-          createdCode = finalCode;
-        }
+        if (codeInsertErr) codeInsertError = codeInsertErr.message;
       } catch (e) {
-        console.warn("[api/admin/assessments] Failed to auto-generate access code:", e);
+        codeInsertError = e instanceof Error ? e.message : "Unknown access-code provisioning error";
+      }
+
+      if (codeInsertError) {
+        // A network failure can occur after the database committed. Confirm whether
+        // this exact code was created before compensating for the failed response.
+        const { data: confirmedCode } = await supabase
+          .from("learning_access_codes")
+          .select("id")
+          .eq("assessment_id", created.id)
+          .eq("code_hash", codeHash)
+          .maybeSingle();
+
+        if (confirmedCode) {
+          createdCode = finalCode;
+        } else {
+          const { error: cleanupError } = await supabase
+            .from("learning_assessments")
+            .delete()
+            .eq("id", created.id);
+
+          console.error("[api/admin/assessments] Required access-code provisioning failed:", codeInsertError);
+          if (cleanupError) {
+            console.error("[api/admin/assessments] Failed to roll back unusable assessment:", cleanupError);
+            return NextResponse.json({
+              ok: false,
+              error: "Access-code creation failed and the assessment could not be automatically removed. It remains unpublished; contact an administrator to remove or repair it.",
+              assessment_id: created.id,
+            }, { status: 500 });
+          }
+
+          return NextResponse.json({
+            ok: false,
+            error: "Assessment was not created because its required access code could not be provisioned. Please retry.",
+          }, { status: 500 });
+        }
+      } else {
+        createdCode = finalCode;
       }
     }
 
