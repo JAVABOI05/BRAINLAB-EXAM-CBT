@@ -20,6 +20,25 @@ function check(name: string, condition: boolean) {
 
 console.log("BRAINLAB CBT — CANDIDATE SESSION RECOVERY CHECKS");
 
+const adminConfigPage = read("app/admin/config/page.tsx");
+
+check(
+  "Admin configuration loads only the required keys instead of scanning every exam_config row",
+  adminConfigPage.includes('.select("config_key, config_value")') &&
+    adminConfigPage.includes('.in("config_key", [') &&
+    !adminConfigPage.includes('.select("*")')
+);
+
+check(
+  "Admin configuration requests are bounded and abort instead of leaving the page loading indefinitely",
+  adminConfigPage.includes("new AbortController()") &&
+    adminConfigPage.includes("setTimeout(() => controller.abort(), 15000)") &&
+    adminConfigPage.includes(".abortSignal(controller.signal)") &&
+    adminConfigPage.includes("Configuration loading timed out after 15 seconds.")
+);
+
+
+
 check(
   "Admin refresh loads Open Mock and Premium-only flags from the uncached server policy, not browser-side exam_config rows",
   adminConfigPage.includes('fetch("/api/exam/access-policy", { cache: "no-store" })') &&
