@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const runner = read("app/assessments/[id]/page.tsx");
+const adminPage = read("app/admin/organised-assessments/page.tsx");
+const createRoute = read("app/api/admin/assessments/route.ts");
+
+// Timer submission must read the live answer ref, not a render-time closure.
+assert.match(runner, /const answersRef = useRef<Record<string, string>>\(\{\}\)/);
+assert.match(runner, /answersRef\.current = nextAnswers/);
+assert.match(runner, /p_answers: answersRef\.current/);
+assert.match(runner, /submitInFlightRef\.current/);
+assert.match(runner, /\}, \[attemptId, attemptToken\]\)/);
+
+// Both direct-copy and WhatsApp sharing must lead to the actual assessment and carry its code.
+assert.match(adminPage, /assessments\/\$\{newlyCreatedCode\.id\}\?code=/);
+assert.doesNotMatch(adminPage, /Link: https:\/\/www\.brainlabacademy\.com\.ng\/cbt/);
+
+// A required code failure must be confirmed, compensated, and returned as an error.
+assert.match(createRoute, /if \(codeInsertError\)/);
+assert.match(createRoute, /\.eq\("assessment_id", created\.id\)/);
+assert.match(createRoute, /\.eq\("code_hash", codeHash\)/);
+assert.match(createRoute, /\.from\("learning_assessments"\)\s*\.delete\(\)/);
+assert.match(createRoute, /Assessment was not created because its required access code could not be provisioned/);
+
+console.log("Assessment launch remediation source checks passed.");
