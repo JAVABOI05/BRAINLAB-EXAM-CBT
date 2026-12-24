@@ -65,5 +65,7 @@ jobs:
         run: npm run test:offline-sync
       - name: Cloze passage rotation regression tests
         run: npx tsx scripts/test-cloze-selection.ts
+      - name: Assessment launch remediation regression tests
+        run: npm run test:assessment-launch
       - name: Production build
         run: npm run build
