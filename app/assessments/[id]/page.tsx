@@ -115,7 +115,7 @@ export default function AssessmentRunnerPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [phase, deadline]);
+  }, [phase, deadline, handleAutoSubmit]);
 
   // 3. Start Assessment
   async function handleStart() {
@@ -221,9 +221,9 @@ export default function AssessmentRunnerPage() {
     }
   }, [attemptId, attemptToken]);
 
-  async function handleAutoSubmit() {
+  const handleAutoSubmit = useCallback(async () => {
     await submitAttempt();
-  }
+  }, [submitAttempt]);
 
   function formatTime(seconds: number) {
     const m = Math.floor(seconds / 60);
