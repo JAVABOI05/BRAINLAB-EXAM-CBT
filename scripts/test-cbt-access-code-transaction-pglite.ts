@@ -14,13 +14,21 @@ import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 
 async function main() {
-const draftPath = resolve(
+const migrationPath = resolve(
   process.cwd(),
-  "docs/sql/cbt-access-code-transaction-v1-draft.sql",
+  "supabase/migrations/20261224090000_atomic_exam_session_access_code.sql",
 );
-const migration = await readFile(draftPath, "utf8");
+const migration = await readFile(migrationPath, "utf8");
 const routeSource = await readFile(
   resolve(process.cwd(), "app/api/exam/start/route.ts"),
+  "utf8",
+);
+const launchpadSource = await readFile(
+  resolve(process.cwd(), "app/cbt/page.tsx"),
+  "utf8",
+);
+const examPageSource = await readFile(
+  resolve(process.cwd(), "app/exam/page.tsx"),
   "utf8",
 );
 const engineSource = await readFile(
@@ -183,10 +191,15 @@ const checks: string[] = [];
 try {
   assert.match(routeSource, /persistSnapshot:\s*false/);
   assert.match(routeSource, /await freezeAttemptSnapshot\(/);
+  assert.match(routeSource, /create_exam_session_and_consume_code/);
+  assert.doesNotMatch(routeSource, /mark_access_code_used/);
   assert.doesNotMatch(routeSource, /STAGING-MASTER-TEST-001/);
+  assert.match(routeSource, /const cleanCode = accessCodeRequired && !hasPremiumMockAccess \? suppliedCode : ""/);
+  assert.doesNotMatch(launchpadSource, /if \(premiumMockOnly && !hasServerCbtAccess\)/);
+  assert.doesNotMatch(examPageSource, /localStorage\.getItem\("access_code"\) \|\| ""/);
   assert.match(engineSource, /persistSnapshot\?: boolean/);
   assert.match(engineSource, /options\.persistSnapshot === false/);
-  checks.push("route defers snapshot persistence until the actual session exists and has no hard-coded staging master code");
+  checks.push("route uses the atomic session/code RPC and defers snapshot persistence until the session exists");
 
   await db.exec(fixture);
   await db.exec(migration);

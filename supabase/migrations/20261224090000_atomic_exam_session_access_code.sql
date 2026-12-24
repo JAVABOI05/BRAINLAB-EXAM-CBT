@@ -1,6 +1,5 @@
--- DESIGN DRAFT ONLY — DO NOT APPLY TO STAGING OR PRODUCTION.
--- Intended for a disposable database after schema/migration reconciliation.
--- This is a staging-shaped first draft; production requires a separately reconciled migration.
+-- Atomic CBT exam-session creation and one-time voucher consumption.
+-- Apply only after reviewing the preflight result and confirming the target schema.
 
 -- Fail closed if historical case/whitespace variants collide. Do not auto-merge
 -- or rewrite access-code rows as part of this migration.
@@ -248,19 +247,7 @@ grant execute on function public.create_exam_session_and_consume_code(
   text, text, text, text, text, bigint[], integer, timestamptz, uuid, boolean, text
 ) to service_role;
 
--- The advisory lock serializes code consumers. The expression unique index above
--- also prevents concurrent issuance from introducing a normalized duplicate.
---
--- Review notes before this draft can become a migration:
--- 1. The route must pass the original empty code for OPEN-CBT, not the persisted
---    OPEN-CBT session label, and must pass the exact raw code subject it observed
---    before paper generation as p_expected_code_subject.
--- 2. Confirm the configured master-code representation and whether blank config
---    values are valid.
--- 3. Confirm the service-role PostgREST call uses the exact argument names/types.
--- 4. Add deployment-aware migration guards only after staging/production baselines
---    are independently reconciled.
--- 5. Do not revoke legacy mark_access_code_used until all callers are inventoried
---    and the new route has been deployed and verified.
--- 6. This SQL has not been parsed or executed. Verify advisory-lock and PL/pgSQL
---    support in the chosen zero-cost isolated harness before relying on it.
+
+-- This migration intentionally fails before creating the index if historical codes
+-- collide after case/whitespace normalization. Resolve duplicates separately; do not
+-- rewrite or merge existing voucher rows automatically.

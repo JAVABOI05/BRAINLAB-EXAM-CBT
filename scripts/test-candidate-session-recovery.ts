@@ -19,7 +19,7 @@ console.log("BRAINLAB CBT — CANDIDATE SESSION RECOVERY CHECKS");
 
 check(
   "Candidate start route looks up the same phone + PIN active attempt before PIN consumption",
-  startRoute.indexOf("Recovery takes precedence over access-code consumption") < startRoute.indexOf("Consume a normal access code") &&
+  startRoute.indexOf("const { data: existingSession") < startRoute.indexOf("create_exam_session_and_consume_code") &&
     startRoute.includes('.eq("phone", cleanPhone)') &&
     startRoute.includes('.eq("access_code", sessionCode)')
 );

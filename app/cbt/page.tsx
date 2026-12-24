@@ -391,11 +391,8 @@ export default function CBTExamPortalPage() {
       return;
     }
 
-    if (premiumMockOnly && !hasServerCbtAccess) {
-      toast.error("This mock is reserved for students with an active Premium, Plus, Pro or Apex subscription.");
-      setStarting(false);
-      return;
-    }
+    // The server verifies premium entitlements and administrator roles.
+    // Do not block Super Admin here based on the browser's subscription-only check.
 
     let codeToUse = accessCodeRequired && !hasServerCbtAccess
       ? (examCodeInput.trim().toUpperCase() || localStorage.getItem("access_code") || "")
@@ -442,6 +439,10 @@ export default function CBTExamPortalPage() {
         cohort_assessment_id: typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('assessment') || null : null,
       })
     );
+
+    // Keep the legacy cache aligned with the explicit candidate access decision.
+    if (codeToUse) localStorage.setItem("access_code", codeToUse);
+    else localStorage.removeItem("access_code");
 
     // Persist subjects globally so candidate combination stays in sync everywhere
     localStorage.setItem("candidate_subjects", JSON.stringify(selectedSubjects));
