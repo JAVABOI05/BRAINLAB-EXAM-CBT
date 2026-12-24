@@ -29,6 +29,33 @@ export function getSupabasePublicServerClient(): SupabaseClient {
   });
 }
 
+/**
+ * Creates a genuinely privileged server client.
+ *
+ * Unlike getSupabaseServerClient(), this helper never falls back to the public
+ * anon/publishable key. Use it only in trusted server routes for data that must
+ * be readable independently of end-user RLS policies.
+ */
+export function getSupabaseServiceRoleClient(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !serviceRoleKey) {
+    throw new Error("Missing required server configuration: NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
+  }
+
+  return createClient(url, serviceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      headers: { "X-Client-Info": "brainlab-cbt-service-reader" },
+    },
+  });
+}
+
 export function getSupabaseServerClient(bearerToken?: string): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
