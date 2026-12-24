@@ -679,7 +679,7 @@ export default function ExamPage() {
       setLoading(true); setError("");
       // The candidate record is the launch decision. Never fall back to a stale browser voucher.
       // When code access is disabled, ignore any legacy code retained in an old candidate record.
-      const code = settings.access_code_required ? (activeCand.code || "") : "";
+      const code = activeCand.code || ""; // Server policy decides whether this legacy value is required.
       const res = await startExam(code, activeCand.name || "", activeCand.phone || "", finalElective, subjects);
       if (isError(res)) { setError(res.message); return; }
       if (res.finished) { storeFinished(res); router.push("/result"); return; }
