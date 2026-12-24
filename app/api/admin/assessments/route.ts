@@ -271,9 +271,16 @@ export async function POST(request: NextRequest) {
           console.error("[api/admin/assessments] Required access-code provisioning failed:", codeInsertError);
           if (cleanupError) {
             console.error("[api/admin/assessments] Failed to roll back unusable assessment:", cleanupError);
+            const { error: unpublishError } = await supabase
+              .from("learning_assessments")
+              .update({ is_published: false, status: "draft" })
+              .eq("id", created.id);
+            if (unpublishError) {
+              console.error("[api/admin/assessments] Failed to force assessment into draft status:", unpublishError);
+            }
             return NextResponse.json({
               ok: false,
-              error: "Access-code creation failed and the assessment could not be automatically removed. It remains unpublished; contact an administrator to remove or repair it.",
+              error: "Access-code creation failed. The assessment could not be automatically removed; it has been set to draft where possible. Contact an administrator to verify and clean it up.",
               assessment_id: created.id,
             }, { status: 500 });
           }
