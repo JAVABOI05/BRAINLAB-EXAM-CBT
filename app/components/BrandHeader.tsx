@@ -604,6 +604,13 @@ export default function BrandHeader() {
               </Link>
             );
           })}
+          <Link
+            href="/about"
+            onClick={closeAllMenus}
+            className="rounded-xl px-3.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-white hover:text-blue-900 dark:text-cyan-300 dark:hover:bg-white/5 dark:hover:text-white transition-all"
+          >
+            Our Story
+          </Link>
         </nav>
 
         {/* Right Desktop Actions & User Session Controls */}
@@ -863,6 +870,17 @@ export default function BrandHeader() {
                 </Link>
               ))}
             </div>
+          </div>
+
+          <div className="mb-4 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <Link
+              href="/about"
+              onClick={closeAllMenus}
+              className="flex min-h-[48px] items-center justify-between rounded-xl bg-blue-50 px-3 py-2 text-xs font-extrabold text-blue-900 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-cyan-300 dark:hover:bg-blue-950/70"
+            >
+              <span>Our Story &amp; Leadership</span>
+              <span aria-hidden="true">→</span>
+            </Link>
           </div>
 
           {/* User actions on mobile */}

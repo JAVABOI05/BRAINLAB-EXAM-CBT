@@ -229,6 +229,49 @@ export default function AboutPage() {
         </div>
       </section>
 
+      {/* People, origins & leadership — placed near the top for discoverability */}
+      <section className="border-b border-slate-200/80 bg-slate-50 py-16 dark:border-slate-800 dark:bg-[#070e1b] sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl">
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-blue-700 dark:text-cyan-400">
+              Our story · Our people · Our work
+            </span>
+            <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">
+              The people and purpose behind BrainLab Academy.
+            </h2>
+            <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300 sm:text-base">
+              BrainLab Academy began in 2025 as a tutorial initiative built around helping students understand what they learn and prepare with confidence. That early learning community became the foundation for a bigger idea: a dedicated digital learning platform shaped by the needs of Nigerian students.
+            </p>
+            <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300 sm:text-base">
+              Explore how the initiative evolved, meet Medic Phoenix, and learn about the brothers who led the platform’s development. These pages explain the distinct contributions behind BrainLab Academy’s origins and its growth into an EdTech project.
+            </p>
+          </div>
+
+          <div className="mt-9 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Link href="/our-story" className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg dark:border-slate-700 dark:bg-[#0a152b] dark:hover:border-blue-700">
+              <span className="text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-cyan-400">The beginning &amp; the vision</span>
+              <h3 className="mt-2 text-xl font-black text-slate-950 group-hover:text-blue-700 dark:text-white dark:group-hover:text-cyan-300">Our Story <span aria-hidden="true">↗</span></h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Follow BrainLab Academy’s journey from a tutorial community to a purpose-built digital learning platform.</p>
+              <span className="mt-4 inline-flex text-xs font-bold text-blue-700 dark:text-cyan-400">Discover our journey →</span>
+            </Link>
+
+            <Link href="/founder/medic-phoenix" className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg dark:border-slate-700 dark:bg-[#0a152b] dark:hover:border-blue-700">
+              <span className="text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-cyan-400">Founder profile</span>
+              <h3 className="mt-2 text-xl font-black text-slate-950 group-hover:text-blue-700 dark:text-white dark:group-hover:text-cyan-300">Medic Phoenix <span aria-hidden="true">↗</span></h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Meet Jayeola Eniola Michael, whose vision helped shape the move from tutorial teaching to digital education.</p>
+              <span className="mt-4 inline-flex text-xs font-bold text-blue-700 dark:text-cyan-400">Read the founder’s profile →</span>
+            </Link>
+
+            <Link href="/development-team" className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg dark:border-slate-700 dark:bg-[#0a152b] dark:hover:border-blue-700">
+              <span className="text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-cyan-400">Platform development</span>
+              <h3 className="mt-2 text-xl font-black text-slate-950 group-hover:text-blue-700 dark:text-white dark:group-hover:text-cyan-300">Development Team <span aria-hidden="true">↗</span></h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Learn about the team responsible for translating the original idea into BrainLab Academy’s digital platform.</p>
+              <span className="mt-4 inline-flex text-xs font-bold text-blue-700 dark:text-cyan-400">Meet the team →</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* Dedicated Strategic Overview & Motto Showcase */}
       <section className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-[#070e1b] py-16 sm:py-20">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
@@ -599,20 +642,7 @@ export default function AboutPage() {
         </div>
       </section>
     
-      <section className="border-t border-slate-200 bg-white py-16 dark:border-slate-800 dark:bg-[#0a152b]">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-blue-700 dark:text-cyan-400">Our people &amp; origins</p>
-          <h2 className="mt-3 text-3xl font-black text-slate-950 dark:text-white">The people and story behind BrainLab Academy</h2>
-          <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-600 dark:text-slate-300">
-            BrainLab Academy began as a tutorial initiative in 2025 before expanding into a dedicated EdTech platform. Read the history and learn about the people who originated and developed the platform.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link href="/our-story" className="rounded-xl bg-[#1356E8] px-5 py-3 text-sm font-bold text-white hover:bg-blue-700">Our story</Link>
-            <Link href="/founder/medic-phoenix" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800">Medic Phoenix</Link>
-            <Link href="/development-team" className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800">Development team</Link>
-          </div>
-        </div>
-      </section>
+
     </main>
   );
 }
