@@ -49,6 +49,8 @@ export default function AssessmentRunnerPage() {
   const [resultScore, setResultScore] = useState<{ score: number; total: number; percentage: number } | null>(null);
 
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const answersRef = useRef<Record<string, string>>({});
+  const submitInFlightRef = useRef(false);
 
   // 1. Load assessment metadata
   useEffect(() => {
@@ -132,6 +134,9 @@ export default function AssessmentRunnerPage() {
         return;
       }
 
+      answersRef.current = {};
+      submitInFlightRef.current = false;
+      setAnswers({});
       setAttemptId(data.attempt_id);
       setAttemptToken(data.attempt_token);
       setQuestions(data.questions || []);
@@ -155,7 +160,8 @@ export default function AssessmentRunnerPage() {
     const q = questions[currentIndex];
     if (!q) return;
 
-    const nextAnswers = { ...answers, [String(q.id)]: option };
+    const nextAnswers = { ...answersRef.current, [String(q.id)]: option };
+    answersRef.current = nextAnswers;
     setAnswers(nextAnswers);
 
     // Debounced autosave
@@ -173,18 +179,20 @@ export default function AssessmentRunnerPage() {
 
   // 5. Submit Attempt
   const submitAttempt = useCallback(async () => {
-    if (!attemptId || !attemptToken) return;
+    if (!attemptId || !attemptToken || submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
     setPhase("submitting");
 
     try {
       const { data, error: submitErr } = await supabase.rpc("submit_organisation_assessment", {
         p_attempt_id: attemptId,
         p_attempt_token: attemptToken,
-        p_answers: answers,
+        p_answers: answersRef.current,
       });
 
       if (submitErr || !data?.ok) {
         setError(data?.message || "Failed to finalize submission.");
+        submitInFlightRef.current = false;
         setPhase("running");
         return;
       }
@@ -207,9 +215,10 @@ export default function AssessmentRunnerPage() {
       setPhase("completed");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Submission error.");
+      submitInFlightRef.current = false;
       setPhase("running");
     }
-  }, [attemptId, attemptToken, answers]);
+  }, [attemptId, attemptToken]);
 
   async function handleAutoSubmit() {
     await submitAttempt();
