@@ -181,6 +181,7 @@ export default function AssessmentRunnerPage() {
   const submitAttempt = useCallback(async () => {
     if (!attemptId || !attemptToken || submitInFlightRef.current) return;
     submitInFlightRef.current = true;
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     setPhase("submitting");
 
     try {
