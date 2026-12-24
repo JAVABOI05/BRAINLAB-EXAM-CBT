@@ -7,10 +7,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 import {
-  getExamSettings,
   saveExamSettings,
   type ExamSettings,
-  getFooterConfig,
   saveFooterConfig,
   DEFAULT_FOOTER_CONFIG,
   type FooterConfig,
@@ -29,7 +27,6 @@ type AdminUser = {
 };
 
 type ConfigRow = {
-  id: number;
   config_key: string;
   config_value: unknown;
   updated_at?: string;
@@ -144,74 +141,83 @@ export default function AdminConfigPage() {
     setLoading(true);
     setMessage("");
 
-    // These two access flags are read from the same uncached server policy
-    // used by candidate entry. Do not depend on browser-side exam_config RLS
-    // reads for the values that control Open Mock and Premium-only access.
+    // Bound the entire load so a slow database cannot leave this page spinning
+    // indefinitely. Fetch only the six settings this screen actually renders.
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
     try {
-      const policyResponse = await fetch("/api/exam/access-policy", { cache: "no-store" });
+      const [policyResponse, configResult] = await Promise.all([
+        fetch("/api/exam/access-policy", {
+          cache: "no-store",
+          signal: controller.signal,
+        }),
+        supabase
+          .from("exam_config")
+          .select("config_key, config_value")
+          .in("config_key", [
+            "subjects",
+            "question_counts",
+            "exam_arrangement",
+            "elective_enabled",
+            "exam_settings",
+            "website_footer",
+          ])
+          .abortSignal(controller.signal),
+      ]);
+
       const policy = await policyResponse.json().catch(() => null);
       if (!policyResponse.ok || !policy?.ok) {
         throw new Error(policy?.message || "Could not load the saved exam access policy.");
       }
+      if (configResult.error) throw configResult.error;
+
       setAccessCodeRequired(policy.access_code_required === true);
       setPremiumMockOnly(policy.premium_mock_only === true);
+
+      const values = new Map(
+        ((configResult.data || []) as ConfigRow[]).map((row) => [row.config_key, row.config_value])
+      );
+
+      const loadedSubjects = values.get("subjects");
+      if (Array.isArray(loadedSubjects)) setSubjects(loadedSubjects as string[]);
+
+      const loadedQuestionCounts = values.get("question_counts");
+      if (loadedQuestionCounts && typeof loadedQuestionCounts === "object") {
+        setQuestionCounts(loadedQuestionCounts as QuestionCounts);
+      }
+
+      const loadedArrangement = values.get("exam_arrangement");
+      if (loadedArrangement && typeof loadedArrangement === "object") {
+        setExamArrangement(loadedArrangement as ExamArrangement);
+      }
+
+      if (values.has("elective_enabled")) {
+        setElectiveEnabled(Boolean(values.get("elective_enabled")));
+      }
+
+      const loadedExamSettings = values.get("exam_settings");
+      if (loadedExamSettings && typeof loadedExamSettings === "object") {
+        setExamSettings((current) => ({ ...current, ...(loadedExamSettings as Partial<ExamSettings>) }));
+      }
+
+      const loadedFooter = values.get("website_footer");
+      if (loadedFooter && typeof loadedFooter === "object") {
+        setFooterConfig((current) => ({ ...current, ...(loadedFooter as Partial<FooterConfig>) }));
+      }
+
+      setLoading(false);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not load the saved exam access policy.");
+      const message = controller.signal.aborted
+        ? "Configuration loading timed out after 15 seconds. The database is responding too slowly; please retry."
+        : error instanceof Error
+          ? `Failed to load configuration: ${error.message}`
+          : "Failed to load configuration. Please retry.";
+      setMessage(message);
       setLoading(false);
-      return;
+    } finally {
+      window.clearTimeout(timeoutId);
     }
-
-    const { data, error } = await supabase
-      .from("exam_config")
-      .select("*")
-      .order("id", { ascending: true });
-
-    if (error) {
-      setMessage(`Failed to load config: ${error.message}`);
-      setLoading(false);
-      return;
-    }
-
-    const rows = (data || []) as ConfigRow[];
-
-    rows.forEach((row) => {
-      if (row.config_key === "subjects" && Array.isArray(row.config_value)) {
-        setSubjects(row.config_value as string[]);
-      }
-
-      if (
-        row.config_key === "question_counts" &&
-        row.config_value &&
-        typeof row.config_value === "object"
-      ) {
-        setQuestionCounts((row.config_value as QuestionCounts) || questionCounts);
-      }
-
-      if (
-        row.config_key === "exam_arrangement" &&
-        row.config_value &&
-        typeof row.config_value === "object"
-      ) {
-        setExamArrangement(
-          (row.config_value as ExamArrangement) || {
-            mode: "default",
-            order: ["English", "Chemistry", "Physics", "Elective"],
-          }
-        );
-      }
-
-      if (row.config_key === "elective_enabled") {
-        setElectiveEnabled(Boolean(row.config_value));
-      }
-    });
-
-    const [loadedExamSettings, loadedFooter] = await Promise.all([
-      getExamSettings().catch(() => null),
-      getFooterConfig().catch(() => null),
-    ]);
-    if (loadedExamSettings) setExamSettings(loadedExamSettings);
-    if (loadedFooter) setFooterConfig(loadedFooter);
-    setLoading(false);
   }
 
   async function saveConfigRow(configKey: string, configValue: unknown) {
