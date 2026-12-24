@@ -325,6 +325,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Create the exam session and consume a voucher in one database transaction.
+    // The RPC is intentionally executable only by service_role. Do not let the
+    // shared server-client helper silently fall back to the public anon key.
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      console.error("[exam/start] Atomic launch requires SUPABASE_SERVICE_ROLE_KEY.");
+      return NextResponse.json(
+        { ok: false, error: "session_creation_unavailable", message: "Secure exam launch is temporarily unavailable. Please contact support." },
+        { status: 503 }
+      );
+    }
     // For open/master access the RPC receives the original code value (empty for open),
     // never the persisted OPEN-CBT session label.
     const deadlineAt = new Date(Date.now() + durationSeconds * 1000).toISOString();
