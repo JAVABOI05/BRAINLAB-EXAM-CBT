@@ -144,6 +144,23 @@ export default function AdminConfigPage() {
     setLoading(true);
     setMessage("");
 
+    // These two access flags are read from the same uncached server policy
+    // used by candidate entry. Do not depend on browser-side exam_config RLS
+    // reads for the values that control Open Mock and Premium-only access.
+    try {
+      const policyResponse = await fetch("/api/exam/access-policy", { cache: "no-store" });
+      const policy = await policyResponse.json().catch(() => null);
+      if (!policyResponse.ok || !policy?.ok) {
+        throw new Error(policy?.message || "Could not load the saved exam access policy.");
+      }
+      setAccessCodeRequired(policy.access_code_required === true);
+      setPremiumMockOnly(policy.premium_mock_only === true);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not load the saved exam access policy.");
+      setLoading(false);
+      return;
+    }
+
     const { data, error } = await supabase
       .from("exam_config")
       .select("*")
@@ -181,14 +198,6 @@ export default function AdminConfigPage() {
             order: ["English", "Chemistry", "Physics", "Elective"],
           }
         );
-      }
-
-      if (row.config_key === "access_code_required") {
-        setAccessCodeRequired(row.config_value === true || String(row.config_value).toLowerCase() === "true");
-      }
-
-      if (row.config_key === "premium_mock_only") {
-        setPremiumMockOnly(row.config_value === true || String(row.config_value).toLowerCase() === "true");
       }
 
       if (row.config_key === "elective_enabled") {
@@ -274,7 +283,17 @@ export default function AdminConfigPage() {
         }
       }
 
-      setMessage("Configuration and footer settings saved successfully.");
+      // Re-read the persisted values after the save; the displayed switches
+      // must reflect Postgres, not merely the pre-save React state.
+      const policyResponse = await fetch("/api/exam/access-policy", { cache: "no-store" });
+      const policy = await policyResponse.json().catch(() => null);
+      if (!policyResponse.ok || !policy?.ok) {
+        throw new Error(policy?.message || "Settings were submitted but could not be reloaded for verification.");
+      }
+      setAccessCodeRequired(policy.access_code_required === true);
+      setPremiumMockOnly(policy.premium_mock_only === true);
+
+      setMessage("Configuration and footer settings saved successfully and verified.");
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "Failed to save configuration."

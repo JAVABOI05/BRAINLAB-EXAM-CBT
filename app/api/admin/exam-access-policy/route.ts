@@ -37,11 +37,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "invalid_setting", message: "Only supported boolean exam access settings can be changed." }, { status: 400 });
     }
 
-    // Permission is checked above using the caller's JWT. The service client
-    // performs the narrowly allow-listed write so RLS cannot silently return
-    // zero updated rows to an otherwise-authorized administrator.
-    const serviceClient = getSupabaseServerClient();
-    const { error: saveError } = await serviceClient
+    // Use the same verified administrator JWT that passed the permission
+    // check. The exam_config RLS policies explicitly allow authenticated
+    // administrators with cbt.config.manage to insert/update these rows.
+    // This avoids relying on a service-role environment variable that may
+    // fall back to the anon key in getSupabaseServerClient().
+    const { error: saveError } = await permissionClient
       .from("exam_config")
       .upsert(
         { config_key: key, config_value: value, updated_at: new Date().toISOString() },
@@ -53,7 +54,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "save_failed", message: "Could not save this exam access setting. Please try again." }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, key, value });
+    // Read the value back from Postgres before reporting success. This prevents
+    // the admin UI from treating an unpersisted setting as saved.
+    const { data: savedRow, error: verifyError } = await permissionClient
+      .from("exam_config")
+      .select("config_key, config_value, updated_at")
+      .eq("config_key", key)
+      .maybeSingle();
+
+    if (verifyError || !savedRow || savedRow.config_value !== value) {
+      console.error("[admin/exam-access-policy] Read-after-write verification failed:", verifyError?.message || "Persisted value did not match the requested value.");
+      return NextResponse.json({ ok: false, error: "save_verification_failed", message: "The setting could not be verified after saving. Please refresh and try again." }, { status: 500 });
+    }
+
+    return NextResponse.json({ ok: true, key, value: savedRow.config_value, updated_at: savedRow.updated_at, persisted: true });
   } catch (error) {
     console.error("[admin/exam-access-policy] Unexpected save error:", error);
     return NextResponse.json({ ok: false, error: "save_failed", message: "Could not save this exam access setting. Please try again." }, { status: 500 });

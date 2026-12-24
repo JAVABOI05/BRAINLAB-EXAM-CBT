@@ -8,6 +8,8 @@ const resolveRoute = read("app/api/exam/resolve-code/route.ts");
 const adminAction = read("app/api/admin/sessions/[id]/action/route.ts");
 const examPage = read("app/exam/page.tsx");
 const accessPage = read("app/access/page.tsx");
+const adminConfigPage = read("app/admin/config/page.tsx");
+const accessPolicySaveRoute = read("app/api/admin/exam-access-policy/route.ts");
 const migration = read("supabase/migrations/20261121205732_candidate_session_recovery.sql");
 const authClient = read("app/lib/supabase.ts");
 
@@ -17,6 +19,31 @@ function check(name: string, condition: boolean) {
 }
 
 console.log("BRAINLAB CBT — CANDIDATE SESSION RECOVERY CHECKS");
+
+check(
+  "Admin refresh loads Open Mock and Premium-only flags from the uncached server policy, not browser-side exam_config rows",
+  adminConfigPage.includes('fetch("/api/exam/access-policy", { cache: "no-store" })') &&
+    adminConfigPage.includes("setAccessCodeRequired(policy.access_code_required === true)") &&
+    adminConfigPage.includes("setPremiumMockOnly(policy.premium_mock_only === true)") &&
+    !adminConfigPage.includes('row.config_key === "access_code_required"') &&
+    !adminConfigPage.includes('row.config_key === "premium_mock_only"')
+);
+
+check(
+  "Admin save verifies both access-setting writes by reading the saved Postgres row back before returning success",
+  accessPolicySaveRoute.includes("Read the value back from Postgres before reporting success") &&
+    accessPolicySaveRoute.includes(".select(\"config_key, config_value, updated_at\")") &&
+    accessPolicySaveRoute.includes("savedRow.config_value !== value") &&
+    accessPolicySaveRoute.includes("persisted: true") &&
+    accessPolicySaveRoute.includes("await permissionClient") &&
+    !accessPolicySaveRoute.includes("await serviceClient")
+);
+
+check(
+  "Admin configuration re-reads the authoritative policy after saving so the switches show persisted values",
+  adminConfigPage.includes("Re-read the persisted values after the save") &&
+    adminConfigPage.includes("Settings were submitted but could not be reloaded for verification.")
+);
 
 check(
   "Open Mock and server-entitled premium/admin candidates bypass the access-code page using the no-store server policy",
