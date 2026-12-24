@@ -10,6 +10,8 @@ const examPage = read("app/exam/page.tsx");
 const accessPage = read("app/access/page.tsx");
 const adminConfigPage = read("app/admin/config/page.tsx");
 const accessPolicySaveRoute = read("app/api/admin/exam-access-policy/route.ts");
+const accessPolicyReadRoute = read("app/api/exam/access-policy/route.ts");
+const serverSupabase = read("app/lib/supabaseServer.ts");
 const migration = read("supabase/migrations/20261121205732_candidate_session_recovery.sql");
 const authClient = read("app/lib/supabase.ts");
 
@@ -27,6 +29,22 @@ check(
     adminConfigPage.includes("setPremiumMockOnly(policy.premium_mock_only === true)") &&
     !adminConfigPage.includes('row.config_key === "access_code_required"') &&
     !adminConfigPage.includes('row.config_key === "premium_mock_only"')
+);
+
+check(
+  "Public exam access policy uses a strict service-role client and never falls back to anon under RLS",
+  accessPolicyReadRoute.includes("getSupabaseServiceRoleClient()") &&
+    !accessPolicyReadRoute.includes("getSupabaseServerClient()") &&
+    serverSupabase.includes("export function getSupabaseServiceRoleClient()") &&
+    serverSupabase.includes("const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY") &&
+    !serverSupabase.includes("serviceRoleKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY")
+);
+
+check(
+  "Access-policy endpoint returns an error for missing or malformed rows instead of silently substituting defaults",
+  accessPolicyReadRoute.includes("accessCodeRequired === null || premiumMockOnly === null") &&
+    accessPolicyReadRoute.includes("access_policy_incomplete") &&
+    !accessPolicyReadRoute.includes("parseBoolean(values.get(\"access_code_required\"), true)")
 );
 
 check(
