@@ -100,23 +100,6 @@ export default function AssessmentRunnerPage() {
     };
   }, [assessmentId, router]);
 
-  // 2. Timer tick
-  useEffect(() => {
-    if (phase !== "running" || !deadline) return;
-
-    const interval = setInterval(() => {
-      const remaining = Math.max(0, Math.floor((deadline.getTime() - Date.now()) / 1000));
-      setTimeLeftSec(remaining);
-
-      if (remaining <= 0) {
-        clearInterval(interval);
-        void handleAutoSubmit();
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [phase, deadline, handleAutoSubmit]);
-
   // 3. Start Assessment
   async function handleStart() {
     setError("");
@@ -224,6 +207,23 @@ export default function AssessmentRunnerPage() {
   const handleAutoSubmit = useCallback(async () => {
     await submitAttempt();
   }, [submitAttempt]);
+
+  // 2. Timer tick
+  useEffect(() => {
+    if (phase !== "running" || !deadline) return;
+
+    const interval = setInterval(() => {
+      const remaining = Math.max(0, Math.floor((deadline.getTime() - Date.now()) / 1000));
+      setTimeLeftSec(remaining);
+
+      if (remaining <= 0) {
+        clearInterval(interval);
+        void handleAutoSubmit();
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [phase, deadline, handleAutoSubmit]);
 
   function formatTime(seconds: number) {
     const m = Math.floor(seconds / 60);
