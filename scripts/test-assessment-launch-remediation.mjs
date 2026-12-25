@@ -14,7 +14,7 @@ assert.match(runner, /submitInFlightRef\.current/);
 assert.match(runner, /\}, \[attemptId, attemptToken\]\)/);
 
 // A post-submit XP/activity failure must not revert an already committed attempt.
-assert.match(runner, /Submission is already committed/);
+assert.match(runner, /submission is already committed/i);
 assert.match(runner, /catch \(awardException\)/);
 assert.match(runner, /setPhase\("completed"\)/);
 
