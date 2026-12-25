@@ -11,6 +11,10 @@ assert.match(runner, /const answersRef = useRef<Record<string, string>>\(\{\}\)/
 assert.match(runner, /answersRef\.current = nextAnswers/);
 assert.match(runner, /p_answers: answersRef\.current/);
 assert.match(runner, /submitInFlightRef\.current/);
+assert.match(runner, /if \(!attemptId \|\| !attemptToken \|\| submitInFlightRef\.current\) return/);
+assert.match(runner, /clearTimeout\(autoSaveTimerRef\.current\)/);
+assert.match(runner, /remaining <= 0/);
+assert.match(runner, /\[phase, deadline, handleAutoSubmit\]/);
 assert.match(runner, /\}, \[attemptId, attemptToken\]\)/);
 
 // A post-submit XP/activity failure must not revert an already committed attempt.
