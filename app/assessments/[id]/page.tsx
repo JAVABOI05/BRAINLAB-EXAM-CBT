@@ -189,12 +189,20 @@ export default function AssessmentRunnerPage() {
         });
       }
 
-      const { error: awardError } = await supabase.rpc("record_verified_assessment_activity", {
-        p_attempt_id: attemptId,
-      });
-      if (awardError) {
-        // Submission is already committed; do not fail the learner result screen.
-        console.error("Verified assessment XP award failed:", awardError.message);
+      // The submission is already committed. XP/activity recording is secondary:
+      // even a thrown network error here must not send the learner back into the exam.
+      try {
+        const { error: awardError } = await supabase.rpc("record_verified_assessment_activity", {
+          p_attempt_id: attemptId,
+        });
+        if (awardError) {
+          console.error("Verified assessment XP award failed:", awardError.message);
+        }
+      } catch (awardException) {
+        console.error(
+          "Verified assessment XP award failed after submission:",
+          awardException instanceof Error ? awardException.message : awardException
+        );
       }
       setPhase("completed");
     } catch (e) {
