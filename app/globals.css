@@ -1870,3 +1870,58 @@ button:disabled,
     transition: none !important;
   }
 }
+
+
+/* Administrator-selected palette for each individual assessment.
+   These scoped overrides affect presentation only; examination state and rules
+   remain unchanged. Candidates have no theme selector. */
+.assessment-detail-page[data-assessment-theme="red"] {
+  --assessment-accent: #b91c1c;
+  --assessment-accent-dark: #7f1d1d;
+  --assessment-accent-soft: #fef2f2;
+  --assessment-accent-border: #fecaca;
+}
+.assessment-detail-page[data-assessment-theme="gold"] {
+  --assessment-accent: #a87918;
+  --assessment-accent-dark: #76520f;
+  --assessment-accent-soft: #fffbeb;
+  --assessment-accent-border: #f3dfaa;
+}
+.assessment-detail-page[data-assessment-theme="red"] .bg-indigo-700,
+.assessment-detail-page[data-assessment-theme="red"] .bg-indigo-600,
+.assessment-detail-page[data-assessment-theme="red"] .bg-\\[\\#012153\\] {
+  background-color: var(--assessment-accent) !important;
+}
+.assessment-detail-page[data-assessment-theme="gold"] .bg-indigo-700,
+.assessment-detail-page[data-assessment-theme="gold"] .bg-indigo-600,
+.assessment-detail-page[data-assessment-theme="gold"] .bg-\\[\\#012153\\] {
+  background-color: var(--assessment-accent) !important;
+}
+.assessment-detail-page[data-assessment-theme="red"] .text-indigo-700,
+.assessment-detail-page[data-assessment-theme="red"] .text-indigo-800,
+.assessment-detail-page[data-assessment-theme="red"] .text-indigo-900,
+.assessment-detail-page[data-assessment-theme="gold"] .text-indigo-700,
+.assessment-detail-page[data-assessment-theme="gold"] .text-indigo-800,
+.assessment-detail-page[data-assessment-theme="gold"] .text-indigo-900 {
+  color: var(--assessment-accent-dark) !important;
+}
+.assessment-detail-page[data-assessment-theme="red"] .border-indigo-200,
+.assessment-detail-page[data-assessment-theme="red"] .border-indigo-300,
+.assessment-detail-page[data-assessment-theme="gold"] .border-indigo-200,
+.assessment-detail-page[data-assessment-theme="gold"] .border-indigo-300 {
+  border-color: var(--assessment-accent-border) !important;
+}
+.assessment-detail-page[data-assessment-theme="red"] .bg-indigo-50,
+.assessment-detail-page[data-assessment-theme="red"] .bg-indigo-100,
+.assessment-detail-page[data-assessment-theme="gold"] .bg-indigo-50,
+.assessment-detail-page[data-assessment-theme="gold"] .bg-indigo-100 {
+  background-color: var(--assessment-accent-soft) !important;
+}
+.assessment-detail-page[data-assessment-theme="red"] .ring-indigo-400,
+.assessment-detail-page[data-assessment-theme="gold"] .ring-indigo-400 {
+  --tw-ring-color: var(--assessment-accent-border) !important;
+}
+.assessment-detail-page[data-assessment-theme="red"] button.bg-\\[\\#012153\\]:hover,
+.assessment-detail-page[data-assessment-theme="gold"] button.bg-\\[\\#012153\\]:hover {
+  filter: brightness(.92);
+}
