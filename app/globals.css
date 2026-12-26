@@ -1889,12 +1889,12 @@ button:disabled,
 }
 .assessment-detail-page[data-assessment-theme="red"] .bg-indigo-700,
 .assessment-detail-page[data-assessment-theme="red"] .bg-indigo-600,
-.assessment-detail-page[data-assessment-theme="red"] .bg-\\[\\#012153\\] {
+.assessment-detail-page[data-assessment-theme="red"] [class~="bg-[#012153]"] {
   background-color: var(--assessment-accent) !important;
 }
 .assessment-detail-page[data-assessment-theme="gold"] .bg-indigo-700,
 .assessment-detail-page[data-assessment-theme="gold"] .bg-indigo-600,
-.assessment-detail-page[data-assessment-theme="gold"] .bg-\\[\\#012153\\] {
+.assessment-detail-page[data-assessment-theme="gold"] [class~="bg-[#012153]"] {
   background-color: var(--assessment-accent) !important;
 }
 .assessment-detail-page[data-assessment-theme="red"] .text-indigo-700,
@@ -1921,7 +1921,7 @@ button:disabled,
 .assessment-detail-page[data-assessment-theme="gold"] .ring-indigo-400 {
   --tw-ring-color: var(--assessment-accent-border) !important;
 }
-.assessment-detail-page[data-assessment-theme="red"] button.bg-\\[\\#012153\\]:hover,
-.assessment-detail-page[data-assessment-theme="gold"] button.bg-\\[\\#012153\\]:hover {
+.assessment-detail-page[data-assessment-theme="red"] button[class~="bg-[#012153]"]:hover,
+.assessment-detail-page[data-assessment-theme="gold"] button[class~="bg-[#012153]"]:hover {
   filter: brightness(.92);
 }
