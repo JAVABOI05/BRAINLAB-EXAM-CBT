@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { sanitizeRedirectUrl } from "../../lib/authRedirect";
+import { isGovernanceAdminRole } from "../../lib/adminRoles";
 import type { Session } from "@supabase/supabase-js";
 
 const EXAM_SPEED_TIPS = [
@@ -158,8 +159,8 @@ export default function AuthCallbackPage() {
       let isOperator = false;
       try {
         const { data: adminRole, error: roleError } = await supabase.rpc("get_admin_role");
-        if (!roleError && typeof adminRole === "string" && adminRole.length > 0) {
-          isOperator = true;
+        if (!roleError && typeof adminRole === "string") {
+          isOperator = isGovernanceAdminRole(adminRole);
         }
       } catch {
         // Default to student view if lookup times out
@@ -173,21 +174,28 @@ export default function AuthCallbackPage() {
       if (isOperator) {
         setStatusText("Welcome back, Administrator. Launching Control Hub…");
         try {
-          await fetch("/api/auth/operator-gate", {
+          const gateResponse = await fetch("/api/auth/operator-gate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ accessToken: activeSession.access_token }),
             cache: "no-store",
           });
+          if (!gateResponse.ok) {
+            const gateError = await gateResponse.json().catch(() => ({}));
+            clearInterval(progressTimer);
+            setErrorDetails(
+              gateError.error ||
+              "Your administrator identity was verified, but secure Preview access could not be initialized. Please sign in again."
+            );
+            return;
+          }
         } catch {
-          // proceed
+          clearInterval(progressTimer);
+          setErrorDetails("Secure administrator access could not be initialized. Check your connection and sign in again.");
+          return;
         }
-        // Support returning an authenticated administrator to an intended admin screen (e.g. PIN recovery)
-        const safeAdminTarget =
-          nextParam && nextParam.startsWith("/admin")
-            ? sanitizeRedirectUrl(nextParam, "/admin/dashboard")
-            : "/admin/dashboard";
-        router.replace(safeAdminTarget);
+        // Require the administrator's separate Security PIN before opening the console.
+        router.replace("/admin/login?pinRequired=true");
         return;
       }
 
