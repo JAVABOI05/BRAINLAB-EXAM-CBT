@@ -15,6 +15,7 @@ interface AssessmentInfo {
   max_attempts: number;
   access_code_required: boolean;
   result_release: string;
+  theme: "blue" | "red" | "gold";
 }
 
 interface QuestionItem {
@@ -80,7 +81,7 @@ export default function AssessmentRunnerPage() {
 
       const { data, error: err } = await supabase
         .from("learning_assessments")
-        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release")
+        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme")
         .eq("id", assessmentId)
         .eq("is_published", true)
         .single();
@@ -262,7 +263,7 @@ export default function AssessmentRunnerPage() {
 
   if (loading && phase === "briefing") {
     return (
-      <div className="assessment-detail-page flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <div data-assessment-theme={assessment?.theme || "blue"} className="assessment-detail-page flex min-h-screen flex-col bg-slate-50 text-slate-900">
                 <main className="flex flex-1 items-center justify-center p-6">
           <p className="text-sm font-semibold text-slate-500">Loading assessment details...</p>
         </main>
