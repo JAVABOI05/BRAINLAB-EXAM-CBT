@@ -94,10 +94,9 @@ export default function AssessmentRunnerPage() {
           message: err.message,
           details: err.details,
           hint: err.hint,
-          status: err.status,
         } : { message: "Query returned no assessment row." });
         setError(err
-          ? `Assessment lookup failed (${err.code || err.status || "QUERY_ERROR"}): ${err.message}`
+          ? `Assessment lookup failed (${err.code || "QUERY_ERROR"}): ${err.message}`
           : "Assessment lookup returned no published assessment row.");
       } else {
         setAssessment(data as AssessmentInfo);
