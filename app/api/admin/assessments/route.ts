@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/app/lib/adminAuth";
 import { getSupabaseServerClient } from "@/app/lib/supabaseServer";
+import { createHash, randomBytes } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -139,6 +140,7 @@ export async function POST(request: NextRequest) {
     const shuffleQuestions = body.shuffle_questions !== false;
     const accessCodeRequired = Boolean(body.access_code_required);
     const resultRelease = String(body.result_release || "after_submit");
+    const theme = ["blue", "red", "gold"].includes(String(body.theme)) ? String(body.theme) : "blue";
 
     const startsAt = body.starts_at ? new Date(body.starts_at).toISOString() : null;
     const endsAt = body.ends_at ? new Date(body.ends_at).toISOString() : null;
@@ -201,6 +203,7 @@ export async function POST(request: NextRequest) {
       ends_at: endsAt,
       access_code_required: accessCodeRequired,
       result_release: resultRelease,
+      theme,
       is_published: isPublished,
       status,
       custom_questions: customQuestions,
@@ -217,18 +220,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: insertError.message }, { status: 500 });
     }
 
-    // Optional: automatically provision examination access code if requested
+    // Provision the required code before reporting success. If provisioning fails,
+    // remove the just-created assessment so it cannot remain unusable and published.
     let createdCode: string | null = null;
     if (accessCodeRequired) {
       const rawCustom = body.custom_code ? String(body.custom_code).trim().toUpperCase() : null;
       const finalCode = rawCustom && rawCustom.length >= 4 && rawCustom.length <= 64
         ? rawCustom
-        : `BLT-${require("crypto").randomBytes(4).toString("hex").toUpperCase()}`;
+        : `BLT-${randomBytes(4).toString("hex").toUpperCase()}`;
 
-      const codeHash = require("crypto").createHash("sha256").update(finalCode).digest("hex");
+      const codeHash = createHash("sha256").update(finalCode).digest("hex");
       const maxRedemptions = Math.min(100000, Math.max(1, parseInt(body.max_redemptions || "500", 10)));
       const expiryDate = endsAt || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 
+      let codeInsertError: string | null = null;
       try {
         const { error: codeInsertErr } = await supabase.from("learning_access_codes").insert({
           code_hash: codeHash,
@@ -243,12 +248,77 @@ export async function POST(request: NextRequest) {
           redemption_count: 0,
           created_by: admin.id || null,
         });
-
-        if (!codeInsertErr) {
-          createdCode = finalCode;
-        }
+        if (codeInsertErr) codeInsertError = codeInsertErr.message;
       } catch (e) {
-        console.warn("[api/admin/assessments] Failed to auto-generate access code:", e);
+        codeInsertError = e instanceof Error ? e.message : "Unknown access-code provisioning error";
+      }
+
+      if (codeInsertError) {
+        // A network failure can occur after the database committed. Confirm whether
+        // this exact code was created before compensating for the failed response.
+        const { data: confirmedCode, error: confirmationError } = await supabase
+          .from("learning_access_codes")
+          .select("id")
+          .eq("assessment_id", created.id)
+          .eq("code_hash", codeHash)
+          .maybeSingle();
+
+        if (confirmationError) {
+          // Verification is indeterminate: never delete an assessment when the
+          // code may already have committed. Keep it unpublished for manual review.
+          console.error("[api/admin/assessments] Could not verify required access code:", confirmationError);
+          const { error: unpublishError } = await supabase
+            .from("learning_assessments")
+            .update({ is_published: false, status: "draft" })
+            .eq("id", created.id);
+
+          if (unpublishError) {
+            console.error("[api/admin/assessments] Failed to force assessment into draft status:", unpublishError);
+          }
+
+          return NextResponse.json({
+            ok: false,
+            error: unpublishError
+              ? "Access-code creation could not be verified and the assessment could not be confirmed as draft. An administrator must immediately verify its status and access code."
+              : "Access-code creation could not be verified. The assessment has been moved to draft for administrator review; verify its access code before publishing.",
+            assessment_id: created.id,
+          }, { status: 500 });
+        }
+
+        if (confirmedCode) {
+          createdCode = finalCode;
+        } else {
+          const { data: deletedAssessment, error: cleanupError } = await supabase
+            .from("learning_assessments")
+            .delete()
+            .eq("id", created.id)
+            .select("id")
+            .maybeSingle();
+
+          console.error("[api/admin/assessments] Required access-code provisioning failed:", codeInsertError);
+          if (cleanupError || !deletedAssessment) {
+            console.error("[api/admin/assessments] Could not confirm assessment cleanup:", cleanupError);
+            const { error: unpublishError } = await supabase
+              .from("learning_assessments")
+              .update({ is_published: false, status: "draft" })
+              .eq("id", created.id);
+            if (unpublishError) {
+              console.error("[api/admin/assessments] Failed to force assessment into draft status:", unpublishError);
+            }
+            return NextResponse.json({
+              ok: false,
+              error: "Access-code creation failed and assessment cleanup could not be confirmed. The assessment has been set to draft where possible; an administrator must verify its status.",
+              assessment_id: created.id,
+            }, { status: 500 });
+          }
+
+          return NextResponse.json({
+            ok: false,
+            error: "Assessment was not created because its required access code could not be provisioned. Please retry.",
+          }, { status: 500 });
+        }
+      } else {
+        createdCode = finalCode;
       }
     }
 

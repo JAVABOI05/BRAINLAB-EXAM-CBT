@@ -15,6 +15,7 @@ interface AssessmentInfo {
   max_attempts: number;
   access_code_required: boolean;
   result_release: string;
+  theme: "blue" | "red" | "gold";
 }
 
 interface QuestionItem {
@@ -49,6 +50,8 @@ export default function AssessmentRunnerPage() {
   const [resultScore, setResultScore] = useState<{ score: number; total: number; percentage: number } | null>(null);
 
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const answersRef = useRef<Record<string, string>>({});
+  const submitInFlightRef = useRef(false);
 
   // 1. Load assessment metadata
   useEffect(() => {
@@ -58,7 +61,19 @@ export default function AssessmentRunnerPage() {
       setLoading(true);
       setError("");
 
-      const { data: auth } = await supabase.auth.getUser();
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (!active) return;
+      if (authError) {
+        console.error("[Assessment launch] Auth lookup failed:", {
+          name: authError.name,
+          status: authError.status,
+          code: authError.code,
+          message: authError.message,
+        });
+        setError(`Unable to verify your sign-in session (${authError.code || authError.status || "AUTH_ERROR"}): ${authError.message}`);
+        setLoading(false);
+        return;
+      }
       if (!auth.user) {
         router.replace(`/login?next=/assessments/${assessmentId}`);
         return;
@@ -66,7 +81,7 @@ export default function AssessmentRunnerPage() {
 
       const { data, error: err } = await supabase
         .from("learning_assessments")
-        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release")
+        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme")
         .eq("id", assessmentId)
         .eq("is_published", true)
         .single();
@@ -74,7 +89,16 @@ export default function AssessmentRunnerPage() {
       if (!active) return;
 
       if (err || !data) {
-        setError("Assessment not found or is currently closed.");
+        console.error("[Assessment launch] Metadata query failed:", err ? {
+          name: err.name,
+          code: err.code,
+          message: err.message,
+          details: err.details,
+          hint: err.hint,
+        } : { message: "Query returned no assessment row." });
+        setError(err
+          ? `Assessment lookup failed (${err.code || "QUERY_ERROR"}): ${err.message}`
+          : "Assessment lookup returned no published assessment row.");
       } else {
         setAssessment(data as AssessmentInfo);
       }
@@ -98,23 +122,6 @@ export default function AssessmentRunnerPage() {
     };
   }, [assessmentId, router]);
 
-  // 2. Timer tick
-  useEffect(() => {
-    if (phase !== "running" || !deadline) return;
-
-    const interval = setInterval(() => {
-      const remaining = Math.max(0, Math.floor((deadline.getTime() - Date.now()) / 1000));
-      setTimeLeftSec(remaining);
-
-      if (remaining <= 0) {
-        clearInterval(interval);
-        void handleAutoSubmit();
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [phase, deadline]);
-
   // 3. Start Assessment
   async function handleStart() {
     setError("");
@@ -132,6 +139,9 @@ export default function AssessmentRunnerPage() {
         return;
       }
 
+      answersRef.current = {};
+      submitInFlightRef.current = false;
+      setAnswers({});
       setAttemptId(data.attempt_id);
       setAttemptToken(data.attempt_token);
       setQuestions(data.questions || []);
@@ -155,7 +165,8 @@ export default function AssessmentRunnerPage() {
     const q = questions[currentIndex];
     if (!q) return;
 
-    const nextAnswers = { ...answers, [String(q.id)]: option };
+    const nextAnswers = { ...answersRef.current, [String(q.id)]: option };
+    answersRef.current = nextAnswers;
     setAnswers(nextAnswers);
 
     // Debounced autosave
@@ -173,18 +184,21 @@ export default function AssessmentRunnerPage() {
 
   // 5. Submit Attempt
   const submitAttempt = useCallback(async () => {
-    if (!attemptId || !attemptToken) return;
+    if (!attemptId || !attemptToken || submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     setPhase("submitting");
 
     try {
       const { data, error: submitErr } = await supabase.rpc("submit_organisation_assessment", {
         p_attempt_id: attemptId,
         p_attempt_token: attemptToken,
-        p_answers: answers,
+        p_answers: answersRef.current,
       });
 
       if (submitErr || !data?.ok) {
         setError(data?.message || "Failed to finalize submission.");
+        submitInFlightRef.current = false;
         setPhase("running");
         return;
       }
@@ -197,23 +211,49 @@ export default function AssessmentRunnerPage() {
         });
       }
 
-      const { error: awardError } = await supabase.rpc("record_verified_assessment_activity", {
-        p_attempt_id: attemptId,
-      });
-      if (awardError) {
-        // Submission is already committed; do not fail the learner result screen.
-        console.error("Verified assessment XP award failed:", awardError.message);
+      // The submission is already committed. XP/activity recording is secondary:
+      // even a thrown network error here must not send the learner back into the exam.
+      try {
+        const { error: awardError } = await supabase.rpc("record_verified_assessment_activity", {
+          p_attempt_id: attemptId,
+        });
+        if (awardError) {
+          console.error("Verified assessment XP award failed:", awardError.message);
+        }
+      } catch (awardException) {
+        console.error(
+          "Verified assessment XP award failed after submission:",
+          awardException instanceof Error ? awardException.message : awardException
+        );
       }
       setPhase("completed");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Submission error.");
+      submitInFlightRef.current = false;
       setPhase("running");
     }
-  }, [attemptId, attemptToken, answers]);
+  }, [attemptId, attemptToken]);
 
-  async function handleAutoSubmit() {
+  const handleAutoSubmit = useCallback(async () => {
     await submitAttempt();
-  }
+  }, [submitAttempt]);
+
+  // 2. Timer tick
+  useEffect(() => {
+    if (phase !== "running" || !deadline) return;
+
+    const interval = setInterval(() => {
+      const remaining = Math.max(0, Math.floor((deadline.getTime() - Date.now()) / 1000));
+      setTimeLeftSec(remaining);
+
+      if (remaining <= 0) {
+        clearInterval(interval);
+        void handleAutoSubmit();
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [phase, deadline, handleAutoSubmit]);
 
   function formatTime(seconds: number) {
     const m = Math.floor(seconds / 60);
@@ -223,7 +263,7 @@ export default function AssessmentRunnerPage() {
 
   if (loading && phase === "briefing") {
     return (
-      <div className="assessment-detail-page flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <div data-assessment-theme={assessment?.theme || "blue"} className="assessment-detail-page flex min-h-screen flex-col bg-slate-50 text-slate-900">
                 <main className="flex flex-1 items-center justify-center p-6">
           <p className="text-sm font-semibold text-slate-500">Loading assessment details...</p>
         </main>
@@ -232,7 +272,7 @@ export default function AssessmentRunnerPage() {
   }
 
   return (
-    <div className="assessment-detail-page flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div data-assessment-theme={assessment?.theme || "blue"} className="assessment-detail-page flex min-h-screen flex-col bg-slate-50 text-slate-900">
       
       <main className="flex-1 py-8 sm:py-12">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">

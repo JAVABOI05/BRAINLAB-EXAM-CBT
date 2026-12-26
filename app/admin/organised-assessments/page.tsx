@@ -23,6 +23,7 @@ type Assessment = {
   ends_at: string | null;
   access_code_required: boolean;
   result_release: string;
+  theme: "blue" | "red" | "gold";
   is_published: boolean;
 };
 
@@ -48,6 +49,7 @@ export default function OrganisedAssessmentsAdminPage() {
   const [organisationId, setOrganisationId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [assessmentTheme, setAssessmentTheme] = useState<"blue" | "red" | "gold">("blue");
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [categories, setCategories] = useState("");
   const [questionCount, setQuestionCount] = useState(20);
@@ -78,7 +80,7 @@ export default function OrganisedAssessmentsAdminPage() {
       supabase.from("learning_organisations").select("id,name,status").order("name"),
       supabase
         .from("learning_assessments")
-        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,is_published")
+        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,theme,is_published")
         .order("created_at", { ascending: false }),
       supabase.rpc("get_self_practice_catalog"),
       supabase
@@ -191,6 +193,7 @@ export default function OrganisedAssessmentsAdminPage() {
           custom_code: accessRequired && customCodeInput.trim() ? customCodeInput.trim() : undefined,
           max_redemptions: accessRequired ? maxRedemptionsInput : undefined,
           result_release: resultRelease,
+          theme: assessmentTheme,
           status: "draft",
         }),
       });
@@ -378,7 +381,7 @@ export default function OrganisedAssessmentsAdminPage() {
                   🔗 Copy Direct Exam Link
                 </button>
                 <a
-                  href={`https://wa.me/?text=${encodeURIComponent(`Hello, here is your examination link and code for ${newlyCreatedCode.title}:\n\nCode: ${newlyCreatedCode.code}\nLink: https://www.brainlabacademy.com.ng/cbt`)}`}
+                  href={`https://wa.me/?text=${encodeURIComponent(`Hello, here is your examination link and code for ${newlyCreatedCode.title}:\n\nCode: ${newlyCreatedCode.code}\nLink: https://www.brainlabacademy.com.ng/assessments/${newlyCreatedCode.id}?code=${encodeURIComponent(newlyCreatedCode.code)}`)}`}
                   target="_blank"
                   rel="noreferrer"
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition text-center cursor-pointer"
@@ -429,6 +432,14 @@ export default function OrganisedAssessmentsAdminPage() {
 
             <label className="admin-label">Description and instructions</label>
             <textarea className="admin-input" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+
+            <label className="admin-label mt-3">Candidate experience theme</label>
+            <select className="admin-input" value={assessmentTheme} onChange={(e) => setAssessmentTheme(e.target.value as typeof assessmentTheme)}>
+              <option value="blue">BrainLab Blue — blue and ash</option>
+              <option value="red">Crimson — red and white</option>
+              <option value="gold">Prestige Gold — gold and white</option>
+            </select>
+            <p className="admin-help">This choice applies to this assessment only. Candidates cannot change it.</p>
 
             <fieldset className="mt-4">
               <legend className="admin-label">Question subjects</legend>
@@ -551,7 +562,7 @@ export default function OrganisedAssessmentsAdminPage() {
                     </div>
 
                     <p className="admin-help">
-                      {a.question_count} questions · {a.duration_seconds ? Math.round(a.duration_seconds / 60) + " min" : "untimed"} · {a.max_attempts} attempt(s) · results: {a.result_release.replaceAll("_", " ")}
+                      {a.question_count} questions · {a.duration_seconds ? Math.round(a.duration_seconds / 60) + " min" : "untimed"} · {a.max_attempts} attempt(s) · {a.theme || "blue"} theme · results: {a.result_release.replaceAll("_", " ")}
                     </p>
 
                     {(a.starts_at || a.ends_at) && (
