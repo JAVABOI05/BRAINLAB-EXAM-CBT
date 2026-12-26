@@ -60,7 +60,19 @@ export default function AssessmentRunnerPage() {
       setLoading(true);
       setError("");
 
-      const { data: auth } = await supabase.auth.getUser();
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (!active) return;
+      if (authError) {
+        console.error("[Assessment launch] Auth lookup failed:", {
+          name: authError.name,
+          status: authError.status,
+          code: authError.code,
+          message: authError.message,
+        });
+        setError(`Unable to verify your sign-in session (${authError.code || authError.status || "AUTH_ERROR"}): ${authError.message}`);
+        setLoading(false);
+        return;
+      }
       if (!auth.user) {
         router.replace(`/login?next=/assessments/${assessmentId}`);
         return;
@@ -76,7 +88,17 @@ export default function AssessmentRunnerPage() {
       if (!active) return;
 
       if (err || !data) {
-        setError("Assessment not found or is currently closed.");
+        console.error("[Assessment launch] Metadata query failed:", err ? {
+          name: err.name,
+          code: err.code,
+          message: err.message,
+          details: err.details,
+          hint: err.hint,
+          status: err.status,
+        } : { message: "Query returned no assessment row." });
+        setError(err
+          ? `Assessment lookup failed (${err.code || err.status || "QUERY_ERROR"}): ${err.message}`
+          : "Assessment lookup returned no published assessment row.");
       } else {
         setAssessment(data as AssessmentInfo);
       }
