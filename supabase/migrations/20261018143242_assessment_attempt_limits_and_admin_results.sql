@@ -24,7 +24,7 @@ begin
     'score',p.score,'total',p.total,
     'percentage',case when coalesce(p.total,0)>0 then round((p.score/p.total)*100,2) else null end,
     'started_at',p.started_at,'submitted_at',p.submitted_at,'deadline_at',p.deadline_at,
-    'auto_submitted',p.auto_submitted,'answer_count',jsonb_object_length(p.answers)
+    'auto_submitted',p.auto_submitted,'answer_count',(SELECT count(*) FROM jsonb_object_keys(COALESCE(p.answers, '{}'::jsonb)))
   ) order by p.started_at desc),'[]'::jsonb) into rows
   from public.learning_practice_attempts p where p.assessment_id=a.id;
   return jsonb_build_object('ok',true,'assessment_id',a.id,'title',a.title,'result_release',a.result_release,'attempts',rows);
