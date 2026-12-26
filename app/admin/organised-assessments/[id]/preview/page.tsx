@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { supabase } from "@/app/lib/supabase";
 
 type PreviewQuestion = {
   id: number;
@@ -45,9 +46,16 @@ export default function AssessmentDraftPreviewPage() {
     let active = true;
     async function loadPreview() {
       try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
+        if (sessionError || !accessToken) {
+          if (active) setPayload({ ok: false, error: "Your administrator session is missing or expired. Please sign in again." });
+          return;
+        }
         const response = await fetch(`/api/admin/assessments/${encodeURIComponent(id)}/preview`, {
           cache: "no-store",
           credentials: "same-origin",
+          headers: { Authorization: `Bearer ${accessToken}` },
         });
         const data = await response.json() as PreviewPayload;
         if (active) setPayload(data);
