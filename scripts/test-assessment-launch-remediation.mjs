@@ -30,7 +30,12 @@ assert.doesNotMatch(adminPage, /Link: https:\/\/www\.brainlabacademy\.com\.ng\/c
 assert.match(createRoute, /if \(codeInsertError\)/);
 assert.match(createRoute, /\.eq\("assessment_id", created\.id\)/);
 assert.match(createRoute, /\.eq\("code_hash", codeHash\)/);
+assert.match(createRoute, /confirmationError/);
+assert.match(createRoute, /if \(confirmationError\)/);
+assert.match(createRoute, /Access-code creation could not be verified/);
+assert.match(createRoute, /\.update\(\{ is_published: false, status: "draft" \}\)/);
 assert.match(createRoute, /\.from\("learning_assessments"\)\s*\.delete\(\)/);
+assert.match(createRoute, /\.select\("id"\)\s*\.maybeSingle\(\)/);
 assert.match(createRoute, /Assessment was not created because its required access code could not be provisioned/);
 
 console.log("Assessment launch remediation source checks passed.");
