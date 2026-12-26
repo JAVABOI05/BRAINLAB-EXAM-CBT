@@ -140,6 +140,7 @@ export async function POST(request: NextRequest) {
     const shuffleQuestions = body.shuffle_questions !== false;
     const accessCodeRequired = Boolean(body.access_code_required);
     const resultRelease = String(body.result_release || "after_submit");
+    const theme = ["blue", "red", "gold"].includes(String(body.theme)) ? String(body.theme) : "blue";
 
     const startsAt = body.starts_at ? new Date(body.starts_at).toISOString() : null;
     const endsAt = body.ends_at ? new Date(body.ends_at).toISOString() : null;
@@ -202,6 +203,7 @@ export async function POST(request: NextRequest) {
       ends_at: endsAt,
       access_code_required: accessCodeRequired,
       result_release: resultRelease,
+      theme,
       is_published: isPublished,
       status,
       custom_questions: customQuestions,
