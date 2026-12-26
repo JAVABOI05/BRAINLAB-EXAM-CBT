@@ -254,24 +254,48 @@ export async function POST(request: NextRequest) {
       if (codeInsertError) {
         // A network failure can occur after the database committed. Confirm whether
         // this exact code was created before compensating for the failed response.
-        const { data: confirmedCode } = await supabase
+        const { data: confirmedCode, error: confirmationError } = await supabase
           .from("learning_access_codes")
           .select("id")
           .eq("assessment_id", created.id)
           .eq("code_hash", codeHash)
           .maybeSingle();
 
+        if (confirmationError) {
+          // Verification is indeterminate: never delete an assessment when the
+          // code may already have committed. Keep it unpublished for manual review.
+          console.error("[api/admin/assessments] Could not verify required access code:", confirmationError);
+          const { error: unpublishError } = await supabase
+            .from("learning_assessments")
+            .update({ is_published: false, status: "draft" })
+            .eq("id", created.id);
+
+          if (unpublishError) {
+            console.error("[api/admin/assessments] Failed to force assessment into draft status:", unpublishError);
+          }
+
+          return NextResponse.json({
+            ok: false,
+            error: unpublishError
+              ? "Access-code creation could not be verified and the assessment could not be confirmed as draft. An administrator must immediately verify its status and access code."
+              : "Access-code creation could not be verified. The assessment has been moved to draft for administrator review; verify its access code before publishing.",
+            assessment_id: created.id,
+          }, { status: 500 });
+        }
+
         if (confirmedCode) {
           createdCode = finalCode;
         } else {
-          const { error: cleanupError } = await supabase
+          const { data: deletedAssessment, error: cleanupError } = await supabase
             .from("learning_assessments")
             .delete()
-            .eq("id", created.id);
+            .eq("id", created.id)
+            .select("id")
+            .maybeSingle();
 
           console.error("[api/admin/assessments] Required access-code provisioning failed:", codeInsertError);
-          if (cleanupError) {
-            console.error("[api/admin/assessments] Failed to roll back unusable assessment:", cleanupError);
+          if (cleanupError || !deletedAssessment) {
+            console.error("[api/admin/assessments] Could not confirm assessment cleanup:", cleanupError);
             const { error: unpublishError } = await supabase
               .from("learning_assessments")
               .update({ is_published: false, status: "draft" })
@@ -281,7 +305,7 @@ export async function POST(request: NextRequest) {
             }
             return NextResponse.json({
               ok: false,
-              error: "Access-code creation failed. The assessment could not be automatically removed; it has been set to draft where possible. Contact an administrator to verify and clean it up.",
+              error: "Access-code creation failed and assessment cleanup could not be confirmed. The assessment has been set to draft where possible; an administrator must verify its status.",
               assessment_id: created.id,
             }, { status: 500 });
           }
