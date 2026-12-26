@@ -272,7 +272,7 @@ export default function AssessmentRunnerPage() {
   }
 
   return (
-    <div className="assessment-detail-page flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div data-assessment-theme={assessment?.theme || "blue"} className="assessment-detail-page flex min-h-screen flex-col bg-slate-50 text-slate-900">
       
       <main className="flex-1 py-8 sm:py-12">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
