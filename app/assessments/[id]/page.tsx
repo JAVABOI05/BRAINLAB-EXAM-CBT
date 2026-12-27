@@ -827,7 +827,7 @@ export default function AssessmentRunnerPage() {
                           )}
                           {item.options && (
                             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                              {(["A", "B", "C", "D"] as const).map((key) => (
+                              {(["A", "B", "C", "D", "E"] as const).map((key) => (
                                 <div key={key} className={`rounded-xl border p-3 text-sm ${key === item.correctAnswer ? "border-emerald-300 bg-emerald-50 text-emerald-950" : key === item.userAnswer && !item.isCorrect ? "border-rose-300 bg-rose-50 text-rose-950" : "border-[var(--assessment-border)] bg-[var(--assessment-muted-surface)] text-[var(--assessment-text)]"}`}>
                                   <span className="mr-2 font-black">{key}.</span>{item.options?.[key]}
                                   {item.optionImages?.[key] && <Image src={item.optionImages[key] as string} alt={item.optionImageAlts?.[key] || `Option ${key} illustration`} width={480} height={320} className="mt-2 max-h-40 w-full rounded-lg object-contain" unoptimized />}
