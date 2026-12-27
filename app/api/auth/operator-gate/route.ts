@@ -72,8 +72,8 @@ export async function POST(request: NextRequest) {
   }
 
   const { data: adminRole, error: roleError } = await client.rpc("get_admin_role");
-  if (roleError || typeof adminRole !== "string" || adminRole.length === 0) {
-    return NextResponse.json({ error: "Administrative role required." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  if (roleError || !isGovernanceAdminRole(typeof adminRole === "string" ? adminRole : null)) {
+    return NextResponse.json({ error: "Governance administrator role required." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
 
   const response = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
