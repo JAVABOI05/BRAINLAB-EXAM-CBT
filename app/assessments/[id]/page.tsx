@@ -9,7 +9,7 @@ interface AssessmentInfo {
   id: string;
   title: string;
   description?: string;
-  assessment_type: "organisation_quiz" | "competition";
+  assessment_type: string;
   question_count: number;
   duration_seconds: number | null;
   max_attempts: number;
@@ -35,6 +35,7 @@ export default function AssessmentRunnerPage() {
   const assessmentId = params?.id as string;
 
   const [assessment, setAssessment] = useState<AssessmentInfo | null>(null);
+  const [isPreview, setIsPreview] = useState(false);
   const [accessCode, setAccessCode] = useState("");
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [attemptToken, setAttemptToken] = useState<string | null>(null);
@@ -76,6 +77,39 @@ export default function AssessmentRunnerPage() {
       }
       if (!auth.user) {
         router.replace(`/login?next=/assessments/${assessmentId}`);
+        return;
+      }
+
+      const searchParams = new URLSearchParams(window.location.search);
+      if (searchParams.get("preview") === "1") {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        const accessToken = sessionData.session?.access_token;
+        if (sessionError || !accessToken) {
+          setError("Administrator session required to preview this draft.");
+          setLoading(false);
+          return;
+        }
+
+        const response = await fetch(`/api/admin/assessments/${encodeURIComponent(assessmentId)}/preview`, {
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const previewData = await response.json();
+        if (!active) return;
+        if (!response.ok || !previewData?.ok || !previewData.assessment || !Array.isArray(previewData.questions)) {
+          setError(previewData?.error || "Unable to load the secure draft preview.");
+          setLoading(false);
+          return;
+        }
+
+        setAssessment(previewData.assessment as AssessmentInfo);
+        setQuestions(previewData.questions as QuestionItem[]);
+        setAnswers({});
+        answersRef.current = {};
+        setIsPreview(true);
+        setPhase("running");
+        setLoading(false);
         return;
       }
 
@@ -169,6 +203,9 @@ export default function AssessmentRunnerPage() {
     answersRef.current = nextAnswers;
     setAnswers(nextAnswers);
 
+    // Draft previews are interactive for visual review, but never persist answers.
+    if (isPreview) return;
+
     // Debounced autosave
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     autoSaveTimerRef.current = setTimeout(() => {
@@ -184,7 +221,7 @@ export default function AssessmentRunnerPage() {
 
   // 5. Submit Attempt
   const submitAttempt = useCallback(async () => {
-    if (!attemptId || !attemptToken || submitInFlightRef.current) return;
+    if (isPreview || !attemptId || !attemptToken || submitInFlightRef.current) return;
     submitInFlightRef.current = true;
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     setPhase("submitting");
@@ -240,7 +277,7 @@ export default function AssessmentRunnerPage() {
 
   // 2. Timer tick
   useEffect(() => {
-    if (phase !== "running" || !deadline) return;
+    if (isPreview || phase !== "running" || !deadline) return;
 
     const interval = setInterval(() => {
       const remaining = Math.max(0, Math.floor((deadline.getTime() - Date.now()) / 1000));
@@ -253,7 +290,7 @@ export default function AssessmentRunnerPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [phase, deadline, handleAutoSubmit]);
+  }, [phase, deadline, handleAutoSubmit, isPreview]);
 
   function formatTime(seconds: number) {
     const m = Math.floor(seconds / 60);
@@ -353,6 +390,11 @@ export default function AssessmentRunnerPage() {
           {/* PHASE 2: Running Assessment */}
           {phase === "running" && questions.length > 0 && (
             <div>
+              {isPreview && (
+                <div role="status" className="mb-5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950">
+                  Administrator preview · This is the actual candidate interface. No attempt, timer, answer save, or submission is created.
+                </div>
+              )}
               {/* Runner Header Bar */}
               <div className="sticky top-4 z-20 mb-6 flex items-center justify-between rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-md backdrop-blur">
                 <div>
@@ -447,6 +489,10 @@ export default function AssessmentRunnerPage() {
                           >
                             Next Question →
                           </button>
+                        ) : isPreview ? (
+                          <span className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-950">
+                            Preview only · Submission disabled
+                          </span>
                         ) : (
                           <button
                             type="button"
