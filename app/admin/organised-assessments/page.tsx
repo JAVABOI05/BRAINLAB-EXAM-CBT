@@ -549,7 +549,25 @@ export default function OrganisedAssessmentsAdminPage() {
                         <strong>{a.title}</strong>
                         <p className="admin-help">{a.assessment_type.replaceAll("_", " ")} · {orgName(a.organisation_id)}</p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!a.is_published && (
+                          <>
+                            <button
+                              type="button"
+                              className="admin-btn-light"
+                              onClick={() => router.push(`/admin/organised-assessments/${encodeURIComponent(a.id)}/preview`)}
+                            >
+                              Test Preview
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-btn-light"
+                              onClick={() => router.push(`/assessments/${encodeURIComponent(a.id)}?preview=1`)}
+                            >
+                              Candidate Preview
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           className={a.is_published ? "admin-btn-light" : "admin-btn-primary"}
