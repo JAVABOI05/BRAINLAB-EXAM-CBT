@@ -19,6 +19,7 @@ interface AssessmentInfo {
   theme: "blue" | "red" | "gold";
   anti_tab_enabled?: boolean;
   anti_tab_grace_seconds?: number;
+  leaderboard_enabled?: boolean;
 }
 
 interface AssessmentReviewItem {
@@ -158,7 +159,7 @@ export default function AssessmentRunnerPage() {
 
       const { data, error: err } = await supabase
         .from("learning_assessments")
-        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme, anti_tab_enabled, anti_tab_grace_seconds")
+        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme, anti_tab_enabled, anti_tab_grace_seconds, leaderboard_enabled")
         .eq("id", assessmentId)
         .eq("is_published", true)
         .single();
@@ -805,6 +806,14 @@ export default function AssessmentRunnerPage() {
                 <p className="mt-3 text-sm text-slate-600">
                   Your answers have been recorded. Results will be released once the competition closes.
                 </p>
+              )}
+
+              {assessment?.leaderboard_enabled === true && (
+                <div className="mx-auto mt-5 max-w-sm">
+                  <Link href={`/assessments/${assessment.id}/leaderboard`} className="block rounded-xl bg-indigo-700 px-5 py-3 text-center text-sm font-extrabold text-white shadow-sm transition hover:bg-indigo-800">
+                    View Assessment Leaderboard
+                  </Link>
+                </div>
               )}
 
               {reviewItems.length === 0 && attemptId && attemptToken && (
