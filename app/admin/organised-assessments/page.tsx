@@ -71,7 +71,7 @@ export default function OrganisedAssessmentsAdminPage() {
   const [customQuestions, setCustomQuestions] = useState<AssessmentQuestion[]>([]);
   const [builderPrompt, setBuilderPrompt] = useState("");
   const [builderOptions, setBuilderOptions] = useState({ A: "", B: "", C: "", D: "", E: "" });
-  const [builderAnswer, setBuilderAnswer] = useState<"A" | "B" | "C" | "D">("A");
+  const [builderAnswer, setBuilderAnswer] = useState<"A" | "B" | "C" | "D" | "E">("A");
   const [builderExplanation, setBuilderExplanation] = useState("");
   const [sourceMessage, setSourceMessage] = useState("");
   const [questionCount, setQuestionCount] = useState(20);
@@ -681,7 +681,7 @@ export default function OrganisedAssessmentsAdminPage() {
                     </div>
                     <label className="text-xs font-semibold text-slate-700">Correct answer</label>
                     <select className="admin-input" value={builderAnswer} onChange={(e) => setBuilderAnswer(e.target.value as typeof builderAnswer)}>
-                      {(["A", "B", "C", "D"] as const).map((option) => <option key={option} value={option}>Option {option}</option>)}
+                      {(["A", "B", "C", "D", "E"] as const).map((option) => <option key={option} value={option} disabled={option === "E" && !builderOptions.E.trim()}>Option {option}</option>)}
                     </select>
                     <textarea className="admin-input" rows={2} value={builderExplanation} onChange={(e) => setBuilderExplanation(e.target.value)} placeholder="Explanation (optional)" />
                     <button type="button" className="admin-btn-primary" onClick={addBuilderQuestion}>Add question</button>
