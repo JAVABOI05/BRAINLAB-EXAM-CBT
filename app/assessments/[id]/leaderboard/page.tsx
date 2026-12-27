@@ -174,9 +174,8 @@ export default function AssessmentLeaderboardPage() {
                 </div>
                 <div className="grid grid-cols-3 items-end gap-2 sm:gap-5">
                   {podium.map((item) => item.entry && (
-                    <div className="flex min-w-0 flex-col items-stretch justify-end">
+                    <div key={item.place} className="flex min-w-0 flex-col items-stretch justify-end">
                     <article
-                      key={item.place}
                       className={`relative flex min-w-0 flex-col items-center rounded-2xl border p-3 text-center shadow-lg shadow-slate-900/5 ring-1 ring-inset sm:rounded-[1.75rem] sm:p-6 ${item.card} ${item.ring} ${item.place === "1st" ? "z-10 -translate-y-3 pb-5 pt-5 sm:-translate-y-4 sm:pb-8 sm:pt-8" : "pb-4 pt-5 sm:pb-6 sm:pt-7"}`}
                     >
                       {item.place === "1st" && (
