@@ -50,6 +50,8 @@ export default function OrganisedAssessmentsAdminPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assessmentTheme, setAssessmentTheme] = useState<"blue" | "red" | "gold">("blue");
+  const [antiTabEnabled, setAntiTabEnabled] = useState(false);
+  const [antiTabGraceSeconds, setAntiTabGraceSeconds] = useState(15);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [categories, setCategories] = useState("");
   const [questionCount, setQuestionCount] = useState(20);
@@ -518,6 +520,21 @@ export default function OrganisedAssessmentsAdminPage() {
                       onChange={(e) => setMaxRedemptionsInput(Number(e.target.value) || 500)}
                     />
                   </div>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <label className="flex items-center gap-3 text-sm font-bold text-slate-800">
+                <input type="checkbox" checked={antiTabEnabled} onChange={(e) => setAntiTabEnabled(e.target.checked)} />
+                Enable anti-switch-tab protection
+              </label>
+              <p className="admin-help mt-2">If a candidate leaves the assessment tab or the browser window loses focus, the page is obscured and a return countdown begins. At zero, the attempt is submitted automatically.</p>
+              {antiTabEnabled && (
+                <div className="mt-3 max-w-xs">
+                  <label className="admin-label">Grace period before auto-submit (seconds)</label>
+                  <input className="admin-input mt-1" type="number" min={5} max={120} step={1} value={antiTabGraceSeconds} onChange={(e) => setAntiTabGraceSeconds(Math.min(120, Math.max(5, Number(e.target.value) || 15)))} />
+                  <p className="admin-help">Choose between 5 and 120 seconds. Default: 15 seconds.</p>
                 </div>
               )}
             </div>
