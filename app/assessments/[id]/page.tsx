@@ -192,7 +192,7 @@ export default function AssessmentRunnerPage() {
   }, [assessmentId, router]);
 
   // 3. Start Assessment
-  async function handleStart() {
+  async function launchAssessment() {
     setError("");
     setLoading(true);
 
@@ -238,6 +238,8 @@ export default function AssessmentRunnerPage() {
     setPhase("countdown");
   }
 
+  // launchAssessment reads the latest access code and assessment ID when the countdown ends.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (phase !== "countdown" || startCountdown === null) return;
     if (startCountdown <= 0) {
