@@ -100,7 +100,13 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const action = String(body.action || "generate").toLowerCase(); // 'generate' | 'set'
     const customCode = body.custom_code ? String(body.custom_code).trim().toUpperCase() : null;
-    const maxRedemptions = Math.min(100000, Math.max(1, parseInt(body.max_redemptions || "500", 10)));
+    const rawMaxRedemptions = body.max_redemptions === undefined || body.max_redemptions === null || body.max_redemptions === ""
+      ? 500
+      : Number.parseInt(String(body.max_redemptions), 10);
+    if (!Number.isFinite(rawMaxRedemptions) || rawMaxRedemptions < 1) {
+      return NextResponse.json({ ok: false, error: "Maximum redemptions must be a whole number of at least 1." }, { status: 400 });
+    }
+    const maxRedemptions = Math.min(100000, rawMaxRedemptions);
     const expiryInput = body.expires_at ? new Date(body.expires_at) : null;
     if (expiryInput && Number.isNaN(expiryInput.getTime())) {
       return NextResponse.json({ ok: false, error: "Enter a valid access-code expiry date." }, { status: 400 });
@@ -122,8 +128,8 @@ export async function POST(
 
     let finalPlainCode = "";
     if (action === "set") {
-      if (!customCode || customCode.length < 4 || customCode.length > 64) {
-        return NextResponse.json({ ok: false, error: "Custom code must be between 4 and 64 characters." }, { status: 400 });
+      if (!customCode || customCode.length < 4 || customCode.length > 64 || !/^[A-Z0-9-]+$/.test(customCode)) {
+        return NextResponse.json({ ok: false, error: "Custom code must be 4–64 characters and use only letters, numbers, and hyphens." }, { status: 400 });
       }
       finalPlainCode = customCode;
     } else {
