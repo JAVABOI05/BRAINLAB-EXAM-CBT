@@ -18,6 +18,19 @@ interface AssessmentInfo {
   theme: "blue" | "red" | "gold";
 }
 
+interface AssessmentReviewItem {
+  id: string | number;
+  subject?: string;
+  type?: string;
+  text: string;
+  options?: Record<string, string>;
+  correctAnswer: string;
+  userAnswer?: string | null;
+  isCorrect: boolean;
+  explanation?: string;
+  marks?: number;
+}
+
 interface QuestionItem {
   id: number;
   subject: string;
@@ -49,6 +62,8 @@ export default function AssessmentRunnerPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [resultScore, setResultScore] = useState<{ score: number; total: number; percentage: number } | null>(null);
+  const [reviewItems, setReviewItems] = useState<AssessmentReviewItem[]>([]);
+  const [showCorrections, setShowCorrections] = useState(false);
 
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const answersRef = useRef<Record<string, string>>({});
@@ -247,6 +262,12 @@ export default function AssessmentRunnerPage() {
           percentage: Number(data.percentage || 0),
         });
       }
+      setReviewItems(
+        data.results_available === true && Array.isArray(data.items)
+          ? (data.items as AssessmentReviewItem[])
+          : []
+      );
+      setShowCorrections(false);
 
       // The submission is already committed. XP/activity recording is secondary:
       // even a thrown network error here must not send the learner back into the exam.
@@ -577,6 +598,46 @@ export default function AssessmentRunnerPage() {
                 <p className="mt-3 text-sm text-slate-600">
                   Your answers have been recorded. Results will be released once the competition closes.
                 </p>
+              )}
+
+              {reviewItems.length > 0 && (
+                <section className="mx-auto mt-8 max-w-3xl text-left">
+                  <div className="flex flex-col gap-3 rounded-2xl border border-[var(--assessment-border)] bg-[var(--assessment-card)] p-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-wider text-[var(--assessment-accent)]">Answer review</p>
+                      <h3 className="mt-1 text-lg font-black text-[var(--assessment-text)]">Your corrections are ready</h3>
+                      <p className="mt-1 text-sm text-[var(--assessment-muted)]">Review your selected answers, the correct options and explanations.</p>
+                    </div>
+                    <button type="button" onClick={() => setShowCorrections((value) => !value)} className="rounded-xl bg-[var(--assessment-accent)] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:brightness-95">
+                      {showCorrections ? "Hide Corrections" : "Review Corrections"}
+                    </button>
+                  </div>
+                  {showCorrections && (
+                    <div className="mt-4 space-y-4">
+                      {reviewItems.map((item, index) => (
+                        <article key={String(item.id)} className="rounded-2xl border border-[var(--assessment-border)] bg-[var(--assessment-card)] p-5 shadow-sm">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-black uppercase tracking-wider text-[var(--assessment-muted)]">Question {index + 1}{item.subject ? ` · ${item.subject}` : ""}</span>
+                            <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${item.isCorrect ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>{item.isCorrect ? "Correct" : "Needs review"} · {item.marks ?? 0} mark(s)</span>
+                          </div>
+                          <h4 className="mt-3 text-base font-bold leading-relaxed text-[var(--assessment-text)]">{item.text}</h4>
+                          {item.options && (
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                              {(["A", "B", "C", "D"] as const).map((key) => (
+                                <div key={key} className={`rounded-xl border p-3 text-sm ${key === item.correctAnswer ? "border-emerald-300 bg-emerald-50 text-emerald-950" : key === item.userAnswer && !item.isCorrect ? "border-rose-300 bg-rose-50 text-rose-950" : "border-[var(--assessment-border)] bg-[var(--assessment-muted-surface)] text-[var(--assessment-text)]"}`}>
+                                  <span className="mr-2 font-black">{key}.</span>{item.options?.[key]}
+                                  {key === item.correctAnswer ? " · Correct answer" : key === item.userAnswer ? " · Your answer" : ""}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {!item.options && <p className="mt-2 text-sm text-[var(--assessment-muted)]">Your answer: {item.userAnswer || "Not answered"} · Correct answer: {item.correctAnswer}</p>}
+                          {item.explanation && <div className="mt-4 rounded-xl bg-[var(--assessment-muted-surface)] p-4"><p className="text-xs font-black uppercase tracking-wider text-[var(--assessment-accent)]">Explanation</p><p className="mt-1 text-sm leading-6 text-[var(--assessment-text)]">{item.explanation}</p></div>}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
               )}
 
               <div className="mt-8 flex justify-center gap-3">
