@@ -17,6 +17,8 @@ interface AssessmentInfo {
   access_code_required: boolean;
   result_release: string;
   theme: "blue" | "red" | "gold";
+  anti_tab_enabled?: boolean;
+  anti_tab_grace_seconds?: number;
 }
 
 interface AssessmentReviewItem {
@@ -58,8 +60,12 @@ export default function AssessmentRunnerPage() {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [deadline, setDeadline] = useState<Date | null>(null);
   const [timeLeftSec, setTimeLeftSec] = useState<number | null>(null);
+  const [startCountdown, setStartCountdown] = useState<number | null>(null);
+  const [antiTabCountdown, setAntiTabCountdown] = useState<number | null>(null);
+  const [isFocusBlurred, setIsFocusBlurred] = useState(false);
+  const antiTabActiveRef = useRef(false);
 
-  const [phase, setPhase] = useState<"briefing" | "running" | "submitting" | "completed">("briefing");
+  const [phase, setPhase] = useState<"briefing" | "countdown" | "running" | "submitting" | "completed">("briefing");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [resultScore, setResultScore] = useState<{ score: number; total: number; percentage: number } | null>(null);
@@ -144,7 +150,7 @@ export default function AssessmentRunnerPage() {
 
       const { data, error: err } = await supabase
         .from("learning_assessments")
-        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme")
+        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme, anti_tab_enabled, anti_tab_grace_seconds")
         .eq("id", assessmentId)
         .eq("is_published", true)
         .single();
@@ -222,6 +228,27 @@ export default function AssessmentRunnerPage() {
       setLoading(false);
     }
   }
+
+  function handleStart() {
+    if (isPreview) {
+      void launchAssessment();
+      return;
+    }
+    setStartCountdown(3);
+    setPhase("countdown");
+  }
+
+  useEffect(() => {
+    if (phase !== "countdown" || startCountdown === null) return;
+    if (startCountdown <= 0) {
+      setStartCountdown(null);
+      setPhase("briefing");
+      void launchAssessment();
+      return;
+    }
+    const timer = window.setTimeout(() => setStartCountdown((value) => value === null ? null : value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [phase, startCountdown]);
 
   // 4. Select answer & autosave
   function handleSelectOption(option: "A" | "B" | "C" | "D") {
@@ -355,6 +382,53 @@ export default function AssessmentRunnerPage() {
     return () => clearInterval(interval);
   }, [phase, deadline, handleAutoSubmit, isPreview]);
 
+  useEffect(() => {
+    if (phase !== "running" || isPreview || assessment?.anti_tab_enabled !== true) return;
+    const grace = Math.min(120, Math.max(5, Number(assessment.anti_tab_grace_seconds) || 15));
+    let timer: number | null = null;
+
+    const clearViolation = () => {
+      if (timer !== null) window.clearInterval(timer);
+      timer = null;
+      antiTabActiveRef.current = false;
+      setAntiTabCountdown(null);
+      setIsFocusBlurred(false);
+    };
+    const triggerViolation = () => {
+      if (submitInFlightRef.current || antiTabActiveRef.current) return;
+      antiTabActiveRef.current = true;
+      setIsFocusBlurred(true);
+      setAntiTabCountdown(grace);
+      let remaining = grace;
+      timer = window.setInterval(() => {
+        remaining -= 1;
+        setAntiTabCountdown(remaining);
+        if (remaining <= 0) {
+          if (timer !== null) window.clearInterval(timer);
+          timer = null;
+          void submitAttempt();
+        }
+      }, 1000);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") triggerViolation();
+      else if (document.visibilityState === "visible" && document.hasFocus()) clearViolation();
+    };
+    const onBlur = () => triggerViolation();
+    const onFocus = () => {
+      if (document.visibilityState === "visible") clearViolation();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      if (timer !== null) window.clearInterval(timer);
+    };
+  }, [phase, isPreview, assessment?.anti_tab_enabled, assessment?.anti_tab_grace_seconds, submitAttempt]);
+
   function formatTime(seconds: number) {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
@@ -467,12 +541,33 @@ export default function AssessmentRunnerPage() {
             </div>
           )}
 
+          {phase === "countdown" && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#071a38]/95 px-6 text-center text-white backdrop-blur-xl">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[.28em] text-white/65">Get ready</p>
+                <div className="mt-4 text-[clamp(7rem,30vw,13rem)] font-black leading-none tabular-nums">{startCountdown ?? 3}</div>
+                <p className="mt-5 text-lg font-bold">Your assessment begins in…</p>
+              </div>
+            </div>
+          )}
+
           {/* PHASE 2: Running Assessment */}
           {phase === "running" && questions.length > 0 && (
             <div>
               {isPreview && (
                 <div role="status" className="mb-5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950">
                   Administrator preview · This is the actual candidate interface. No attempt, timer, answer save, or submission is created.
+                </div>
+              )}
+              {isFocusBlurred && antiTabCountdown !== null && (
+                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-[#071a38]/95 px-6 text-center text-white backdrop-blur-2xl">
+                  <div className="max-w-md">
+                    <p className="text-xs font-black uppercase tracking-[.24em] text-rose-200">Assessment paused</p>
+                    <h2 className="mt-4 text-2xl font-black">Return to your assessment</h2>
+                    <p className="mt-3 text-sm leading-6 text-white/75">Leaving this assessment has been detected. Return now before the submission countdown expires.</p>
+                    <div className="mt-5 text-7xl font-black tabular-nums">{antiTabCountdown}</div>
+                    <p className="mt-2 text-xs font-bold text-white/65">Your answers will be submitted automatically at zero.</p>
+                  </div>
                 </div>
               )}
               {/* Runner Header Bar */}
