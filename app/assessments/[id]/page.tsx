@@ -173,9 +173,15 @@ export default function AssessmentRunnerPage() {
           details: err.details,
           hint: err.hint,
         } : { message: "Query returned no assessment row." });
-        setError(err
-          ? `Assessment lookup failed (${err.code || "QUERY_ERROR"}): ${err.message}`
-          : "Assessment lookup returned no published assessment row.");
+
+        // A published-only lookup returns PGRST116 when the assessment is
+        // missing, unpublished, or otherwise unavailable to candidates.
+        // Keep database details in diagnostics rather than exposing them.
+        if (err?.code === "PGRST116" || !data) {
+          setError("This assessment is not currently available. It may be unpublished or closed. Please contact the assessment administrator if you believe this is a mistake.");
+        } else {
+          setError("We couldn't load this assessment right now. Please try again later.");
+        }
       } else {
         setAssessment(data as AssessmentInfo);
       }
