@@ -622,6 +622,84 @@ export default function OrganisedAssessmentsAdminPage() {
             <label className="admin-label">Description and instructions</label>
             <textarea className="admin-input" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
 
+            <label className="admin-label mt-3">Question source</label>
+            <select className="admin-input" value={questionSource} onChange={(e) => { setQuestionSource(e.target.value as typeof questionSource); setSourceMessage(""); }}>
+              <option value="bank">Main Question Bank</option>
+              <option value="custom_builder">Question Builder</option>
+              <option value="csv_import">Upload CSV spreadsheet</option>
+            </select>
+            <p className="admin-help">Choose where this assessment gets its questions. You can use the main bank or attach your own questions.</p>
+
+            {questionSource === "bank" ? (
+              <>
+                <fieldset className="mt-4">
+                  <legend className="admin-label">Question subjects</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {subjects.map((s) => (
+                      <label key={s.name} className="flex gap-2 rounded border p-2 text-sm">
+                        <input type="checkbox" checked={selectedSubjects.includes(s.name)}
+                          onChange={(e) => setSelectedSubjects((old) => (e.target.checked ? [...old, s.name] : old.filter((x) => x !== s.name)))} />
+                        <span>{s.name} ({s.question_count})</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <label className="admin-label">Categories (optional, comma separated)</label>
+                <input className="admin-input" value={categories} onChange={(e) => setCategories(e.target.value)} placeholder="e.g. algebra, geometry" />
+                <label className="admin-label">Question count</label>
+                <input className="admin-input" type="number" min={1} max={500} value={questionCount} onChange={(e) => setQuestionCount(Number(e.target.value) || 1)} />
+                <div className="mt-4 mb-2">
+                  <DifficultySlider totalQuestions={Math.min(500, Math.max(1, questionCount))} onChange={setDifficultyAllocation} />
+                </div>
+              </>
+            ) : (
+              <div className="mt-4 space-y-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+                {questionSource === "csv_import" ? (
+                  <>
+                    <div>
+                      <p className="text-sm font-bold text-blue-950">Import questions from CSV</p>
+                      <p className="mt-1 text-xs text-blue-900">Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer. Optional: Option E, Explanation.</p>
+                    </div>
+                    <input type="file" accept=".csv,text/csv" className="block w-full text-sm" onChange={(e) => importAssessmentCsv(e.target.files?.[0])} />
+                    <a className="text-xs font-bold text-blue-800 underline" href="data:text/csv;charset=utf-8,Question%2COption%20A%2COption%20B%2COption%20C%2COption%20D%2CCorrect%20Answer%2CExplanation%0A%22What%20is%202%2B2%3F%22%2C3%2C4%2C5%2C6%2CB%2C%22Basic%20addition%22" download="brainlab-assessment-template.csv">Download CSV template</a>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-bold text-blue-950">Build questions</p>
+                    <textarea className="admin-input" rows={3} value={builderPrompt} onChange={(e) => setBuilderPrompt(e.target.value)} placeholder="Enter the question prompt" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(["A", "B", "C", "D"] as const).map((option) => (
+                        <label key={option} className="text-xs font-semibold text-slate-700">
+                          Option {option}
+                          <input className="admin-input mt-1" value={builderOptions[option]} onChange={(e) => setBuilderOptions((old) => ({ ...old, [option]: e.target.value }))} />
+                        </label>
+                      ))}
+                    </div>
+                    <label className="text-xs font-semibold text-slate-700">Correct answer</label>
+                    <select className="admin-input" value={builderAnswer} onChange={(e) => setBuilderAnswer(e.target.value as typeof builderAnswer)}>
+                      {(["A", "B", "C", "D"] as const).map((option) => <option key={option} value={option}>Option {option}</option>)}
+                    </select>
+                    <textarea className="admin-input" rows={2} value={builderExplanation} onChange={(e) => setBuilderExplanation(e.target.value)} placeholder="Explanation (optional)" />
+                    <button type="button" className="admin-btn-primary" onClick={addBuilderQuestion}>Add question</button>
+                  </>
+                )}
+                {sourceMessage && <p className="text-xs font-bold text-emerald-800">{sourceMessage}</p>}
+                <div className="rounded-lg border border-blue-200 bg-white p-3">
+                  <p className="text-xs font-bold text-slate-900">Questions attached: {customQuestions.length}</p>
+                  {customQuestions.length > 0 && (
+                    <ol className="mt-2 space-y-2 text-xs text-slate-700">
+                      {customQuestions.map((question, index) => (
+                        <li key={question.id} className="flex items-start justify-between gap-3">
+                          <span>{index + 1}. {question.prompt}</span>
+                          <button type="button" className="font-bold text-rose-700 underline" onClick={() => setCustomQuestions((items) => items.filter((item) => item.id !== question.id))}>Remove</button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              </div>
+            )}
+
             <label className="admin-label mt-3">Candidate experience theme</label>
             <select className="admin-input" value={assessmentTheme} onChange={(e) => setAssessmentTheme(e.target.value as typeof assessmentTheme)}>
               <option value="blue">BrainLab Blue — blue and ash</option>
@@ -630,34 +708,7 @@ export default function OrganisedAssessmentsAdminPage() {
             </select>
             <p className="admin-help">This choice applies to this assessment only. Candidates cannot change it.</p>
 
-            <fieldset className="mt-4">
-              <legend className="admin-label">Question subjects</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {subjects.map((s) => (
-                  <label key={s.name} className="flex gap-2 rounded border p-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selectedSubjects.includes(s.name)}
-                      onChange={(e) => setSelectedSubjects((old) => (e.target.checked ? [...old, s.name] : old.filter((x) => x !== s.name)))}
-                    />
-                    <span>{s.name} ({s.question_count})</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
 
-            <label className="admin-label">Categories (optional, comma separated)</label>
-            <input className="admin-input" value={categories} onChange={(e) => setCategories(e.target.value)} placeholder="e.g. algebra, geometry" />
-
-            <label className="admin-label">Question count</label>
-            <input className="admin-input" type="number" min={1} max={500} value={questionCount} onChange={(e) => setQuestionCount(Number(e.target.value) || 1)} />
-
-            <div className="mt-4 mb-2">
-              <DifficultySlider
-                totalQuestions={Math.min(500, Math.max(1, questionCount))}
-                onChange={setDifficultyAllocation}
-              />
-            </div>
 
             <label className="admin-label">Duration (minutes; 0 = untimed)</label>
             <input className="admin-input" type="number" min={0} max={480} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value) || 0)} />
@@ -741,7 +792,7 @@ export default function OrganisedAssessmentsAdminPage() {
               <option value="admin_only">Administrator only</option>
             </select>
 
-            <button className="admin-btn-primary mt-4" disabled={saving || !title.trim() || !selectedSubjects.length}>
+            <button className="admin-btn-primary mt-4" disabled={saving || !title.trim() || (questionSource === "bank" ? !selectedSubjects.length : !customQuestions.length)}>
               {saving ? "Saving…" : "Save draft"}
             </button>
           </form>
