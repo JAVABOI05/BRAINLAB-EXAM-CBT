@@ -26,6 +26,7 @@ type Assessment = {
   theme: "blue" | "red" | "gold";
   anti_tab_enabled?: boolean;
   anti_tab_grace_seconds?: number;
+  leaderboard_enabled?: boolean;
   is_published: boolean;
 };
 
@@ -54,6 +55,7 @@ export default function OrganisedAssessmentsAdminPage() {
   const [assessmentTheme, setAssessmentTheme] = useState<"blue" | "red" | "gold">("blue");
   const [antiTabEnabled, setAntiTabEnabled] = useState(false);
   const [antiTabGraceSeconds, setAntiTabGraceSeconds] = useState(15);
+  const [leaderboardEnabled, setLeaderboardEnabled] = useState(false);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [categories, setCategories] = useState("");
   const [questionCount, setQuestionCount] = useState(20);
@@ -84,7 +86,7 @@ export default function OrganisedAssessmentsAdminPage() {
       supabase.from("learning_organisations").select("id,name,status").order("name"),
       supabase
         .from("learning_assessments")
-        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,theme,anti_tab_enabled,anti_tab_grace_seconds,is_published")
+        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,theme,anti_tab_enabled,anti_tab_grace_seconds,leaderboard_enabled,is_published")
         .order("created_at", { ascending: false }),
       supabase.rpc("get_self_practice_catalog"),
       supabase
@@ -205,6 +207,7 @@ export default function OrganisedAssessmentsAdminPage() {
           theme: assessmentTheme,
           anti_tab_enabled: antiTabEnabled,
           anti_tab_grace_seconds: antiTabGraceSeconds,
+          leaderboard_enabled: leaderboardEnabled,
           status: "draft",
         }),
       });
@@ -235,6 +238,29 @@ export default function OrganisedAssessmentsAdminPage() {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not create assessment.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateLeaderboardPolicy(a: Assessment, enabled: boolean) {
+    setSaving(true);
+    setError("");
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Your administrator session has expired. Sign in again.");
+      const response = await fetch(`/api/admin/assessments/${a.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ leaderboard_enabled: enabled }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "Could not update leaderboard settings.");
+      setAssessments((items) => items.map((item) => item.id === a.id ? { ...item, leaderboard_enabled: enabled } : item));
+      setMessage(enabled ? "Student leaderboard enabled." : "Student leaderboard disabled.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update leaderboard settings.");
     } finally {
       setSaving(false);
     }
@@ -594,6 +620,14 @@ export default function OrganisedAssessmentsAdminPage() {
               )}
             </div>
 
+            <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+              <label className="flex items-center gap-3 text-sm font-bold text-indigo-950">
+                <input type="checkbox" checked={leaderboardEnabled} onChange={(e) => setLeaderboardEnabled(e.target.checked)} />
+                Enable student leaderboard for this assessment
+              </label>
+              <p className="mt-2 text-xs text-indigo-800">Students can view anonymised rankings after submission, subject to the result-release setting. Disabled by default.</p>
+            </div>
+
             <label className="admin-label mt-3">Result release</label>
             <select className="admin-input" value={resultRelease} onChange={(e) => setResultRelease(e.target.value as typeof resultRelease)}>
               <option value="after_submit">After submission</option>
@@ -672,6 +706,15 @@ export default function OrganisedAssessmentsAdminPage() {
                         </button>
                       </div>
                     )}
+
+                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs">
+                      <label className="flex items-center gap-2 font-bold text-indigo-950">
+                        <input type="checkbox" checked={a.leaderboard_enabled === true} disabled={saving} onChange={(e) => void updateLeaderboardPolicy(a, e.target.checked)} />
+                        Student leaderboard {a.leaderboard_enabled ? "ON" : "OFF"}
+                      </label>
+                      <span className="text-indigo-800">Anonymised ranking · score, then completion time</span>
+                      {a.leaderboard_enabled && <a className="font-bold underline" href={`/assessments/${a.id}/leaderboard`} target="_blank" rel="noreferrer">Preview leaderboard</a>}
+                    </div>
 
                     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
                       <label className="flex items-center gap-2 font-bold">
