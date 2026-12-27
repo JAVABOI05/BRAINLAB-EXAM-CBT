@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { supabase } from "../../lib/supabase";
 
 interface AssessmentInfo {
@@ -69,6 +70,18 @@ export default function AssessmentRunnerPage() {
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const answersRef = useRef<Record<string, string>>({});
   const submitInFlightRef = useRef(false);
+
+  const assessmentBanner = assessment?.theme === "red"
+    ? "/images/assessment/assessment-crimson.webp"
+    : assessment?.theme === "gold"
+      ? "/images/assessment/assessment-prestige-gold.webp"
+      : "/images/assessment/assessment-brainlab-blue.webp";
+  const themeName = assessment?.theme === "red"
+    ? "Crimson"
+    : assessment?.theme === "gold"
+      ? "Prestige Gold"
+      : "BrainLab Blue";
+
 
   // 1. Load assessment metadata
   useEffect(() => {
@@ -361,8 +374,21 @@ export default function AssessmentRunnerPage() {
   return (
     <div data-assessment-theme={assessment?.theme || "blue"} className="assessment-detail-page flex min-h-screen flex-col bg-slate-50 text-slate-900">
       
-      <main className="flex-1 py-8 sm:py-12">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6">
+      <main className="flex-1 pb-10 pt-5 sm:pb-14 sm:pt-8">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          {assessment && (
+            <div className="assessment-hero mb-6 overflow-hidden rounded-[1.75rem] border border-white/70 shadow-xl">
+              <Image
+                src={assessmentBanner}
+                alt={`BrainLab Assessment — ${themeName} theme`}
+                width={1536}
+                height={658}
+                priority
+                className="block h-auto w-full object-cover"
+                sizes="(max-width: 768px) 100vw, 1024px"
+              />
+            </div>
+          )}
           {error && (
             <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
               {error}
@@ -371,14 +397,17 @@ export default function AssessmentRunnerPage() {
 
           {/* PHASE 1: Briefing & Access Code */}
           {phase === "briefing" && assessment && (
-            <div className="rounded-3xl border border-slate-200 bg-white p-7 sm:p-10 shadow-sm">
+            <div className="assessment-briefing overflow-hidden rounded-[1.75rem] border border-[var(--assessment-border)] bg-white shadow-xl">
+              <div className="bg-[var(--assessment-navy)] px-6 py-5 text-white sm:px-9">
+                <p className="text-[10px] font-black uppercase tracking-[.24em] text-white/65">BrainLab Assessment</p>
+                <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">{assessment.title}</h1>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/75">{assessment.description || "Your assessment starts here. Review the details and get ready."}</p>
+              </div>
+              <div className="p-5 sm:p-9">
               <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-black uppercase tracking-wider text-indigo-700 border border-indigo-200">
                 {assessment.assessment_type === "competition" ? "🏆 Official Competition" : "📝 Organisation Assessment"}
               </span>
-              <h1 className="mt-4 text-3xl font-black text-slate-950">{assessment.title}</h1>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                {assessment.description || "Review the parameters below before beginning your attempt."}
-              </p>
+              <p className="mt-1 text-xs font-bold text-[var(--assessment-muted)]">Review your assessment details before you begin.</p>
 
               <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
                 <div className="rounded-2xl bg-slate-50 p-4 border border-slate-100">
@@ -423,13 +452,13 @@ export default function AssessmentRunnerPage() {
                 <button
                   type="button"
                   onClick={handleStart}
-                  className="rounded-xl bg-[#012153] px-8 py-3.5 text-xs font-bold text-white shadow-sm hover:bg-[#0a2e70] transition"
+                  className="assessment-primary-action rounded-xl px-8 py-4 text-sm font-extrabold text-white shadow-lg transition hover:brightness-95"
                 >
                   Start Assessment Now →
                 </button>
                 <Link
                   href="/assessments"
-                  className="rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-center text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-300 bg-white px-6 py-4 text-center text-sm font-bold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel &amp; Return
                 </Link>
@@ -446,7 +475,8 @@ export default function AssessmentRunnerPage() {
                 </div>
               )}
               {/* Runner Header Bar */}
-              <div className="sticky top-4 z-20 mb-6 flex items-center justify-between rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-md backdrop-blur">
+              <div className="assessment-runner-header sticky top-3 z-20 mb-5 overflow-hidden rounded-2xl border border-[var(--assessment-border)] bg-white/95 shadow-lg backdrop-blur"> 
+                <div className="flex items-center justify-between gap-3 p-4 sm:px-5">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 truncate max-w-xs sm:max-w-md">
                     {assessment?.title}
@@ -468,6 +498,10 @@ export default function AssessmentRunnerPage() {
                     ⏱ {formatTime(timeLeftSec)}
                   </div>
                 )}
+                </div>
+                <div className="h-1.5 w-full bg-slate-100">
+                  <div className="h-full rounded-r-full bg-[var(--assessment-accent)] transition-all duration-300" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }} />
+                </div>
               </div>
 
               {/* Question Card */}
@@ -476,12 +510,12 @@ export default function AssessmentRunnerPage() {
                 const selected = answers[String(q.id)];
 
                 return (
-                  <div className="rounded-3xl border border-slate-200 bg-white p-7 sm:p-10 shadow-sm">
-                    <span className="text-[11px] font-black uppercase tracking-wider text-indigo-700">
+                  <div className="assessment-question-card rounded-[1.75rem] border border-[var(--assessment-border)] bg-white p-5 shadow-xl sm:p-9">
+                    <span className="text-[11px] font-black uppercase tracking-[.18em] text-[var(--assessment-accent)]">
                       {q.subject}
                     </span>
 
-                    <h3 className="mt-3 text-lg font-medium leading-relaxed text-slate-950 sm:text-xl">
+                    <h3 className="mt-3 text-lg font-semibold leading-relaxed text-slate-950 sm:text-2xl">
                       {q.question}
                     </h3>
 
@@ -500,13 +534,13 @@ export default function AssessmentRunnerPage() {
                             onClick={() => handleSelectOption(optKey)}
                             className={`flex w-full items-start gap-3.5 rounded-2xl border p-4 text-left transition ${
                               isChosen
-                                ? "border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-600"
+                                ? "border-[var(--assessment-accent)] bg-[var(--assessment-soft)] ring-2 ring-[var(--assessment-accent)]"
                                 : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60"
                             }`}
                           >
                             <span
                               className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-xs font-black ${
-                                isChosen ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"
+                                isChosen ? "bg-[var(--assessment-accent)] text-white" : "bg-slate-100 text-slate-700"
                               }`}
                             >
                               {optKey}
@@ -563,7 +597,7 @@ export default function AssessmentRunnerPage() {
               })()}
 
               {/* Question Navigation Drawer */}
-              <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="mt-5 rounded-2xl border border-[var(--assessment-border)] bg-white p-4 shadow-sm">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
                   Question Palette
                 </span>
@@ -578,9 +612,9 @@ export default function AssessmentRunnerPage() {
                         onClick={() => setCurrentIndex(idx)}
                         className={`h-8 w-8 rounded-lg text-xs font-bold transition ${
                           isCurrent
-                            ? "bg-indigo-700 text-white ring-2 ring-indigo-400"
+                            ? "bg-[var(--assessment-accent)] text-white ring-2 ring-[var(--assessment-accent)]"
                             : answered
-                            ? "bg-indigo-100 text-indigo-900 font-extrabold"
+                            ? "bg-[var(--assessment-soft)] text-[var(--assessment-accent-deep)] font-extrabold"
                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                         }`}
                       >
