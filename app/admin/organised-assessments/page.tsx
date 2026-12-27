@@ -435,9 +435,12 @@ export default function OrganisedAssessmentsAdminPage() {
     setMessage("");
 
     try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Your administrator session has expired. Sign in again.");
       const res = await fetch(`/api/admin/assessments/${a.id}/code`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({
           action: customCode ? "set" : "generate",
           custom_code: customCode || undefined,
@@ -472,8 +475,12 @@ export default function OrganisedAssessmentsAdminPage() {
     setMessage("");
 
     try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Your administrator session has expired. Sign in again.");
       const res = await fetch(`/api/admin/assessments/${a.id}/code`, {
         method: "DELETE",
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
