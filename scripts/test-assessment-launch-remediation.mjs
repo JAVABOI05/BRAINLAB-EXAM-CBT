@@ -15,7 +15,7 @@ assert.match(runner, /p_answers: answersRef\.current/);
 assert.match(runner, /submitInFlightRef\.current/);
 assert.match(runner, /if \(isPreview \|\| !attemptId \|\| !attemptToken \|\| submitInFlightRef\.current\) return/);
 assert.match(runner, /if \(isPreview\) return/);
-assert.match(runner, /preview=1/);
+assert.match(runner, /searchParams\.get\("preview"\) === "1"/);
 assert.match(runner, /Preview only · Submission disabled/);
 assert.match(runner, /clearTimeout\(autoSaveTimerRef\.current\)/);
 assert.match(runner, /remaining <= 0/);
