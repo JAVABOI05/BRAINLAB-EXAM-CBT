@@ -240,7 +240,7 @@ export default function OrganisedAssessmentsAdminPage() {
             explanation: xi >= 0 ? values[xi] : undefined,
             marks: 1,
           } satisfies AssessmentQuestion;
-        }).filter((item): item is AssessmentQuestion => item !== null);
+        }).filter((item) => item !== null) as AssessmentQuestion[];
         if (!imported.length) throw new Error("No valid question rows found. Check the answer key and required fields.");
         setCustomQuestions((items) => [...items, ...imported]);
         setQuestionSource("csv_import");
