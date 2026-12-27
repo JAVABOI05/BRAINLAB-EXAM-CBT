@@ -64,6 +64,7 @@ export default function AssessmentRunnerPage() {
   const [resultScore, setResultScore] = useState<{ score: number; total: number; percentage: number } | null>(null);
   const [reviewItems, setReviewItems] = useState<AssessmentReviewItem[]>([]);
   const [showCorrections, setShowCorrections] = useState(false);
+  const [reviewStatusMessage, setReviewStatusMessage] = useState("");
 
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const answersRef = useRef<Record<string, string>>({});
@@ -295,6 +296,34 @@ export default function AssessmentRunnerPage() {
   const handleAutoSubmit = useCallback(async () => {
     await submitAttempt();
   }, [submitAttempt]);
+
+  // Re-check the same finalized attempt after an after-close release window.
+  // The RPC only returns answer keys when its server-side release policy permits it.
+  async function checkReleasedCorrections() {
+    if (!attemptId || !attemptToken) return;
+    setReviewStatusMessage("Checking whether corrections have been released...");
+    const { data, error: reviewError } = await supabase.rpc("submit_organisation_assessment", {
+      p_attempt_id: attemptId,
+      p_attempt_token: attemptToken,
+      p_answers: answersRef.current,
+    });
+    if (reviewError || !data?.ok) {
+      setReviewStatusMessage(data?.message || reviewError?.message || "Unable to check corrections right now.");
+      return;
+    }
+    if (data.results_available === true && Array.isArray(data.items)) {
+      setReviewItems(data.items as AssessmentReviewItem[]);
+      setResultScore({
+        score: Number(data.score ?? 0),
+        total: Number(data.total ?? 0),
+        percentage: Number(data.percentage ?? 0),
+      });
+      setShowCorrections(true);
+      setReviewStatusMessage("Corrections have been released.");
+    } else {
+      setReviewStatusMessage(data.message || "Corrections are not available yet.");
+    }
+  }
 
   // 2. Timer tick
   useEffect(() => {
@@ -598,6 +627,15 @@ export default function AssessmentRunnerPage() {
                 <p className="mt-3 text-sm text-slate-600">
                   Your answers have been recorded. Results will be released once the competition closes.
                 </p>
+              )}
+
+              {reviewItems.length === 0 && attemptId && attemptToken && (
+                <div className="mx-auto mt-6 max-w-xl">
+                  <button type="button" onClick={() => void checkReleasedCorrections()} className="w-full rounded-xl border border-[var(--assessment-accent)] bg-[var(--assessment-card)] px-5 py-3 text-sm font-extrabold text-[var(--assessment-accent)] transition hover:bg-[var(--assessment-muted-surface)]">
+                    Check for Released Corrections
+                  </button>
+                  {reviewStatusMessage && <p role="status" className="mt-2 text-center text-xs font-semibold text-[var(--assessment-muted)]">{reviewStatusMessage}</p>}
+                </div>
               )}
 
               {reviewItems.length > 0 && (
