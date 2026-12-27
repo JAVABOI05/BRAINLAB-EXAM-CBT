@@ -171,6 +171,10 @@ export default function OrganisedAssessmentsAdminPage() {
       setError("Complete the question prompt and options A–D before adding it.");
       return;
     }
+    if (builderAnswer === "E" && !builderOptions.E.trim()) {
+      setError("Add option E before selecting it as the correct answer.");
+      return;
+    }
     setCustomQuestions((items) => [...items, {
       id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       prompt: builderPrompt.trim(),
