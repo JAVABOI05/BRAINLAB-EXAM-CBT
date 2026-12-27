@@ -491,16 +491,28 @@ export default function AssessmentRunnerPage() {
           {/* PHASE 1: Briefing & Access Code */}
           {phase === "briefing" && assessment && (
             <div className="assessment-briefing overflow-hidden rounded-[1.75rem] border border-[var(--assessment-border)] bg-white shadow-xl">
-              <div className="bg-[var(--assessment-navy)] px-6 py-5 text-white sm:px-9">
-                <p className="text-[10px] font-black uppercase tracking-[.24em] text-white/65">BrainLab Assessment</p>
-                <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">{assessment.title}</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/75">{assessment.description || "Your assessment starts here. Review the details and get ready."}</p>
+              <div className="relative overflow-hidden bg-[var(--assessment-navy)] px-6 py-7 text-white sm:px-9 sm:py-8">
+                <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full border-[28px] border-white/[0.06]" />
+                <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 right-24 h-52 w-52 rounded-full border-[24px] border-white/[0.05]" />
+                <div className="relative">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-[.2em] text-white/80">BrainLab Assessment</span>
+                    <span className="rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-[.16em]" style={{ backgroundColor: "var(--assessment-accent)", color: "#fff" }}>{themeName} theme</span>
+                  </div>
+                  <h1 className="mt-4 text-2xl font-black tracking-tight sm:text-3xl">{assessment.title}</h1>
+                  <p className="mt-2 max-w-2xl text-sm leading-6 text-white/75">{assessment.description || "Your assessment starts here. Review the details and get ready."}</p>
+                  <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-bold text-white/65">
+                    <span>✓ Secure assessment session</span>
+                    <span>✓ Answers save automatically</span>
+                    <span>✓ 3-second start countdown</span>
+                  </div>
+                </div>
               </div>
               <div className="p-5 sm:p-9">
               <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-black uppercase tracking-wider text-indigo-700 border border-indigo-200">
                 {assessment.assessment_type === "competition" ? "🏆 Official Competition" : "📝 Organisation Assessment"}
               </span>
-              <p className="mt-1 text-xs font-bold text-[var(--assessment-muted)]">Review your assessment details before you begin.</p>
+              <p className="mt-1 text-xs font-bold text-[var(--assessment-muted)]">Review your assessment details before you begin. Your assigned theme remains consistent regardless of your website display preference.</p>
 
               <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
                 <div className="rounded-2xl bg-slate-50 p-4 border border-slate-100">
@@ -545,9 +557,9 @@ export default function AssessmentRunnerPage() {
                 <button
                   type="button"
                   onClick={handleStart}
-                  className="assessment-primary-action rounded-xl px-8 py-4 text-sm font-extrabold text-white shadow-lg transition hover:brightness-95"
+                  className="assessment-primary-action rounded-xl px-8 py-4 text-sm font-extrabold text-white shadow-lg transition hover:brightness-95 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4"
                 >
-                  Start Assessment Now →
+                  Start Assessment →
                 </button>
                 <Link
                   href="/assessments"
