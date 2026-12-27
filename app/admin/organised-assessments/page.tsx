@@ -77,6 +77,8 @@ export default function OrganisedAssessmentsAdminPage() {
   const [questionCount, setQuestionCount] = useState(20);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [maxAttempts, setMaxAttempts] = useState(1);
+  const [passPercentage, setPassPercentage] = useState(70);
+  const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [accessRequired, setAccessRequired] = useState(false);
@@ -302,6 +304,8 @@ export default function OrganisedAssessmentsAdminPage() {
           question_count: questionSource === "bank" ? Math.min(500, Math.max(1, questionCount)) : customQuestions.length,
           duration_minutes: durationMinutes,
           max_attempts: Math.min(100, Math.max(1, maxAttempts)),
+          pass_percentage: Math.min(100, Math.max(0, passPercentage)),
+          shuffle_questions: shuffleQuestions,
           starts_at: startsAt || null,
           ends_at: endsAt || null,
           access_code_required: accessRequired,
@@ -715,6 +719,14 @@ export default function OrganisedAssessmentsAdminPage() {
 
             <label className="admin-label">Maximum attempts</label>
             <input className="admin-input" type="number" min={1} max={100} value={maxAttempts} onChange={(e) => setMaxAttempts(Number(e.target.value) || 1)} />
+
+            <label className="admin-label">Pass mark (%)</label>
+            <input className="admin-input" type="number" min={0} max={100} value={passPercentage} onChange={(e) => setPassPercentage(Math.min(100, Math.max(0, Number(e.target.value) || 0)))} />
+
+            <label className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm font-semibold">
+              <input type="checkbox" checked={shuffleQuestions} onChange={(e) => setShuffleQuestions(e.target.checked)} />
+              Shuffle questions for each candidate
+            </label>
 
             <label className="admin-label">Start time (optional)</label>
             <input className="admin-input" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
