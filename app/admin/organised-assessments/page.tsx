@@ -30,6 +30,15 @@ type Assessment = {
   is_published: boolean;
 };
 
+type AssessmentQuestion = {
+  id: string;
+  prompt: string;
+  options: { A: string; B: string; C: string; D: string; E?: string };
+  correct_answer: "A" | "B" | "C" | "D" | "E";
+  explanation?: string;
+  marks: number;
+};
+
 type AssessmentCode = {
   id: string;
   assessment_id: string;
@@ -58,6 +67,13 @@ export default function OrganisedAssessmentsAdminPage() {
   const [leaderboardEnabled, setLeaderboardEnabled] = useState(false);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [categories, setCategories] = useState("");
+  const [questionSource, setQuestionSource] = useState<"bank" | "custom_builder" | "csv_import">("bank");
+  const [customQuestions, setCustomQuestions] = useState<AssessmentQuestion[]>([]);
+  const [builderPrompt, setBuilderPrompt] = useState("");
+  const [builderOptions, setBuilderOptions] = useState({ A: "", B: "", C: "", D: "" });
+  const [builderAnswer, setBuilderAnswer] = useState<"A" | "B" | "C" | "D">("A");
+  const [builderExplanation, setBuilderExplanation] = useState("");
+  const [sourceMessage, setSourceMessage] = useState("");
   const [questionCount, setQuestionCount] = useState(20);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [maxAttempts, setMaxAttempts] = useState(1);
@@ -148,6 +164,89 @@ export default function OrganisedAssessmentsAdminPage() {
     };
   }, [router, load]);
 
+  function addBuilderQuestion() {
+    if (![builderPrompt, builderOptions.A, builderOptions.B, builderOptions.C, builderOptions.D].every((value) => value.trim())) {
+      setError("Complete the question prompt and options A–D before adding it.");
+      return;
+    }
+    setCustomQuestions((items) => [...items, {
+      id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      prompt: builderPrompt.trim(),
+      options: { A: builderOptions.A.trim(), B: builderOptions.B.trim(), C: builderOptions.C.trim(), D: builderOptions.D.trim() },
+      correct_answer: builderAnswer,
+      explanation: builderExplanation.trim() || undefined,
+      marks: 1,
+    }]);
+    setBuilderPrompt("");
+    setBuilderOptions({ A: "", B: "", C: "", D: "" });
+    setBuilderAnswer("A");
+    setBuilderExplanation("");
+    setError("");
+    setSourceMessage("Question added to this assessment.");
+  }
+
+  function importAssessmentCsv(file?: File) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result || "");
+        const rows: string[][] = [];
+        let row: string[] = [];
+        let cell = "";
+        let quoted = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          if (ch === '"' && quoted && text[i + 1] === '"') { cell += '"'; i++; }
+          else if (ch === '"') quoted = !quoted;
+          else if (ch === "," && !quoted) { row.push(cell.trim()); cell = ""; }
+          else if ((ch === "\\n" || ch === "\\r") && !quoted) {
+            if (ch === "\\r" && text[i + 1] === "\\n") i++;
+            row.push(cell.trim()); cell = "";
+            if (row.some((value) => value)) rows.push(row);
+            row = [];
+          } else cell += ch;
+        }
+        row.push(cell.trim());
+        if (row.some((value) => value)) rows.push(row);
+        if (rows.length < 2) throw new Error("CSV needs a header and at least one question.");
+        const header = rows[0].map((value) => value.toLowerCase().replace(/["']/g, "").trim());
+        const find = (...names: string[]) => header.findIndex((value) => names.includes(value));
+        const qi = find("question", "prompt");
+        const ai = find("option a", "option_a", "a");
+        const bi = find("option b", "option_b", "b");
+        const ci = find("option c", "option_c", "c");
+        const di = find("option d", "option_d", "d");
+        const ei = find("option e", "option_e", "e");
+        const ki = find("correct answer", "correct_answer", "answer", "key");
+        const xi = find("explanation", "solution");
+        if ([qi, ai, bi, ci, di, ki].some((index) => index < 0)) {
+          throw new Error("Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer.");
+        }
+        const imported = rows.slice(1).map((values, index) => {
+          const answer = (values[ki] || "").toUpperCase();
+          if (!values[qi] || !values[ai] || !values[bi] || !values[ci] || !values[di] || !["A", "B", "C", "D", "E"].includes(answer)) return null;
+          return {
+            id: `csv_${Date.now()}_${index}`,
+            prompt: values[qi],
+            options: { A: values[ai], B: values[bi], C: values[ci], D: values[di], ...(ei >= 0 && values[ei] ? { E: values[ei] } : {}) },
+            correct_answer: answer as "A" | "B" | "C" | "D" | "E",
+            explanation: xi >= 0 ? values[xi] : undefined,
+            marks: 1,
+          } satisfies AssessmentQuestion;
+        }).filter((item): item is AssessmentQuestion => item !== null);
+        if (!imported.length) throw new Error("No valid question rows found. Check the answer key and required fields.");
+        setCustomQuestions((items) => [...items, ...imported]);
+        setQuestionSource("csv_import");
+        setSourceMessage(`Imported ${imported.length} questions successfully.`);
+        setError("");
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "Could not read this CSV file.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
   async function createAssessment(event: { preventDefault: () => void }) {
     event.preventDefault();
     setError("");
@@ -162,8 +261,12 @@ export default function OrganisedAssessmentsAdminPage() {
       setError("Choose an organisation for an organisation quiz.");
       return;
     }
-    if (!selectedSubjects.length) {
+    if (questionSource === "bank" && !selectedSubjects.length) {
       setError("Choose at least one question-bank subject.");
+      return;
+    }
+    if (questionSource !== "bank" && customQuestions.length === 0) {
+      setError("Add or import at least one question before saving this assessment.");
       return;
     }
     if (endsAt && startsAt && new Date(endsAt) <= new Date(startsAt)) {
@@ -192,10 +295,11 @@ export default function OrganisedAssessmentsAdminPage() {
           description: description.trim() || null,
           assessment_type: kind,
           organisation_id: kind === "organisation_quiz" ? organisationId : null,
-          question_source: "bank",
+          question_source: questionSource,
+          custom_questions: customQuestions,
           subjects: selectedSubjects,
           categories: categories.split(",").map((x) => x.trim()).filter(Boolean),
-          question_count: Math.min(500, Math.max(1, questionCount)),
+          question_count: questionSource === "bank" ? Math.min(500, Math.max(1, questionCount)) : customQuestions.length,
           duration_minutes: durationMinutes,
           max_attempts: Math.min(100, Math.max(1, maxAttempts)),
           starts_at: startsAt || null,
@@ -229,6 +333,8 @@ export default function OrganisedAssessmentsAdminPage() {
       setTitle("");
       setDescription("");
       setCategories("");
+      setCustomQuestions([]);
+      setQuestionSource("bank");
       setCustomCodeInput("");
       setMessage(
         data.access_code
