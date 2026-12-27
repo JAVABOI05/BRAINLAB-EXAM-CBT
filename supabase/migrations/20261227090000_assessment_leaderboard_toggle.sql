@@ -1,7 +1,7 @@
 -- Assessment-specific public leaderboard switch.
--- Safe default: existing assessments remain hidden from student leaderboards.
+-- New assessments have leaderboards enabled by default; admins can disable per assessment.
 alter table public.learning_assessments
-  add column if not exists leaderboard_enabled boolean not null default false;
+  add column if not exists leaderboard_enabled boolean not null default true;
 
 create index if not exists idx_learning_practice_attempts_assessment_leaderboard
   on public.learning_practice_attempts (assessment_id, status, submitted_at)
