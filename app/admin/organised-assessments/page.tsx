@@ -24,6 +24,8 @@ type Assessment = {
   access_code_required: boolean;
   result_release: string;
   theme: "blue" | "red" | "gold";
+  anti_tab_enabled?: boolean;
+  anti_tab_grace_seconds?: number;
   is_published: boolean;
 };
 
@@ -82,7 +84,7 @@ export default function OrganisedAssessmentsAdminPage() {
       supabase.from("learning_organisations").select("id,name,status").order("name"),
       supabase
         .from("learning_assessments")
-        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,theme,is_published")
+        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,theme,anti_tab_enabled,anti_tab_grace_seconds,is_published")
         .order("created_at", { ascending: false }),
       supabase.rpc("get_self_practice_catalog"),
       supabase
@@ -229,6 +231,20 @@ export default function OrganisedAssessmentsAdminPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function updateAntiTabPolicy(a: Assessment, enabled: boolean, seconds = a.anti_tab_grace_seconds || 15) {
+    setSaving(true);
+    setError("");
+    const { error: updateError } = await supabase.from("learning_assessments")
+      .update({ anti_tab_enabled: enabled, anti_tab_grace_seconds: Math.min(120, Math.max(5, seconds)) })
+      .eq("id", a.id);
+    if (updateError) setError(updateError.message);
+    else {
+      setMessage(`Anti-switch-tab protection ${enabled ? "enabled" : "disabled"} for "${a.title}".`);
+      await load();
+    }
+    setSaving(false);
   }
 
   async function togglePublished(a: Assessment) {
@@ -599,6 +615,21 @@ export default function OrganisedAssessmentsAdminPage() {
                     <p className="admin-help">
                       {a.question_count} questions · {a.duration_seconds ? Math.round(a.duration_seconds / 60) + " min" : "untimed"} · {a.max_attempts} attempt(s) · {a.theme || "blue"} theme · results: {a.result_release.replaceAll("_", " ")}
                     </p>
+
+                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <label className="flex items-center gap-2 font-bold">
+                        <input type="checkbox" checked={a.anti_tab_enabled === true} disabled={saving} onChange={(e) => void updateAntiTabPolicy(a, e.target.checked)} />
+                        Anti-switch-tab {a.anti_tab_enabled ? "ON" : "OFF"}
+                      </label>
+                      {a.anti_tab_enabled && (
+                        <label className="flex items-center gap-2">
+                          Grace period
+                          <select className="admin-input !w-auto !py-1" value={a.anti_tab_grace_seconds || 15} disabled={saving} onChange={(e) => void updateAntiTabPolicy(a, true, Number(e.target.value))}>
+                            {[5, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => <option key={n} value={n}>{n}s</option>)}
+                          </select>
+                        </label>
+                      )}
+                    </div>
 
                     {(a.starts_at || a.ends_at) && (
                       <p className="admin-help text-xs">
