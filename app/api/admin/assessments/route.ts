@@ -252,12 +252,21 @@ export async function POST(request: NextRequest) {
     let createdCode: string | null = null;
     if (accessCodeRequired) {
       const rawCustom = body.custom_code ? String(body.custom_code).trim().toUpperCase() : null;
-      const finalCode = rawCustom && rawCustom.length >= 4 && rawCustom.length <= 64
-        ? rawCustom
-        : `BLT-${randomBytes(4).toString("hex").toUpperCase()}`;
+      if (rawCustom && (rawCustom.length < 4 || rawCustom.length > 64 || !/^[A-Z0-9-]+$/.test(rawCustom))) {
+        await supabase.from("learning_assessments").delete().eq("id", created.id);
+        return NextResponse.json({ ok: false, error: "Custom examination code must be 4–64 characters and use only letters, numbers, and hyphens." }, { status: 400 });
+      }
+      const finalCode = rawCustom || `BLT-${randomBytes(8).toString("hex").toUpperCase()}`;
 
+      const rawMaxRedemptions = body.max_redemptions === undefined || body.max_redemptions === null || body.max_redemptions === ""
+        ? 500
+        : Number.parseInt(String(body.max_redemptions), 10);
+      if (!Number.isFinite(rawMaxRedemptions) || rawMaxRedemptions < 1) {
+        await supabase.from("learning_assessments").delete().eq("id", created.id);
+        return NextResponse.json({ ok: false, error: "Maximum code redemptions must be a whole number of at least 1." }, { status: 400 });
+      }
       const codeHash = createHash("sha256").update(finalCode).digest("hex");
-      const maxRedemptions = Math.min(100000, Math.max(1, parseInt(body.max_redemptions || "500", 10)));
+      const maxRedemptions = Math.min(100000, rawMaxRedemptions);
       const expiryDate = endsAt || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 
       let codeInsertError: string | null = null;
