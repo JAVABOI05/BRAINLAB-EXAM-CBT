@@ -7,8 +7,6 @@ import { supabase } from "../../../lib/supabase";
 
 interface LeaderboardEntry {
   rank: number;
-  attempt_id: string;
-  user_id: string;
   score: number;
   total_score: number;
   percentage: number;
@@ -17,7 +15,6 @@ interface LeaderboardEntry {
   is_current_user: boolean;
   masked_handle: string;
 }
-
 export default function AssessmentLeaderboardPage() {
   const params = useParams();
   const assessmentId = params?.id as string;
@@ -28,75 +25,30 @@ export default function AssessmentLeaderboardPage() {
   const [error, setError] = useState("");
 
   const loadLeaderboard = useCallback(async () => {
-    const { data: auth } = await supabase.auth.getUser();
     setError("");
-    const currentUserId = auth.user?.id;
-
-    // Fetch assessment title
-    const { data: assess } = await supabase
-      .from("learning_assessments")
-      .select("title, result_release")
-      .eq("id", assessmentId)
-      .single();
-
-    if (assess) setAssessmentTitle(assess.title);
-
-    // Fetch submitted attempts
-    const { data: attempts, error: attError } = await supabase
-      .from("learning_practice_attempts")
-      .select("id, user_id, score, total, started_at, submitted_at, updated_at")
-      .eq("assessment_id", assessmentId)
-      .in("status", ["submitted", "auto_submitted", "completed"])
-      .not("score", "is", null);
-
-    if (attError) {
-      setError("Could not load competition leaderboard at this time.");
+    setLoading(true);
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    if (sessionError || !accessToken) {
+      setError("Sign in to view this assessment leaderboard.");
       setLoading(false);
       return;
     }
 
-    if (!attempts || attempts.length === 0) {
+    const response = await fetch(`/api/assessments/${assessmentId}/leaderboard`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) {
+      setError(data.error || "Could not load this assessment leaderboard.");
       setEntries([]);
       setLoading(false);
       return;
     }
 
-    // Sort by score desc, then by duration asc (fair tie-breaking)
-    const sorted = attempts
-      .map((att) => {
-        const start = new Date(att.started_at).getTime();
-        const end = new Date(att.submitted_at || att.updated_at).getTime();
-        const duration = Math.max(1, Math.round((end - start) / 1000));
-        const isCurrent = currentUserId === att.user_id;
-
-        // Masked handle for privacy (e.g. Candidate BL-98A)
-        const masked = isCurrent
-          ? "You (Current Candidate)"
-          : `Candidate #BL-${att.id.substring(0, 4).toUpperCase()}`;
-
-        return {
-          attempt_id: att.id,
-          user_id: att.user_id,
-          score: Number(att.score || 0),
-          total_score: Number(att.total || 0),
-          percentage: Number(att.total || 0) > 0 ? Math.round((Number(att.score || 0) / Number(att.total)) * 10000) / 100 : 0,
-          duration_seconds: duration,
-          submitted_at: att.submitted_at || att.updated_at,
-          is_current_user: isCurrent,
-          masked_handle: masked,
-        };
-      })
-      .sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        return a.duration_seconds - b.duration_seconds; // Faster completion breaks tie
-      });
-
-    const ranked: LeaderboardEntry[] = sorted.map((item, idx) => ({
-      ...item,
-      rank: idx + 1,
-    }));
-
-    setEntries(ranked);
+    setAssessmentTitle(data.assessment_title || "");
+    setEntries((data.entries || []) as LeaderboardEntry[]);
     setLoading(false);
   }, [assessmentId]);
 
@@ -206,7 +158,7 @@ export default function AssessmentLeaderboardPage() {
                   <tbody className="divide-y divide-slate-100">
                     {entries.map((entry) => (
                       <tr
-                        key={entry.attempt_id}
+                        key={entry.rank}
                         className={entry.is_current_user ? "bg-indigo-50/70 font-bold" : "hover:bg-slate-50/50"}
                       >
                         <td className="py-3 px-3 font-mono font-black text-slate-900">
