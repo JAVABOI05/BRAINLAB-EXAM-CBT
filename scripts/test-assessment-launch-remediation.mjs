@@ -20,7 +20,7 @@ assert.match(runner, /Preview only · Submission disabled/);
 assert.match(runner, /clearTimeout\(autoSaveTimerRef\.current\)/);
 assert.match(runner, /remaining <= 0/);
 assert.match(runner, /\[phase, deadline, handleAutoSubmit, isPreview\]/);
-assert.match(runner, /\}, \[attemptId, attemptToken\]\)/);
+assert.match(runner, /\}, \[attemptId, attemptToken, isPreview\]\)/);
 
 // Draft preview uses the actual candidate runner, but is admin-only and cannot create or mutate attempts.
 assert.match(previewRoute, /isGovernanceAdminRole\(admin\.role\)/);
