@@ -123,7 +123,11 @@ export async function POST(request: NextRequest) {
     const instructions = String(body.instructions || "").trim() || null;
     const scopeType = String(body.scope_type || "single_subject");
     const assessmentType = String(body.assessment_type || "academic_quiz");
+    const organisationId = body.organisation_id ? String(body.organisation_id) : null;
     const questionSource = String(body.question_source || "bank"); // bank | custom_builder | csv_import
+    if (assessmentType === "organisation_quiz" && !organisationId) {
+      return NextResponse.json({ ok: false, error: "Select an active organisation for this quiz." }, { status: 400 });
+    }
 
     const rawSubjects = Array.isArray(body.subjects) ? body.subjects : [String(body.subject || "Mathematics")];
     const subjects = rawSubjects.map((s: string) => s.trim()).filter(Boolean);
@@ -153,6 +157,17 @@ export async function POST(request: NextRequest) {
     const customQuestions = Array.isArray(body.custom_questions) ? body.custom_questions : [];
 
     const supabase = getSupabaseServerClient();
+
+    if (organisationId) {
+      const { data: organisation, error: organisationError } = await supabase
+        .from("learning_organisations")
+        .select("id,status")
+        .eq("id", organisationId)
+        .maybeSingle();
+      if (organisationError || !organisation || organisation.status !== "active") {
+        return NextResponse.json({ ok: false, error: "The selected organisation is unavailable or inactive. Refresh the organisation list and try again." }, { status: 400 });
+      }
+    }
 
     // Verify question availability if question_source is bank and marked open
     if (isPublished && (questionSource === "bank" || questionSource === "legacy_questions")) {
@@ -193,6 +208,7 @@ export async function POST(request: NextRequest) {
       description,
       instructions,
       assessment_type: assessmentType,
+      organisation_id: organisationId,
       question_source: questionSource === "bank" ? "legacy_questions" : questionSource,
       subjects,
       categories,
@@ -206,6 +222,8 @@ export async function POST(request: NextRequest) {
       access_code_required: accessCodeRequired,
       result_release: resultRelease,
       theme,
+      anti_tab_enabled: antiTabEnabled,
+      anti_tab_grace_seconds: antiTabGraceSeconds,
       is_published: isPublished,
       status,
       custom_questions: customQuestions,
