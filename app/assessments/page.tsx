@@ -18,6 +18,7 @@ type Assessment = {
   ends_at: string | null;
   access_code_required: boolean;
   result_release: string;
+  leaderboard_enabled?: boolean;
   custom_url?: string;
 };
 
@@ -48,7 +49,7 @@ export default function AssessmentsPage() {
       const [assessmentsRes, attemptsRes, competitionsRes] = await Promise.all([
         supabase
           .from("learning_assessments")
-          .select("id,assessment_type,title,description,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release")
+          .select("id,assessment_type,title,description,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,leaderboard_enabled")
           .eq("is_published", true)
           .order("starts_at", { ascending: true }),
         supabase
@@ -449,14 +450,16 @@ export default function AssessmentsPage() {
                         : "Assessment Closed"}
                     </Link>
 
-                    {/* Leaderboard Button */}
-                    <Link
-                      href={a.custom_url ? a.custom_url : `/assessments/${a.id}/leaderboard`}
-                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                      title="View assessment standings and leaderboard"
-                    >
-                      🏆 Rankings
-                    </Link>
+                    {/* Show assessment rankings only when enabled for this assessment. */}
+                    {(a.custom_url || a.leaderboard_enabled === true) && (
+                      <Link
+                        href={a.custom_url ? a.custom_url : `/assessments/${a.id}/leaderboard`}
+                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        title="View assessment standings and leaderboard"
+                      >
+                        🏆 Rankings
+                      </Link>
+                    )}
                   </div>
                 </article>
               );
