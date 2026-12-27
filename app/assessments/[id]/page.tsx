@@ -79,6 +79,7 @@ export default function AssessmentRunnerPage() {
   const [reviewItems, setReviewItems] = useState<AssessmentReviewItem[]>([]);
   const [showCorrections, setShowCorrections] = useState(false);
   const [reviewStatusMessage, setReviewStatusMessage] = useState("");
+  const [bannerImageFailed, setBannerImageFailed] = useState(false);
 
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const answersRef = useRef<Record<string, string>>({});
@@ -471,15 +472,25 @@ export default function AssessmentRunnerPage() {
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           {assessment && (
             <div className="assessment-hero mb-6 overflow-hidden rounded-[1.75rem] border border-white/70 shadow-xl">
-              <Image
-                src={assessmentBanner}
-                alt={`BrainLab Assessment — ${themeName} theme`}
-                width={1536}
-                height={658}
-                priority
-                className="block h-auto w-full object-cover"
-                sizes="(max-width: 768px) 100vw, 1024px"
-              />
+              {bannerImageFailed ? (
+                <div className="flex min-h-40 items-center justify-center bg-[var(--assessment-navy)] px-6 py-10 text-center text-white sm:min-h-56">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[.24em] text-white/60">BrainLab Assessment</p>
+                    <p className="mt-2 text-2xl font-black tracking-wide sm:text-3xl">{themeName}</p>
+                  </div>
+                </div>
+              ) : (
+                <Image
+                  src={assessmentBanner}
+                  alt={`BrainLab Assessment — ${themeName} theme`}
+                  width={1536}
+                  height={658}
+                  priority
+                  onError={() => setBannerImageFailed(true)}
+                  className="block h-auto w-full object-cover"
+                  sizes="(max-width: 768px) 100vw, 1024px"
+                />
+              )}
             </div>
           )}
           {error && (
