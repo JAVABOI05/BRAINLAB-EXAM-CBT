@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabase";
-import UserBadges from "../../../components/UserBadges";
 
 interface LeaderboardEntry {
   rank: number;
@@ -45,7 +44,7 @@ export default function AssessmentLeaderboardPage() {
     // Fetch submitted attempts
     const { data: attempts, error: attError } = await supabase
       .from("learning_practice_attempts")
-      .select("id, user_id, score, total_score, percentage, started_at, ended_at, submitted_at, updated_at")
+      .select("id, user_id, score, total, started_at, submitted_at, updated_at")
       .eq("assessment_id", assessmentId)
       .in("status", ["submitted", "auto_submitted", "completed"])
       .not("score", "is", null);
@@ -66,7 +65,7 @@ export default function AssessmentLeaderboardPage() {
     const sorted = attempts
       .map((att) => {
         const start = new Date(att.started_at).getTime();
-        const end = new Date(att.ended_at || att.submitted_at || att.updated_at).getTime();
+        const end = new Date(att.submitted_at || att.updated_at).getTime();
         const duration = Math.max(1, Math.round((end - start) / 1000));
         const isCurrent = currentUserId === att.user_id;
 
@@ -79,8 +78,8 @@ export default function AssessmentLeaderboardPage() {
           attempt_id: att.id,
           user_id: att.user_id,
           score: Number(att.score || 0),
-          total_score: Number(att.total_score || 0),
-          percentage: Number(att.percentage || 0),
+          total_score: Number(att.total || 0),
+          percentage: Number(att.total || 0) > 0 ? Math.round((Number(att.score || 0) / Number(att.total)) * 10000) / 100 : 0,
           duration_seconds: duration,
           submitted_at: att.submitted_at || att.updated_at,
           is_current_user: isCurrent,
@@ -216,8 +215,6 @@ export default function AssessmentLeaderboardPage() {
                         <td className="py-3 px-3">
                           <span className={entry.is_current_user ? "text-indigo-800 font-extrabold" : "text-slate-900 font-medium"}>
                             {entry.masked_handle}</span>
-                          {entry.user_id && <UserBadges userId={entry.user_id} size="xs" maxVisible={2} className="ml-2" />}<span style={{ display: "none" }}>
-                          </span>
                         </td>
                         <td className="py-3 px-3 font-bold text-slate-900">
                           {entry.score} / {entry.total_score}
