@@ -754,7 +754,7 @@ export default function OrganisedAssessmentsAdminPage() {
                       placeholder="e.g. MTH101-MIDTERM or leave blank to auto-generate"
                     />
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Leave blank to automatically generate a clean 8-character PIN (e.g. BLT-7X2W9M).
+                      Leave blank to generate a secure, unique examination code automatically.
                     </p>
                   </div>
                   <div>
