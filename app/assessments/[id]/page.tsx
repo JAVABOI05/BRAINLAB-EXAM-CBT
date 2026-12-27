@@ -64,6 +64,7 @@ export default function AssessmentRunnerPage() {
   const [antiTabCountdown, setAntiTabCountdown] = useState<number | null>(null);
   const [isFocusBlurred, setIsFocusBlurred] = useState(false);
   const antiTabActiveRef = useRef(false);
+  const antiTabDeadlineRef = useRef<number | null>(null);
 
   const [phase, setPhase] = useState<"briefing" | "countdown" | "running" | "submitting" | "completed">("briefing");
   const [loading, setLoading] = useState(true);
@@ -393,17 +394,18 @@ export default function AssessmentRunnerPage() {
       if (timer !== null) window.clearInterval(timer);
       timer = null;
       antiTabActiveRef.current = false;
+      antiTabDeadlineRef.current = null;
       setAntiTabCountdown(null);
       setIsFocusBlurred(false);
     };
     const triggerViolation = () => {
       if (submitInFlightRef.current || antiTabActiveRef.current) return;
       antiTabActiveRef.current = true;
+      antiTabDeadlineRef.current = Date.now() + grace * 1000;
       setIsFocusBlurred(true);
       setAntiTabCountdown(grace);
-      let remaining = grace;
       timer = window.setInterval(() => {
-        remaining -= 1;
+        const remaining = Math.max(0, Math.ceil(((antiTabDeadlineRef.current ?? Date.now()) - Date.now()) / 1000));
         setAntiTabCountdown(remaining);
         if (remaining <= 0) {
           if (timer !== null) window.clearInterval(timer);
@@ -412,13 +414,22 @@ export default function AssessmentRunnerPage() {
         }
       }, 1000);
     };
+    const returnFromViolation = () => {
+      if (antiTabActiveRef.current && antiTabDeadlineRef.current !== null && Date.now() >= antiTabDeadlineRef.current) {
+        if (timer !== null) window.clearInterval(timer);
+        timer = null;
+        void submitAttempt();
+        return;
+      }
+      clearViolation();
+    };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") triggerViolation();
-      else if (document.visibilityState === "visible" && document.hasFocus()) clearViolation();
+      else if (document.visibilityState === "visible" && document.hasFocus()) returnFromViolation();
     };
     const onBlur = () => triggerViolation();
     const onFocus = () => {
-      if (document.visibilityState === "visible") clearViolation();
+      if (document.visibilityState === "visible") returnFromViolation();
     };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("blur", onBlur);
