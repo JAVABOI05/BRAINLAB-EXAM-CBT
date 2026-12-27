@@ -247,6 +247,27 @@ export default function OrganisedAssessmentsAdminPage() {
     setSaving(false);
   }
 
+  async function releaseAssessmentCorrections(a: Assessment) {
+    if (a.result_release === "after_submit") return;
+    const confirmed = window.confirm(
+      `Release scores and answer corrections for "${a.title}" now? Candidates with completed attempts will be able to retrieve their corrections. This also makes results available immediately for future submissions.`
+    );
+    if (!confirmed) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    const { error: updateError } = await supabase
+      .from("learning_assessments")
+      .update({ result_release: "after_submit" })
+      .eq("id", a.id);
+    if (updateError) setError(updateError.message);
+    else {
+      setMessage(`Results and corrections released for "${a.title}". Candidates can use "Check for Released Corrections" on their completed assessment screen.`);
+      await load();
+    }
+    setSaving(false);
+  }
+
   async function togglePublished(a: Assessment) {
     if (!a.is_published && !window.confirm("Publish this assessment configuration? Learners will be able to start it as soon as its schedule and access rules permit.")) return;
     setSaving(true);
@@ -615,6 +636,18 @@ export default function OrganisedAssessmentsAdminPage() {
                     <p className="admin-help">
                       {a.question_count} questions · {a.duration_seconds ? Math.round(a.duration_seconds / 60) + " min" : "untimed"} · {a.max_attempts} attempt(s) · {a.theme || "blue"} theme · results: {a.result_release.replaceAll("_", " ")}
                     </p>
+
+                    {a.result_release !== "after_submit" && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                        <div>
+                          <p className="text-xs font-black text-amber-950">Corrections are currently withheld</p>
+                          <p className="mt-1 text-xs text-amber-800">Release results now so completed candidates can review their answers and explanations.</p>
+                        </div>
+                        <button type="button" className="admin-btn-primary" disabled={saving} onClick={() => void releaseAssessmentCorrections(a)}>
+                          Release Results & Corrections
+                        </button>
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
                       <label className="flex items-center gap-2 font-bold">
