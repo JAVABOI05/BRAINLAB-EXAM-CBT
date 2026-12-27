@@ -463,8 +463,8 @@ export default function OrganisedAssessmentsAdminPage() {
                   <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
                     <p className="font-bold">No active organisations have been created yet.</p>
                     <p className="mt-1">Create an organisation first, then return here to assign its quizzes and tests.</p>
-                    <a href="/admin/schools" className="mt-3 inline-flex rounded-lg bg-slate-900 px-4 py-2 font-bold text-white hover:bg-slate-700">
-                      Open Organisations
+                    <a href="/admin/academy-access" className="mt-3 inline-flex rounded-lg bg-slate-900 px-4 py-2 font-bold text-white hover:bg-slate-700">
+                      Create / Manage Organisations
                     </a>
                   </div>
                 )}
