@@ -5,17 +5,31 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const runner = read("app/assessments/[id]/page.tsx");
 const adminPage = read("app/admin/organised-assessments/page.tsx");
 const createRoute = read("app/api/admin/assessments/route.ts");
+const previewRoute = read("app/api/admin/assessments/[id]/preview/route.ts");
+const draftPreviewPage = read("app/admin/organised-assessments/[id]/preview/page.tsx");
 
 // Timer submission must read the live answer ref, not a render-time closure.
 assert.match(runner, /const answersRef = useRef<Record<string, string>>\(\{\}\)/);
 assert.match(runner, /answersRef\.current = nextAnswers/);
 assert.match(runner, /p_answers: answersRef\.current/);
 assert.match(runner, /submitInFlightRef\.current/);
-assert.match(runner, /if \(!attemptId \|\| !attemptToken \|\| submitInFlightRef\.current\) return/);
+assert.match(runner, /if \(isPreview \|\| !attemptId \|\| !attemptToken \|\| submitInFlightRef\.current\) return/);
+assert.match(runner, /if \(isPreview\) return/);
+assert.match(runner, /preview=1/);
+assert.match(runner, /Preview only · Submission disabled/);
 assert.match(runner, /clearTimeout\(autoSaveTimerRef\.current\)/);
 assert.match(runner, /remaining <= 0/);
-assert.match(runner, /\[phase, deadline, handleAutoSubmit\]/);
+assert.match(runner, /\[phase, deadline, handleAutoSubmit, isPreview\]/);
 assert.match(runner, /\}, \[attemptId, attemptToken\]\)/);
+
+// Draft preview uses the actual candidate runner, but is admin-only and cannot create or mutate attempts.
+assert.match(previewRoute, /isGovernanceAdminRole\(admin\.role\)/);
+assert.match(previewRoute, /\.eq\("is_published", false\)/);
+assert.match(previewRoute, /\.eq\("status", "draft"\)/);
+assert.doesNotMatch(previewRoute, /correct_answer|answer_key/i);
+assert.match(draftPreviewPage, /\/assessments\/\$\{encodeURIComponent\(id\)\}\?preview=1/);
+assert.match(runner, /if \(isPreview \|\| phase !== "running" \|\| !deadline\) return/);
+assert.match(runner, /if \(isPreview\) return/);
 
 // A post-submit XP/activity failure must not revert an already committed attempt.
 assert.match(runner, /submission is already committed/i);
