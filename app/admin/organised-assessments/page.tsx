@@ -70,7 +70,7 @@ export default function OrganisedAssessmentsAdminPage() {
   const [questionSource, setQuestionSource] = useState<"bank" | "custom_builder" | "csv_import">("bank");
   const [customQuestions, setCustomQuestions] = useState<AssessmentQuestion[]>([]);
   const [builderPrompt, setBuilderPrompt] = useState("");
-  const [builderOptions, setBuilderOptions] = useState({ A: "", B: "", C: "", D: "" });
+  const [builderOptions, setBuilderOptions] = useState({ A: "", B: "", C: "", D: "", E: "" });
   const [builderAnswer, setBuilderAnswer] = useState<"A" | "B" | "C" | "D">("A");
   const [builderExplanation, setBuilderExplanation] = useState("");
   const [sourceMessage, setSourceMessage] = useState("");
@@ -174,13 +174,13 @@ export default function OrganisedAssessmentsAdminPage() {
     setCustomQuestions((items) => [...items, {
       id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       prompt: builderPrompt.trim(),
-      options: { A: builderOptions.A.trim(), B: builderOptions.B.trim(), C: builderOptions.C.trim(), D: builderOptions.D.trim() },
+      options: { A: builderOptions.A.trim(), B: builderOptions.B.trim(), C: builderOptions.C.trim(), D: builderOptions.D.trim(), ...(builderOptions.E.trim() ? { E: builderOptions.E.trim() } : {}) },
       correct_answer: builderAnswer,
       explanation: builderExplanation.trim() || undefined,
       marks: 1,
     }]);
     setBuilderPrompt("");
-    setBuilderOptions({ A: "", B: "", C: "", D: "" });
+    setBuilderOptions({ A: "", B: "", C: "", D: "", E: "" });
     setBuilderAnswer("A");
     setBuilderExplanation("");
     setError("");
@@ -227,7 +227,7 @@ export default function OrganisedAssessmentsAdminPage() {
         }
         const imported = rows.slice(1).map((values, index) => {
           const answer = (values[ki] || "").toUpperCase();
-          if (!values[qi] || !values[ai] || !values[bi] || !values[ci] || !values[di] || !["A", "B", "C", "D", "E"].includes(answer)) return null;
+          if (!values[qi] || !values[ai] || !values[bi] || !values[ci] || !values[di] || !["A", "B", "C", "D", "E"].includes(answer) || (answer === "E" && (ei < 0 || !values[ei]))) return null;
           return {
             id: `csv_${Date.now()}_${index}`,
             prompt: values[qi],
@@ -672,7 +672,7 @@ export default function OrganisedAssessmentsAdminPage() {
                     <p className="text-sm font-bold text-blue-950">Build questions</p>
                     <textarea className="admin-input" rows={3} value={builderPrompt} onChange={(e) => setBuilderPrompt(e.target.value)} placeholder="Enter the question prompt" />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {(["A", "B", "C", "D"] as const).map((option) => (
+                      {(["A", "B", "C", "D", "E"] as const).map((option) => (
                         <label key={option} className="text-xs font-semibold text-slate-700">
                           Option {option}
                           <input className="admin-input mt-1" value={builderOptions[option]} onChange={(e) => setBuilderOptions((old) => ({ ...old, [option]: e.target.value }))} />
