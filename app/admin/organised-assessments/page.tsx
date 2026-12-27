@@ -273,7 +273,7 @@ export default function OrganisedAssessmentsAdminPage() {
       setError("End time must be later than start time.");
       return;
     }
-    if (difficultyAllocation && difficultyAllocation.policyApplied === "strict" && !difficultyAllocation.ok) {
+    if (questionSource === "bank" && difficultyAllocation && difficultyAllocation.policyApplied === "strict" && !difficultyAllocation.ok) {
       setError(difficultyAllocation.errorMessage || "Strict difficulty distribution requirements cannot be satisfied.");
       return;
     }
