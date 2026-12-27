@@ -175,12 +175,16 @@ export default function OrganisedAssessmentsAdminPage() {
 
     setSaving(true);
     try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || !auth.user) throw new Error("Sign in again to continue.");
+      const { data: sessionData, error: authError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (authError || !accessToken) throw new Error("Your administrator session has expired. Sign in again to continue.");
 
       const res = await fetch("/api/admin/assessments", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: JSON.stringify({
           title: title.trim(),
           description: description.trim() || null,
@@ -445,12 +449,22 @@ export default function OrganisedAssessmentsAdminPage() {
             {kind === "organisation_quiz" && (
               <>
                 <label className="admin-label">Organisation</label>
-                <select className="admin-input" value={organisationId} onChange={(e) => setOrganisationId(e.target.value)} required>
-                  <option value="">Choose organisation</option>
-                  {organisations.filter((o) => o.status === "active").map((o) => (
-                    <option key={o.id} value={o.id}>{o.name}</option>
-                  ))}
-                </select>
+                {organisations.some((o) => o.status === "active") ? (
+                  <select className="admin-input" value={organisationId} onChange={(e) => setOrganisationId(e.target.value)} required>
+                    <option value="">Choose organisation</option>
+                    {organisations.filter((o) => o.status === "active").map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                    <p className="font-bold">No active organisations have been created yet.</p>
+                    <p className="mt-1">Create an organisation first, then return here to assign its quizzes and tests.</p>
+                    <a href="/admin/schools" className="mt-3 inline-flex rounded-lg bg-slate-900 px-4 py-2 font-bold text-white hover:bg-slate-700">
+                      Open Organisations
+                    </a>
+                  </div>
+                )}
               </>
             )}
 
