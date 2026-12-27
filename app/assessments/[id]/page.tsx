@@ -16,6 +16,7 @@ interface AssessmentInfo {
   max_attempts: number;
   access_code_required: boolean;
   result_release: string;
+  status?: string;
   theme: "blue" | "red" | "gold";
   anti_tab_enabled?: boolean;
   anti_tab_grace_seconds?: number;
@@ -159,7 +160,7 @@ export default function AssessmentRunnerPage() {
 
       const { data, error: err } = await supabase
         .from("learning_assessments")
-        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme, anti_tab_enabled, anti_tab_grace_seconds, leaderboard_enabled")
+        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme, anti_tab_enabled, anti_tab_grace_seconds, leaderboard_enabled, status")
         .eq("id", assessmentId)
         .eq("is_published", true)
         .single();
@@ -808,7 +809,7 @@ export default function AssessmentRunnerPage() {
                 </p>
               )}
 
-              {assessment?.leaderboard_enabled === true && (
+              {assessment?.leaderboard_enabled === true && assessment.result_release !== "admin_only" && (assessment.result_release !== "after_close" || assessment.status === "closed") && (
                 <div className="mx-auto mt-5 max-w-sm">
                   <Link href={`/assessments/${assessment.id}/leaderboard`} className="block rounded-xl bg-indigo-700 px-5 py-3 text-center text-sm font-extrabold text-white shadow-sm transition hover:bg-indigo-800">
                     View Assessment Leaderboard
