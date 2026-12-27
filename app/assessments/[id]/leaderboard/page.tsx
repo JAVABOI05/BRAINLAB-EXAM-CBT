@@ -174,8 +174,8 @@ export default function AssessmentLeaderboardPage() {
                 </div>
                 <div className="grid grid-cols-3 items-end gap-2 sm:gap-5">
                   {podium.map((item) => item.entry && (
+                    <div key={item.place} className="flex min-w-0 flex-col items-stretch justify-end">
                     <article
-                      key={item.place}
                       className={`relative flex min-w-0 flex-col items-center rounded-2xl border p-3 text-center shadow-lg shadow-slate-900/5 ring-1 ring-inset sm:rounded-[1.75rem] sm:p-6 ${item.card} ${item.ring} ${item.place === "1st" ? "z-10 -translate-y-3 pb-5 pt-5 sm:-translate-y-4 sm:pb-8 sm:pt-8" : "pb-4 pt-5 sm:pb-6 sm:pt-7"}`}
                     >
                       {item.place === "1st" && (
@@ -201,6 +201,14 @@ export default function AssessmentLeaderboardPage() {
                       </span>
                       <div className={`mt-4 h-1.5 w-full rounded-full bg-gradient-to-r ${item.base}`} />
                     </article>
+                    <div
+                      aria-label={`${item.place} place podium platform`}
+                      className={`relative flex items-center justify-center overflow-hidden rounded-b-xl border-x border-b shadow-lg ${item.place === "1st" ? "h-16 border-amber-500/50 bg-gradient-to-b from-amber-400 to-amber-700 text-amber-950 sm:h-24" : item.place === "2nd" ? "h-10 border-slate-400/60 bg-gradient-to-b from-slate-300 to-slate-500 text-slate-900 sm:h-14" : "h-7 border-orange-500/50 bg-gradient-to-b from-orange-400 to-orange-700 text-orange-950 sm:h-10"}`}
+                    >
+                      <span className="text-xs font-black tracking-widest opacity-80 sm:text-sm">{item.place.toUpperCase()}</span>
+                      <span aria-hidden="true" className="absolute inset-x-2 top-1 h-px bg-white/50" />
+                    </div>
+                    </div>
                   ))}
                 </div>
               </section>
