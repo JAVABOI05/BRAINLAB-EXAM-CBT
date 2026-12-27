@@ -637,7 +637,13 @@ export default function OrganisedAssessmentsAdminPage() {
                       {a.question_count} questions · {a.duration_seconds ? Math.round(a.duration_seconds / 60) + " min" : "untimed"} · {a.max_attempts} attempt(s) · {a.theme || "blue"} theme · results: {a.result_release.replaceAll("_", " ")}
                     </p>
 
-                    {a.result_release !== "after_submit" && (
+                    {a.result_release === "after_submit" ? (
+                      <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-900">
+                        <span aria-hidden="true">✓</span>
+                        Results &amp; corrections released
+                        <span className="font-medium text-emerald-800">· Candidates can retrieve their review from the completed assessment screen.</span>
+                      </div>
+                    ) : (
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
                         <div>
                           <p className="text-xs font-black text-amber-950">Corrections are currently withheld</p>
