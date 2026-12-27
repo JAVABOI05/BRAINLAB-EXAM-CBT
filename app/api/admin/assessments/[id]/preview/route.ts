@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/app/lib/adminAuth";
+import { isGovernanceAdminRole } from "@/app/lib/adminRoles";
 import { getSupabaseServerClient } from "@/app/lib/supabaseServer";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, context: RouteContext) {
   const admin = await getAdminSession(request);
-  if (!admin) {
+  if (!admin || !isGovernanceAdminRole(admin.role)) {
     return NextResponse.json({ ok: false, error: "Administrator authentication required." }, {
       status: 401,
       headers: { "Cache-Control": "no-store" },
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     const supabase = getSupabaseServerClient();
     const { data: assessment, error: assessmentError } = await supabase
       .from("learning_assessments")
-      .select("id, title, description, subjects, categories, question_count, theme, is_published, status, question_source, custom_questions")
+      .select("id, title, description, assessment_type, subjects, categories, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme, is_published, status, question_source, custom_questions")
       .eq("id", id)
       .eq("is_published", false)
       .eq("status", "draft")
@@ -74,6 +75,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
         id: assessment.id,
         title: assessment.title,
         description: assessment.description,
+        assessment_type: assessment.assessment_type,
+        duration_seconds: assessment.duration_seconds,
+        max_attempts: assessment.max_attempts,
+        access_code_required: assessment.access_code_required,
+        result_release: assessment.result_release,
         theme,
         question_count: assessment.question_count,
       },
