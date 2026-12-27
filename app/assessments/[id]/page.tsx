@@ -269,7 +269,7 @@ export default function AssessmentRunnerPage() {
       submitInFlightRef.current = false;
       setPhase("running");
     }
-  }, [attemptId, attemptToken]);
+  }, [attemptId, attemptToken, isPreview]);
 
   const handleAutoSubmit = useCallback(async () => {
     await submitAttempt();
