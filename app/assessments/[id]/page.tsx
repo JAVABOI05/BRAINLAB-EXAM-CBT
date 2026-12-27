@@ -463,6 +463,7 @@ export default function AssessmentRunnerPage() {
                   Cancel &amp; Return
                 </Link>
               </div>
+              </div>
             </div>
           )}
 
