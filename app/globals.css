@@ -1925,3 +1925,24 @@ button:disabled,
 .assessment-detail-page[data-assessment-theme="gold"] button[class~="bg-[#012153]"]:hover {
   filter: brightness(.92);
 }
+
+/* Complete selected-state coverage for administrator-assigned assessment themes.
+   Tailwind opacity utilities and strong selected borders/rings need explicit
+   selectors; otherwise parts of the live candidate runner remain indigo. */
+.assessment-detail-page[data-assessment-theme="red"] [class~="bg-indigo-50/70"],
+.assessment-detail-page[data-assessment-theme="gold"] [class~="bg-indigo-50/70"] {
+  background-color: var(--assessment-accent-soft) !important;
+}
+.assessment-detail-page[data-assessment-theme="red"] .border-indigo-600,
+.assessment-detail-page[data-assessment-theme="gold"] .border-indigo-600 {
+  border-color: var(--assessment-accent) !important;
+}
+.assessment-detail-page[data-assessment-theme="red"] .ring-indigo-600,
+.assessment-detail-page[data-assessment-theme="gold"] .ring-indigo-600 {
+  --tw-ring-color: var(--assessment-accent) !important;
+}
+.assessment-detail-page[data-assessment-theme="red"] .bg-indigo-600,
+.assessment-detail-page[data-assessment-theme="gold"] .bg-indigo-600 {
+  background-color: var(--assessment-accent) !important;
+}
+
