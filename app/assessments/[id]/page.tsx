@@ -158,31 +158,27 @@ export default function AssessmentRunnerPage() {
         return;
       }
 
-      const { data, error: err } = await supabase
-        .from("learning_assessments")
-        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme, anti_tab_enabled, anti_tab_grace_seconds, leaderboard_enabled, status")
-        .eq("id", assessmentId)
-        .eq("is_published", true)
-        .single();
+      // Candidate metadata is served by a SECURITY DEFINER RPC with an explicit
+      // field allow-list. This avoids exposing the full assessment row or making
+      // organisation assessments publicly readable through table RLS.
+      const { data, error: err } = await supabase.rpc(
+        "get_candidate_assessment_metadata",
+        { p_assessment_id: assessmentId }
+      );
 
       if (!active) return;
 
       if (err || !data) {
-        console.error("[Assessment launch] Metadata query failed:", err ? {
+        console.error("[Assessment launch] Candidate metadata lookup failed:", err ? {
           name: err.name,
           code: err.code,
           message: err.message,
-          details: err.details,
-          hint: err.hint,
-        } : { message: "Query returned no assessment row." });
+        } : { message: "Assessment is not available to candidates." });
 
-        // A published-only lookup returns PGRST116 when the assessment is
-        // missing, unpublished, or otherwise unavailable to candidates.
-        // Keep database details in diagnostics rather than exposing them.
-        if (err?.code === "PGRST116" || !data) {
-          setError("This assessment is not currently available. It may be unpublished or closed. Please contact the assessment administrator if you believe this is a mistake.");
-        } else {
+        if (err) {
           setError("We couldn't load this assessment right now. Please try again later.");
+        } else {
+          setError("This assessment is not currently available. It may be unpublished, closed, or its host organisation may be inactive. Please contact the assessment administrator if you believe this is a mistake.");
         }
       } else {
         setAssessment(data as AssessmentInfo);
