@@ -189,6 +189,7 @@ export default function OrganisedAssessmentsAdminPage() {
           title: title.trim(),
           description: description.trim() || null,
           assessment_type: kind,
+          organisation_id: kind === "organisation_quiz" ? organisationId : null,
           question_source: "bank",
           subjects: selectedSubjects,
           categories: categories.split(",").map((x) => x.trim()).filter(Boolean),
@@ -202,6 +203,8 @@ export default function OrganisedAssessmentsAdminPage() {
           max_redemptions: accessRequired ? maxRedemptionsInput : undefined,
           result_release: resultRelease,
           theme: assessmentTheme,
+          anti_tab_enabled: antiTabEnabled,
+          anti_tab_grace_seconds: antiTabGraceSeconds,
           status: "draft",
         }),
       });
