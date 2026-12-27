@@ -141,6 +141,8 @@ export async function POST(request: NextRequest) {
     const accessCodeRequired = Boolean(body.access_code_required);
     const resultRelease = String(body.result_release || "after_submit");
     const theme = ["blue", "red", "gold"].includes(String(body.theme)) ? String(body.theme) : "blue";
+    const antiTabEnabled = body.anti_tab_enabled === true;
+    const antiTabGraceSeconds = Math.min(120, Math.max(5, Number.parseInt(String(body.anti_tab_grace_seconds ?? "15"), 10) || 15));
 
     const startsAt = body.starts_at ? new Date(body.starts_at).toISOString() : null;
     const endsAt = body.ends_at ? new Date(body.ends_at).toISOString() : null;

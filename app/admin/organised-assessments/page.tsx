@@ -24,6 +24,8 @@ type Assessment = {
   access_code_required: boolean;
   result_release: string;
   theme: "blue" | "red" | "gold";
+  anti_tab_enabled?: boolean;
+  anti_tab_grace_seconds?: number;
   is_published: boolean;
 };
 
@@ -50,6 +52,8 @@ export default function OrganisedAssessmentsAdminPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assessmentTheme, setAssessmentTheme] = useState<"blue" | "red" | "gold">("blue");
+  const [antiTabEnabled, setAntiTabEnabled] = useState(false);
+  const [antiTabGraceSeconds, setAntiTabGraceSeconds] = useState(15);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [categories, setCategories] = useState("");
   const [questionCount, setQuestionCount] = useState(20);
@@ -80,7 +84,7 @@ export default function OrganisedAssessmentsAdminPage() {
       supabase.from("learning_organisations").select("id,name,status").order("name"),
       supabase
         .from("learning_assessments")
-        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,theme,is_published")
+        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,theme,anti_tab_enabled,anti_tab_grace_seconds,is_published")
         .order("created_at", { ascending: false }),
       supabase.rpc("get_self_practice_catalog"),
       supabase
@@ -227,6 +231,41 @@ export default function OrganisedAssessmentsAdminPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function updateAntiTabPolicy(a: Assessment, enabled: boolean, seconds = a.anti_tab_grace_seconds || 15) {
+    setSaving(true);
+    setError("");
+    const { error: updateError } = await supabase.from("learning_assessments")
+      .update({ anti_tab_enabled: enabled, anti_tab_grace_seconds: Math.min(120, Math.max(5, seconds)) })
+      .eq("id", a.id);
+    if (updateError) setError(updateError.message);
+    else {
+      setMessage(`Anti-switch-tab protection ${enabled ? "enabled" : "disabled"} for "${a.title}".`);
+      await load();
+    }
+    setSaving(false);
+  }
+
+  async function releaseAssessmentCorrections(a: Assessment) {
+    if (a.result_release === "after_submit") return;
+    const confirmed = window.confirm(
+      `Release scores and answer corrections for "${a.title}" now? Candidates with completed attempts will be able to retrieve their corrections. This also makes results available immediately for future submissions.`
+    );
+    if (!confirmed) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    const { error: updateError } = await supabase
+      .from("learning_assessments")
+      .update({ result_release: "after_submit" })
+      .eq("id", a.id);
+    if (updateError) setError(updateError.message);
+    else {
+      setMessage(`Results and corrections released for "${a.title}". Candidates can use "Check for Released Corrections" on their completed assessment screen.`);
+      await load();
+    }
+    setSaving(false);
   }
 
   async function togglePublished(a: Assessment) {
@@ -522,6 +561,21 @@ export default function OrganisedAssessmentsAdminPage() {
               )}
             </div>
 
+            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <label className="flex items-center gap-3 text-sm font-bold text-slate-800">
+                <input type="checkbox" checked={antiTabEnabled} onChange={(e) => setAntiTabEnabled(e.target.checked)} />
+                Enable anti-switch-tab protection
+              </label>
+              <p className="admin-help mt-2">If a candidate leaves the assessment tab or the browser window loses focus, the page is obscured and a return countdown begins. At zero, the attempt is submitted automatically.</p>
+              {antiTabEnabled && (
+                <div className="mt-3 max-w-xs">
+                  <label className="admin-label">Grace period before auto-submit (seconds)</label>
+                  <input className="admin-input mt-1" type="number" min={5} max={120} step={1} value={antiTabGraceSeconds} onChange={(e) => setAntiTabGraceSeconds(Math.min(120, Math.max(5, Number(e.target.value) || 15)))} />
+                  <p className="admin-help">Choose between 5 and 120 seconds. Default: 15 seconds.</p>
+                </div>
+              )}
+            </div>
+
             <label className="admin-label mt-3">Result release</label>
             <select className="admin-input" value={resultRelease} onChange={(e) => setResultRelease(e.target.value as typeof resultRelease)}>
               <option value="after_submit">After submission</option>
@@ -582,6 +636,39 @@ export default function OrganisedAssessmentsAdminPage() {
                     <p className="admin-help">
                       {a.question_count} questions · {a.duration_seconds ? Math.round(a.duration_seconds / 60) + " min" : "untimed"} · {a.max_attempts} attempt(s) · {a.theme || "blue"} theme · results: {a.result_release.replaceAll("_", " ")}
                     </p>
+
+                    {a.result_release === "after_submit" ? (
+                      <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-900">
+                        <span aria-hidden="true">✓</span>
+                        Results &amp; corrections released
+                        <span className="font-medium text-emerald-800">· Candidates can retrieve their review from the completed assessment screen.</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                        <div>
+                          <p className="text-xs font-black text-amber-950">Corrections are currently withheld</p>
+                          <p className="mt-1 text-xs text-amber-800">Release results now so completed candidates can review their answers and explanations.</p>
+                        </div>
+                        <button type="button" className="admin-btn-primary" disabled={saving} onClick={() => void releaseAssessmentCorrections(a)}>
+                          Release Results & Corrections
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <label className="flex items-center gap-2 font-bold">
+                        <input type="checkbox" checked={a.anti_tab_enabled === true} disabled={saving} onChange={(e) => void updateAntiTabPolicy(a, e.target.checked)} />
+                        Anti-switch-tab {a.anti_tab_enabled ? "ON" : "OFF"}
+                      </label>
+                      {a.anti_tab_enabled && (
+                        <label className="flex items-center gap-2">
+                          Grace period
+                          <select className="admin-input !w-auto !py-1" value={a.anti_tab_grace_seconds || 15} disabled={saving} onChange={(e) => void updateAntiTabPolicy(a, true, Number(e.target.value))}>
+                            {[5, 10, 15, 20, 30, 45, 60, 90, 120].map((n) => <option key={n} value={n}>{n}s</option>)}
+                          </select>
+                        </label>
+                      )}
+                    </div>
 
                     {(a.starts_at || a.ends_at) && (
                       <p className="admin-help text-xs">
