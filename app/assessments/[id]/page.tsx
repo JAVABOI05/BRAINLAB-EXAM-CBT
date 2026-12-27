@@ -27,6 +27,12 @@ interface AssessmentReviewItem {
   type?: string;
   text: string;
   options?: Record<string, string>;
+  questionImageUrl?: string | null;
+  questionImageAlt?: string;
+  optionImages?: Record<string, string | null>;
+  optionImageAlts?: Record<string, string>;
+  explanationImageUrl?: string | null;
+  explanationImageAlt?: string;
   correctAnswer: string;
   userAnswer?: string | null;
   isCorrect: boolean;
@@ -802,18 +808,24 @@ export default function AssessmentRunnerPage() {
                             <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${item.isCorrect ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>{item.isCorrect ? "Correct" : "Needs review"} · {item.marks ?? 0} mark(s)</span>
                           </div>
                           <h4 className="mt-3 text-base font-bold leading-relaxed text-[var(--assessment-text)]">{item.text}</h4>
+                          {item.questionImageUrl && (
+                            <div className="mt-3 overflow-hidden rounded-xl border border-[var(--assessment-border)] bg-[var(--assessment-muted-surface)]">
+                              <Image src={item.questionImageUrl} alt={item.questionImageAlt || "Question illustration"} width={1200} height={800} className="h-auto max-h-80 w-full object-contain" unoptimized />
+                            </div>
+                          )}
                           {item.options && (
                             <div className="mt-3 grid gap-2 sm:grid-cols-2">
                               {(["A", "B", "C", "D"] as const).map((key) => (
                                 <div key={key} className={`rounded-xl border p-3 text-sm ${key === item.correctAnswer ? "border-emerald-300 bg-emerald-50 text-emerald-950" : key === item.userAnswer && !item.isCorrect ? "border-rose-300 bg-rose-50 text-rose-950" : "border-[var(--assessment-border)] bg-[var(--assessment-muted-surface)] text-[var(--assessment-text)]"}`}>
                                   <span className="mr-2 font-black">{key}.</span>{item.options?.[key]}
+                                  {item.optionImages?.[key] && <Image src={item.optionImages[key] as string} alt={item.optionImageAlts?.[key] || `Option ${key} illustration`} width={480} height={320} className="mt-2 max-h-40 w-full rounded-lg object-contain" unoptimized />}
                                   {key === item.correctAnswer ? " · Correct answer" : key === item.userAnswer ? " · Your answer" : ""}
                                 </div>
                               ))}
                             </div>
                           )}
                           {!item.options && <p className="mt-2 text-sm text-[var(--assessment-muted)]">Your answer: {item.userAnswer || "Not answered"} · Correct answer: {item.correctAnswer}</p>}
-                          {item.explanation && <div className="mt-4 rounded-xl bg-[var(--assessment-muted-surface)] p-4"><p className="text-xs font-black uppercase tracking-wider text-[var(--assessment-accent)]">Explanation</p><p className="mt-1 text-sm leading-6 text-[var(--assessment-text)]">{item.explanation}</p></div>}
+                          {(item.explanation || item.explanationImageUrl) && <div className="mt-4 rounded-xl bg-[var(--assessment-muted-surface)] p-4"><p className="text-xs font-black uppercase tracking-wider text-[var(--assessment-accent)]">Explanation</p>{item.explanation && <p className="mt-1 text-sm leading-6 text-[var(--assessment-text)]">{item.explanation}</p>}{item.explanationImageUrl && <Image src={item.explanationImageUrl} alt={item.explanationImageAlt || "Explanation illustration"} width={1200} height={800} className="mt-3 h-auto max-h-80 w-full rounded-lg object-contain" unoptimized />}</div>}
                         </article>
                       ))}
                     </div>
