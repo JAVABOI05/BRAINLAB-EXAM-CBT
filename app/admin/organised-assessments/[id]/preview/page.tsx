@@ -97,7 +97,12 @@ export default function AssessmentDraftPreviewPage() {
       <div className="mx-auto max-w-4xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Link href="/admin/organised-assessments" className="text-sm font-bold text-slate-600 hover:text-slate-950">← Organised Assessments</Link>
-          <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-amber-900">Administrator preview · Draft only</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href={`/assessments/${encodeURIComponent(id)}?preview=1`} className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700">
+              Open full candidate runner →
+            </Link>
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-wide text-amber-900">Administrator preview · Draft only</span>
+          </div>
         </div>
 
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
