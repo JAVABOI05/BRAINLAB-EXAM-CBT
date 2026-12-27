@@ -296,7 +296,7 @@ export default function OrganisedAssessmentsAdminPage() {
           title: title.trim(),
           description: description.trim() || null,
           assessment_type: kind,
-          organisation_id: kind === "organisation_quiz" ? organisationId : null,
+          organisation_id: organisationId || null,
           question_source: questionSource,
           custom_questions: customQuestions,
           subjects: selectedSubjects,
@@ -804,7 +804,7 @@ export default function OrganisedAssessmentsAdminPage() {
               <option value="admin_only">Administrator only</option>
             </select>
 
-            <button className="admin-btn-primary mt-4" disabled={saving || !title.trim() || (questionSource === "bank" ? !selectedSubjects.length : !customQuestions.length)}>
+            <button className="admin-btn-primary mt-4" disabled={saving || !title.trim() || (kind === "organisation_quiz" && !organisations.some((o) => o.status === "active")) || (questionSource === "bank" ? !selectedSubjects.length : !customQuestions.length)}>
               {saving ? "Saving…" : "Save draft"}
             </button>
           </form>
