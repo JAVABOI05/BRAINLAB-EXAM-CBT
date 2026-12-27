@@ -139,7 +139,12 @@ export async function POST(request: NextRequest) {
     const durationMinutes = body.duration_minutes !== null && body.duration_minutes !== undefined ? parseInt(body.duration_minutes, 10) : 30;
     const durationSeconds = durationMinutes && durationMinutes > 0 ? durationMinutes * 60 : null;
 
-    const passPercentage = Math.min(100, Math.max(0, parseInt(body.pass_percentage || "70", 10)));
+    const rawPassPercentage = body.pass_percentage === undefined || body.pass_percentage === null || body.pass_percentage === ""
+      ? 70
+      : Number.parseInt(String(body.pass_percentage), 10);
+    const passPercentage = Number.isFinite(rawPassPercentage)
+      ? Math.min(100, Math.max(0, rawPassPercentage))
+      : 70;
     const maxAttempts = Math.min(100, Math.max(1, parseInt(body.max_attempts || "1", 10)));
     const shuffleQuestions = body.shuffle_questions !== false;
     const accessCodeRequired = Boolean(body.access_code_required);
