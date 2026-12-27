@@ -383,7 +383,8 @@ export default function OrganisedAssessmentsAdminPage() {
             </div>
             <div className="admin-actions">
               <button className="admin-btn-light" onClick={() => router.push("/admin/dashboard")}>Dashboard</button>
-              <button className="admin-btn-light" onClick={() => router.push("/admin/academy-access")}>Access codes</button>
+              <button className="admin-btn-light" onClick={() => router.push("/admin/academy-assessments")}>Question Builder &amp; CSV Import</button>
+              <button className="admin-btn-light" onClick={() => router.push("/admin/academy-access")}>Organisations &amp; Access Codes</button>
             </div>
           </div>
         </section>
