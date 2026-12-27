@@ -2025,3 +2025,84 @@ button:disabled,
   background-color: #fff !important;
   border-color: #cbd5e1 !important;
 }
+
+
+/* Refined assessment theme tokens and candidate workspace. */
+.assessment-detail-page {
+  --assessment-navy: #071a38;
+  --assessment-soft: #eaf1ff;
+  --assessment-accent: #2563eb;
+  --assessment-accent-deep: #123f9c;
+  --assessment-border: #dce5f2;
+  --assessment-muted: #64748b;
+  --assessment-card: #fff;
+  color-scheme: light !important;
+}
+.assessment-detail-page[data-assessment-theme="red"] {
+  --assessment-accent: #c62835;
+  --assessment-accent-deep: #8e1725;
+  --assessment-soft: #fff0f1;
+  --assessment-border: #f0d1d5;
+}
+.assessment-detail-page[data-assessment-theme="gold"] {
+  --assessment-accent: #b48628;
+  --assessment-accent-deep: #76520f;
+  --assessment-soft: #fff8e8;
+  --assessment-border: #eadfc5;
+}
+.assessment-detail-page .assessment-primary-action {
+  background: linear-gradient(115deg, var(--assessment-accent-deep), var(--assessment-accent));
+}
+.assessment-detail-page .assessment-hero {
+  background: var(--assessment-navy);
+  box-shadow: 0 18px 45px rgba(7, 26, 56, .14);
+}
+.assessment-detail-page .assessment-briefing,
+.assessment-detail-page .assessment-question-card {
+  box-shadow: 0 16px 42px rgba(7, 26, 56, .08);
+}
+.assessment-detail-page .assessment-runner-header {
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.assessment-detail-page :is(.bg-indigo-700,.bg-indigo-600,[class~="bg-[#012153]"]) {
+  background-color: var(--assessment-accent) !important;
+}
+.assessment-detail-page :is(.text-indigo-700,.text-indigo-800,.text-indigo-900) {
+  color: var(--assessment-accent-deep) !important;
+}
+.assessment-detail-page :is(.border-indigo-200,.border-indigo-300,.border-indigo-600) {
+  border-color: var(--assessment-accent) !important;
+}
+.assessment-detail-page :is(.bg-indigo-50,.bg-indigo-100,[class~="bg-indigo-50/70"]) {
+  background-color: var(--assessment-soft) !important;
+}
+.assessment-detail-page .ring-indigo-600 { --tw-ring-color: var(--assessment-accent) !important; }
+
+/* Lock the candidate surface to its own light palette, independent of the site preference. */
+:is(html[data-theme="dark"], html.dark) .assessment-detail-page {
+  color-scheme: light !important;
+  background: linear-gradient(180deg, #eaf1fb 0%, #f7f9fc 45%, #f7f9fc 100%) !important;
+  color: #12213a !important;
+}
+:is(html[data-theme="dark"], html.dark) .assessment-detail-page :where(.bg-white) {
+  background-color: #fff !important;
+  color: #12213a !important;
+}
+:is(html[data-theme="dark"], html.dark) .assessment-detail-page :where(.bg-slate-50,.bg-slate-100,.bg-gray-50,.bg-gray-100) {
+  background-color: #f4f7fb !important;
+}
+:is(html[data-theme="dark"], html.dark) .assessment-detail-page :where(.text-slate-950,.text-slate-900,.text-slate-800,.text-slate-700,.text-gray-900,.text-gray-800,.text-gray-700) {
+  color: #12213a !important;
+}
+:is(html[data-theme="dark"], html.dark) .assessment-detail-page :where(.text-slate-600,.text-slate-500,.text-slate-400) {
+  color: #64748b !important;
+}
+:is(html[data-theme="dark"], html.dark) .assessment-detail-page :where(.border-slate-100,.border-slate-200,.border-slate-300) {
+  border-color: #dce5f2 !important;
+}
+:is(html[data-theme="dark"], html.dark) .assessment-detail-page :where(input,select,textarea) {
+  color: #12213a !important;
+  background-color: #fff !important;
+  border-color: #cbd5e1 !important;
+}
