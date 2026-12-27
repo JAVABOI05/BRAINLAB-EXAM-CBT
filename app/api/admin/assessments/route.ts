@@ -123,7 +123,11 @@ export async function POST(request: NextRequest) {
     const instructions = String(body.instructions || "").trim() || null;
     const scopeType = String(body.scope_type || "single_subject");
     const assessmentType = String(body.assessment_type || "academic_quiz");
+    const organisationId = body.organisation_id ? String(body.organisation_id) : null;
     const questionSource = String(body.question_source || "bank"); // bank | custom_builder | csv_import
+    if (assessmentType === "organisation_quiz" && !organisationId) {
+      return NextResponse.json({ ok: false, error: "Select an active organisation for this quiz." }, { status: 400 });
+    }
 
     const rawSubjects = Array.isArray(body.subjects) ? body.subjects : [String(body.subject || "Mathematics")];
     const subjects = rawSubjects.map((s: string) => s.trim()).filter(Boolean);
@@ -135,7 +139,12 @@ export async function POST(request: NextRequest) {
     const durationMinutes = body.duration_minutes !== null && body.duration_minutes !== undefined ? parseInt(body.duration_minutes, 10) : 30;
     const durationSeconds = durationMinutes && durationMinutes > 0 ? durationMinutes * 60 : null;
 
-    const passPercentage = Math.min(100, Math.max(0, parseInt(body.pass_percentage || "70", 10)));
+    const rawPassPercentage = body.pass_percentage === undefined || body.pass_percentage === null || body.pass_percentage === ""
+      ? 70
+      : Number.parseInt(String(body.pass_percentage), 10);
+    const passPercentage = Number.isFinite(rawPassPercentage)
+      ? Math.min(100, Math.max(0, rawPassPercentage))
+      : 70;
     const maxAttempts = Math.min(100, Math.max(1, parseInt(body.max_attempts || "1", 10)));
     const shuffleQuestions = body.shuffle_questions !== false;
     const accessCodeRequired = Boolean(body.access_code_required);
@@ -143,6 +152,7 @@ export async function POST(request: NextRequest) {
     const theme = ["blue", "red", "gold"].includes(String(body.theme)) ? String(body.theme) : "blue";
     const antiTabEnabled = body.anti_tab_enabled === true;
     const antiTabGraceSeconds = Math.min(120, Math.max(5, Number.parseInt(String(body.anti_tab_grace_seconds ?? "15"), 10) || 15));
+    const leaderboardEnabled = body.leaderboard_enabled === true;
 
     const startsAt = body.starts_at ? new Date(body.starts_at).toISOString() : null;
     const endsAt = body.ends_at ? new Date(body.ends_at).toISOString() : null;
@@ -153,6 +163,17 @@ export async function POST(request: NextRequest) {
     const customQuestions = Array.isArray(body.custom_questions) ? body.custom_questions : [];
 
     const supabase = getSupabaseServerClient();
+
+    if (organisationId) {
+      const { data: organisation, error: organisationError } = await supabase
+        .from("learning_organisations")
+        .select("id,status")
+        .eq("id", organisationId)
+        .maybeSingle();
+      if (organisationError || !organisation || organisation.status !== "active") {
+        return NextResponse.json({ ok: false, error: "The selected organisation is unavailable or inactive. Refresh the organisation list and try again." }, { status: 400 });
+      }
+    }
 
     // Verify question availability if question_source is bank and marked open
     if (isPublished && (questionSource === "bank" || questionSource === "legacy_questions")) {
@@ -193,6 +214,7 @@ export async function POST(request: NextRequest) {
       description,
       instructions,
       assessment_type: assessmentType,
+      organisation_id: organisationId,
       question_source: questionSource === "bank" ? "legacy_questions" : questionSource,
       subjects,
       categories,
@@ -206,6 +228,9 @@ export async function POST(request: NextRequest) {
       access_code_required: accessCodeRequired,
       result_release: resultRelease,
       theme,
+      anti_tab_enabled: antiTabEnabled,
+      anti_tab_grace_seconds: antiTabGraceSeconds,
+      leaderboard_enabled: leaderboardEnabled,
       is_published: isPublished,
       status,
       custom_questions: customQuestions,
@@ -227,12 +252,21 @@ export async function POST(request: NextRequest) {
     let createdCode: string | null = null;
     if (accessCodeRequired) {
       const rawCustom = body.custom_code ? String(body.custom_code).trim().toUpperCase() : null;
-      const finalCode = rawCustom && rawCustom.length >= 4 && rawCustom.length <= 64
-        ? rawCustom
-        : `BLT-${randomBytes(4).toString("hex").toUpperCase()}`;
+      if (rawCustom && (rawCustom.length < 4 || rawCustom.length > 64 || !/^[A-Z0-9-]+$/.test(rawCustom))) {
+        await supabase.from("learning_assessments").delete().eq("id", created.id);
+        return NextResponse.json({ ok: false, error: "Custom examination code must be 4–64 characters and use only letters, numbers, and hyphens." }, { status: 400 });
+      }
+      const finalCode = rawCustom || `BLT-${randomBytes(8).toString("hex").toUpperCase()}`;
 
+      const rawMaxRedemptions = body.max_redemptions === undefined || body.max_redemptions === null || body.max_redemptions === ""
+        ? 500
+        : Number.parseInt(String(body.max_redemptions), 10);
+      if (!Number.isFinite(rawMaxRedemptions) || rawMaxRedemptions < 1) {
+        await supabase.from("learning_assessments").delete().eq("id", created.id);
+        return NextResponse.json({ ok: false, error: "Maximum code redemptions must be a whole number of at least 1." }, { status: 400 });
+      }
       const codeHash = createHash("sha256").update(finalCode).digest("hex");
-      const maxRedemptions = Math.min(100000, Math.max(1, parseInt(body.max_redemptions || "500", 10)));
+      const maxRedemptions = Math.min(100000, rawMaxRedemptions);
       const expiryDate = endsAt || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 
       let codeInsertError: string | null = null;

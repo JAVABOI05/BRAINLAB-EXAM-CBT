@@ -16,9 +16,11 @@ interface AssessmentInfo {
   max_attempts: number;
   access_code_required: boolean;
   result_release: string;
+  status?: string;
   theme: "blue" | "red" | "gold";
   anti_tab_enabled?: boolean;
   anti_tab_grace_seconds?: number;
+  leaderboard_enabled?: boolean;
 }
 
 interface AssessmentReviewItem {
@@ -158,7 +160,7 @@ export default function AssessmentRunnerPage() {
 
       const { data, error: err } = await supabase
         .from("learning_assessments")
-        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme, anti_tab_enabled, anti_tab_grace_seconds")
+        .select("id, title, description, assessment_type, question_count, duration_seconds, max_attempts, access_code_required, result_release, theme, anti_tab_enabled, anti_tab_grace_seconds, leaderboard_enabled, status")
         .eq("id", assessmentId)
         .eq("is_published", true)
         .single();
@@ -807,6 +809,14 @@ export default function AssessmentRunnerPage() {
                 </p>
               )}
 
+              {assessment?.leaderboard_enabled === true && assessment.result_release !== "admin_only" && (assessment.result_release !== "after_close" || assessment.status === "closed") && (
+                <div className="mx-auto mt-5 max-w-sm">
+                  <Link href={`/assessments/${assessment.id}/leaderboard`} className="block rounded-xl bg-indigo-700 px-5 py-3 text-center text-sm font-extrabold text-white shadow-sm transition hover:bg-indigo-800">
+                    View Assessment Leaderboard
+                  </Link>
+                </div>
+              )}
+
               {reviewItems.length === 0 && attemptId && attemptToken && (
                 <div className="mx-auto mt-6 max-w-xl">
                   <button type="button" onClick={() => void checkReleasedCorrections()} className="w-full rounded-xl border border-[var(--assessment-accent)] bg-[var(--assessment-card)] px-5 py-3 text-sm font-extrabold text-[var(--assessment-accent)] transition hover:bg-[var(--assessment-muted-surface)]">
@@ -845,7 +855,12 @@ export default function AssessmentRunnerPage() {
                           {item.options && (
                             <div className="mt-3 grid gap-2 sm:grid-cols-2">
                               {(["A", "B", "C", "D", "E"] as const).map((key) => (
-                                <div key={key} className={`rounded-xl border p-3 text-sm ${key === item.correctAnswer ? "border-emerald-300 bg-emerald-50 text-emerald-950" : key === item.userAnswer && !item.isCorrect ? "border-rose-300 bg-rose-50 text-rose-950" : "border-[var(--assessment-border)] bg-[var(--assessment-muted-surface)] text-[var(--assessment-text)]"}`}>
+                                <div key={key} className="rounded-xl border p-3 text-sm font-medium"
+                                  style={{
+                                    color: key === item.correctAnswer ? "#064e3b" : key === item.userAnswer && !item.isCorrect ? "#881337" : "var(--assessment-text)",
+                                    backgroundColor: key === item.correctAnswer ? "#dcfce7" : key === item.userAnswer && !item.isCorrect ? "#ffe4e6" : "var(--assessment-muted-surface)",
+                                    borderColor: key === item.correctAnswer ? "#15803d" : key === item.userAnswer && !item.isCorrect ? "#be123c" : "var(--assessment-border)",
+                                  }}>
                                   <span className="mr-2 font-black">{key}.</span>{item.options?.[key]}
                                   {item.optionImages?.[key] && <Image src={item.optionImages[key] as string} alt={item.optionImageAlts?.[key] || `Option ${key} illustration`} width={480} height={320} className="mt-2 max-h-40 w-full rounded-lg object-contain" unoptimized />}
                                   {key === item.correctAnswer ? " · Correct answer" : key === item.userAnswer ? " · Your answer" : ""}

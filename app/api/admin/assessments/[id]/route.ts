@@ -92,6 +92,7 @@ export async function PATCH(
     if (body.starts_at !== undefined) updates.starts_at = body.starts_at ? new Date(body.starts_at).toISOString() : null;
     if (body.ends_at !== undefined) updates.ends_at = body.ends_at ? new Date(body.ends_at).toISOString() : null;
     if (body.custom_questions !== undefined) updates.custom_questions = body.custom_questions;
+    if (body.leaderboard_enabled !== undefined) updates.leaderboard_enabled = body.leaderboard_enabled === true;
 
     // Handle status toggle (draft, open, closed)
     if (body.status !== undefined) {

@@ -43,7 +43,11 @@ export async function GET(
       .limit(1)
       .maybeSingle();
 
-    if (cErr || !codeRow) {
+    if (cErr) {
+      console.error("[api/admin/assessments/[id]/code] Lookup error:", cErr);
+      return NextResponse.json({ ok: false, error: "Could not load the assessment access code." }, { status: 500 });
+    }
+    if (!codeRow) {
       return NextResponse.json({
         ok: true,
         has_code: false,
@@ -96,8 +100,18 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const action = String(body.action || "generate").toLowerCase(); // 'generate' | 'set'
     const customCode = body.custom_code ? String(body.custom_code).trim().toUpperCase() : null;
-    const maxRedemptions = Math.min(100000, Math.max(1, parseInt(body.max_redemptions || "500", 10)));
-    const expiresAt = body.expires_at ? new Date(body.expires_at).toISOString() : null;
+    const rawMaxRedemptions = body.max_redemptions === undefined || body.max_redemptions === null || body.max_redemptions === ""
+      ? 500
+      : Number.parseInt(String(body.max_redemptions), 10);
+    if (!Number.isFinite(rawMaxRedemptions) || rawMaxRedemptions < 1) {
+      return NextResponse.json({ ok: false, error: "Maximum redemptions must be a whole number of at least 1." }, { status: 400 });
+    }
+    const maxRedemptions = Math.min(100000, rawMaxRedemptions);
+    const expiryInput = body.expires_at ? new Date(body.expires_at) : null;
+    if (expiryInput && Number.isNaN(expiryInput.getTime())) {
+      return NextResponse.json({ ok: false, error: "Enter a valid access-code expiry date." }, { status: 400 });
+    }
+    const expiresAt = expiryInput?.toISOString() ?? null;
 
     const supabase = getSupabaseServerClient();
 
@@ -114,26 +128,18 @@ export async function POST(
 
     let finalPlainCode = "";
     if (action === "set") {
-      if (!customCode || customCode.length < 4 || customCode.length > 64) {
-        return NextResponse.json({ ok: false, error: "Custom code must be between 4 and 64 characters." }, { status: 400 });
+      if (!customCode || customCode.length < 4 || customCode.length > 64 || !/^[A-Z0-9-]+$/.test(customCode)) {
+        return NextResponse.json({ ok: false, error: "Custom code must be 4–64 characters and use only letters, numbers, and hyphens." }, { status: 400 });
       }
       finalPlainCode = customCode;
     } else {
       // Auto-generate clean, readable PIN e.g. BLT-8X4W9M
-      const randomHex = crypto.randomBytes(4).toString("hex").toUpperCase();
+      const randomHex = crypto.randomBytes(8).toString("hex").toUpperCase();
       finalPlainCode = `BLT-${randomHex}`;
     }
 
     const codeHash = crypto.createHash("sha256").update(finalPlainCode).digest("hex");
     const codeHint = finalPlainCode.slice(-4);
-
-    // Revoke any existing active code for this assessment
-    await supabase
-      .from("learning_access_codes")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("scope_type", "assessment")
-      .eq("assessment_id", assessmentId)
-      .is("revoked_at", null);
 
     // Insert new code
     const expiryDate = expiresAt || assessment.ends_at || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
@@ -160,11 +166,30 @@ export async function POST(
       return NextResponse.json({ ok: false, error: insErr?.message || "Failed to save examination code." }, { status: 500 });
     }
 
-    // Enable access_code_required on assessment
-    await supabase
+    // Enable code enforcement before retiring the previous code. If this fails,
+    // revoke the newly inserted code and leave the previous code untouched.
+    const { error: assessmentUpdateError } = await supabase
       .from("learning_assessments")
       .update({ access_code_required: true, updated_at: new Date().toISOString() })
       .eq("id", assessmentId);
+    if (assessmentUpdateError) {
+      await supabase.from("learning_access_codes").update({ revoked_at: new Date().toISOString() }).eq("id", inserted.id);
+      console.error("[api/admin/assessments/[id]/code] Assessment update error:", assessmentUpdateError);
+      return NextResponse.json({ ok: false, error: "The code was created but could not be enabled on this assessment. The new code has been disabled; please retry." }, { status: 500 });
+    }
+
+    // Retire earlier active codes only after the replacement is safely stored and enabled.
+    const { error: revokeError } = await supabase
+      .from("learning_access_codes")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("scope_type", "assessment")
+      .eq("assessment_id", assessmentId)
+      .neq("id", inserted.id)
+      .is("revoked_at", null);
+    if (revokeError) {
+      console.error("[api/admin/assessments/[id]/code] Previous-code revocation error:", revokeError);
+      return NextResponse.json({ ok: false, error: "The new code is active, but an older code could not be retired. Review the code list before sharing." }, { status: 500 });
+    }
 
     // Log configuration audit
     try {

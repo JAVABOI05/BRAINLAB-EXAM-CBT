@@ -26,7 +26,17 @@ type Assessment = {
   theme: "blue" | "red" | "gold";
   anti_tab_enabled?: boolean;
   anti_tab_grace_seconds?: number;
+  leaderboard_enabled?: boolean;
   is_published: boolean;
+};
+
+type AssessmentQuestion = {
+  id: string;
+  prompt: string;
+  options: { A: string; B: string; C: string; D: string; E?: string };
+  correct_answer: "A" | "B" | "C" | "D" | "E";
+  explanation?: string;
+  marks: number;
 };
 
 type AssessmentCode = {
@@ -54,11 +64,21 @@ export default function OrganisedAssessmentsAdminPage() {
   const [assessmentTheme, setAssessmentTheme] = useState<"blue" | "red" | "gold">("blue");
   const [antiTabEnabled, setAntiTabEnabled] = useState(false);
   const [antiTabGraceSeconds, setAntiTabGraceSeconds] = useState(15);
+  const [leaderboardEnabled, setLeaderboardEnabled] = useState(false);
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([]);
   const [categories, setCategories] = useState("");
+  const [questionSource, setQuestionSource] = useState<"bank" | "custom_builder" | "csv_import">("bank");
+  const [customQuestions, setCustomQuestions] = useState<AssessmentQuestion[]>([]);
+  const [builderPrompt, setBuilderPrompt] = useState("");
+  const [builderOptions, setBuilderOptions] = useState({ A: "", B: "", C: "", D: "", E: "" });
+  const [builderAnswer, setBuilderAnswer] = useState<"A" | "B" | "C" | "D" | "E">("A");
+  const [builderExplanation, setBuilderExplanation] = useState("");
+  const [sourceMessage, setSourceMessage] = useState("");
   const [questionCount, setQuestionCount] = useState(20);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [maxAttempts, setMaxAttempts] = useState(1);
+  const [passPercentage, setPassPercentage] = useState(70);
+  const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [accessRequired, setAccessRequired] = useState(false);
@@ -84,7 +104,7 @@ export default function OrganisedAssessmentsAdminPage() {
       supabase.from("learning_organisations").select("id,name,status").order("name"),
       supabase
         .from("learning_assessments")
-        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,theme,anti_tab_enabled,anti_tab_grace_seconds,is_published")
+        .select("id,assessment_type,title,organisation_id,question_count,duration_seconds,max_attempts,starts_at,ends_at,access_code_required,result_release,theme,anti_tab_enabled,anti_tab_grace_seconds,leaderboard_enabled,is_published")
         .order("created_at", { ascending: false }),
       supabase.rpc("get_self_practice_catalog"),
       supabase
@@ -146,6 +166,93 @@ export default function OrganisedAssessmentsAdminPage() {
     };
   }, [router, load]);
 
+  function addBuilderQuestion() {
+    if (![builderPrompt, builderOptions.A, builderOptions.B, builderOptions.C, builderOptions.D].every((value) => value.trim())) {
+      setError("Complete the question prompt and options A–D before adding it.");
+      return;
+    }
+    if (builderAnswer === "E" && !builderOptions.E.trim()) {
+      setError("Add option E before selecting it as the correct answer.");
+      return;
+    }
+    setCustomQuestions((items) => [...items, {
+      id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      prompt: builderPrompt.trim(),
+      options: { A: builderOptions.A.trim(), B: builderOptions.B.trim(), C: builderOptions.C.trim(), D: builderOptions.D.trim(), ...(builderOptions.E.trim() ? { E: builderOptions.E.trim() } : {}) },
+      correct_answer: builderAnswer,
+      explanation: builderExplanation.trim() || undefined,
+      marks: 1,
+    }]);
+    setBuilderPrompt("");
+    setBuilderOptions({ A: "", B: "", C: "", D: "", E: "" });
+    setBuilderAnswer("A");
+    setBuilderExplanation("");
+    setError("");
+    setSourceMessage("Question added to this assessment.");
+  }
+
+  function importAssessmentCsv(file?: File) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result || "");
+        const rows: string[][] = [];
+        let row: string[] = [];
+        let cell = "";
+        let quoted = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          if (ch === '"' && quoted && text[i + 1] === '"') { cell += '"'; i++; }
+          else if (ch === '"') quoted = !quoted;
+          else if (ch === "," && !quoted) { row.push(cell.trim()); cell = ""; }
+          else if ((ch === "\n" || ch === "\r") && !quoted) {
+            if (ch === "\r" && text[i + 1] === "\n") i++;
+            row.push(cell.trim()); cell = "";
+            if (row.some((value) => value)) rows.push(row);
+            row = [];
+          } else cell += ch;
+        }
+        row.push(cell.trim());
+        if (row.some((value) => value)) rows.push(row);
+        if (rows.length < 2) throw new Error("CSV needs a header and at least one question.");
+        const header = rows[0].map((value) => value.toLowerCase().replace(/["']/g, "").trim());
+        const find = (...names: string[]) => header.findIndex((value) => names.includes(value));
+        const qi = find("question", "prompt");
+        const ai = find("option a", "option_a", "a");
+        const bi = find("option b", "option_b", "b");
+        const ci = find("option c", "option_c", "c");
+        const di = find("option d", "option_d", "d");
+        const ei = find("option e", "option_e", "e");
+        const ki = find("correct answer", "correct_answer", "answer", "key");
+        const xi = find("explanation", "solution");
+        if ([qi, ai, bi, ci, di, ki].some((index) => index < 0)) {
+          throw new Error("Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer.");
+        }
+        const imported = rows.slice(1).map((values, index) => {
+          const answer = (values[ki] || "").toUpperCase();
+          if (!values[qi] || !values[ai] || !values[bi] || !values[ci] || !values[di] || !["A", "B", "C", "D", "E"].includes(answer) || (answer === "E" && (ei < 0 || !values[ei]))) return null;
+          return {
+            id: `csv_${Date.now()}_${index}`,
+            prompt: values[qi],
+            options: { A: values[ai], B: values[bi], C: values[ci], D: values[di], ...(ei >= 0 && values[ei] ? { E: values[ei] } : {}) },
+            correct_answer: answer as "A" | "B" | "C" | "D" | "E",
+            explanation: xi >= 0 ? values[xi] : undefined,
+            marks: 1,
+          } satisfies AssessmentQuestion;
+        }).filter((item) => item !== null) as AssessmentQuestion[];
+        if (!imported.length) throw new Error("No valid question rows found. Check the answer key and required fields.");
+        setCustomQuestions((items) => [...items, ...imported]);
+        setQuestionSource("csv_import");
+        setSourceMessage(`Imported ${imported.length} questions successfully.`);
+        setError("");
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "Could not read this CSV file.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
   async function createAssessment(event: { preventDefault: () => void }) {
     event.preventDefault();
     setError("");
@@ -160,37 +267,49 @@ export default function OrganisedAssessmentsAdminPage() {
       setError("Choose an organisation for an organisation quiz.");
       return;
     }
-    if (!selectedSubjects.length) {
+    if (questionSource === "bank" && !selectedSubjects.length) {
       setError("Choose at least one question-bank subject.");
+      return;
+    }
+    if (questionSource !== "bank" && customQuestions.length === 0) {
+      setError("Add or import at least one question before saving this assessment.");
       return;
     }
     if (endsAt && startsAt && new Date(endsAt) <= new Date(startsAt)) {
       setError("End time must be later than start time.");
       return;
     }
-    if (difficultyAllocation && difficultyAllocation.policyApplied === "strict" && !difficultyAllocation.ok) {
+    if (questionSource === "bank" && difficultyAllocation && difficultyAllocation.policyApplied === "strict" && !difficultyAllocation.ok) {
       setError(difficultyAllocation.errorMessage || "Strict difficulty distribution requirements cannot be satisfied.");
       return;
     }
 
     setSaving(true);
     try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || !auth.user) throw new Error("Sign in again to continue.");
+      const { data: sessionData, error: authError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (authError || !accessToken) throw new Error("Your administrator session has expired. Sign in again to continue.");
 
       const res = await fetch("/api/admin/assessments", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
         body: JSON.stringify({
           title: title.trim(),
           description: description.trim() || null,
           assessment_type: kind,
-          question_source: "bank",
+          organisation_id: organisationId || null,
+          question_source: questionSource,
+          custom_questions: customQuestions,
           subjects: selectedSubjects,
           categories: categories.split(",").map((x) => x.trim()).filter(Boolean),
-          question_count: Math.min(500, Math.max(1, questionCount)),
+          question_count: questionSource === "bank" ? Math.min(500, Math.max(1, questionCount)) : customQuestions.length,
           duration_minutes: durationMinutes,
           max_attempts: Math.min(100, Math.max(1, maxAttempts)),
+          pass_percentage: Math.min(100, Math.max(0, passPercentage)),
+          shuffle_questions: shuffleQuestions,
           starts_at: startsAt || null,
           ends_at: endsAt || null,
           access_code_required: accessRequired,
@@ -198,6 +317,9 @@ export default function OrganisedAssessmentsAdminPage() {
           max_redemptions: accessRequired ? maxRedemptionsInput : undefined,
           result_release: resultRelease,
           theme: assessmentTheme,
+          anti_tab_enabled: antiTabEnabled,
+          anti_tab_grace_seconds: antiTabGraceSeconds,
+          leaderboard_enabled: leaderboardEnabled,
           status: "draft",
         }),
       });
@@ -219,6 +341,8 @@ export default function OrganisedAssessmentsAdminPage() {
       setTitle("");
       setDescription("");
       setCategories("");
+      setCustomQuestions([]);
+      setQuestionSource("bank");
       setCustomCodeInput("");
       setMessage(
         data.access_code
@@ -228,6 +352,29 @@ export default function OrganisedAssessmentsAdminPage() {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not create assessment.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function updateLeaderboardPolicy(a: Assessment, enabled: boolean) {
+    setSaving(true);
+    setError("");
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Your administrator session has expired. Sign in again.");
+      const response = await fetch(`/api/admin/assessments/${a.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ leaderboard_enabled: enabled }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || "Could not update leaderboard settings.");
+      setAssessments((items) => items.map((item) => item.id === a.id ? { ...item, leaderboard_enabled: enabled } : item));
+      setMessage(enabled ? "Student leaderboard enabled." : "Student leaderboard disabled.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update leaderboard settings.");
     } finally {
       setSaving(false);
     }
@@ -288,9 +435,12 @@ export default function OrganisedAssessmentsAdminPage() {
     setMessage("");
 
     try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Your administrator session has expired. Sign in again.");
       const res = await fetch(`/api/admin/assessments/${a.id}/code`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({
           action: customCode ? "set" : "generate",
           custom_code: customCode || undefined,
@@ -325,8 +475,12 @@ export default function OrganisedAssessmentsAdminPage() {
     setMessage("");
 
     try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Your administrator session has expired. Sign in again.");
       const res = await fetch(`/api/admin/assessments/${a.id}/code`, {
         method: "DELETE",
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -376,7 +530,8 @@ export default function OrganisedAssessmentsAdminPage() {
             </div>
             <div className="admin-actions">
               <button className="admin-btn-light" onClick={() => router.push("/admin/dashboard")}>Dashboard</button>
-              <button className="admin-btn-light" onClick={() => router.push("/admin/academy-access")}>Access codes</button>
+              <button className="admin-btn-light" onClick={() => router.push("/admin/academy-assessments")}>Question Builder &amp; CSV Import</button>
+              <button className="admin-btn-light" onClick={() => router.push("/admin/academy-access")}>Organisations &amp; Access Codes</button>
             </div>
           </div>
         </section>
@@ -445,12 +600,22 @@ export default function OrganisedAssessmentsAdminPage() {
             {kind === "organisation_quiz" && (
               <>
                 <label className="admin-label">Organisation</label>
-                <select className="admin-input" value={organisationId} onChange={(e) => setOrganisationId(e.target.value)} required>
-                  <option value="">Choose organisation</option>
-                  {organisations.filter((o) => o.status === "active").map((o) => (
-                    <option key={o.id} value={o.id}>{o.name}</option>
-                  ))}
-                </select>
+                {organisations.some((o) => o.status === "active") ? (
+                  <select className="admin-input" value={organisationId} onChange={(e) => setOrganisationId(e.target.value)} required>
+                    <option value="">Choose organisation</option>
+                    {organisations.filter((o) => o.status === "active").map((o) => (
+                      <option key={o.id} value={o.id}>{o.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                    <p className="font-bold">No active organisations have been created yet.</p>
+                    <p className="mt-1">Create an organisation first, then return here to assign its quizzes and tests.</p>
+                    <a href="/admin/academy-access" className="mt-3 inline-flex rounded-lg bg-slate-900 px-4 py-2 font-bold text-white hover:bg-slate-700">
+                      Create / Manage Organisations
+                    </a>
+                  </div>
+                )}
               </>
             )}
 
@@ -472,6 +637,84 @@ export default function OrganisedAssessmentsAdminPage() {
             <label className="admin-label">Description and instructions</label>
             <textarea className="admin-input" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
 
+            <label className="admin-label mt-3">Question source</label>
+            <select className="admin-input" value={questionSource} onChange={(e) => { setQuestionSource(e.target.value as typeof questionSource); setSourceMessage(""); }}>
+              <option value="bank">Main Question Bank</option>
+              <option value="custom_builder">Question Builder</option>
+              <option value="csv_import">Upload CSV spreadsheet</option>
+            </select>
+            <p className="admin-help">Choose where this assessment gets its questions. You can use the main bank or attach your own questions.</p>
+
+            {questionSource === "bank" ? (
+              <>
+                <fieldset className="mt-4">
+                  <legend className="admin-label">Question subjects</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {subjects.map((s) => (
+                      <label key={s.name} className="flex gap-2 rounded border p-2 text-sm">
+                        <input type="checkbox" checked={selectedSubjects.includes(s.name)}
+                          onChange={(e) => setSelectedSubjects((old) => (e.target.checked ? [...old, s.name] : old.filter((x) => x !== s.name)))} />
+                        <span>{s.name} ({s.question_count})</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <label className="admin-label">Categories (optional, comma separated)</label>
+                <input className="admin-input" value={categories} onChange={(e) => setCategories(e.target.value)} placeholder="e.g. algebra, geometry" />
+                <label className="admin-label">Question count</label>
+                <input className="admin-input" type="number" min={1} max={500} value={questionCount} onChange={(e) => setQuestionCount(Number(e.target.value) || 1)} />
+                <div className="mt-4 mb-2">
+                  <DifficultySlider totalQuestions={Math.min(500, Math.max(1, questionCount))} onChange={setDifficultyAllocation} />
+                </div>
+              </>
+            ) : (
+              <div className="mt-4 space-y-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+                {questionSource === "csv_import" ? (
+                  <>
+                    <div>
+                      <p className="text-sm font-bold text-blue-950">Import questions from CSV</p>
+                      <p className="mt-1 text-xs text-blue-900">Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer. Optional: Option E, Explanation.</p>
+                    </div>
+                    <input type="file" accept=".csv,text/csv" className="block w-full text-sm" onChange={(e) => importAssessmentCsv(e.target.files?.[0])} />
+                    <a className="text-xs font-bold text-blue-800 underline" href="data:text/csv;charset=utf-8,Question%2COption%20A%2COption%20B%2COption%20C%2COption%20D%2CCorrect%20Answer%2CExplanation%0A%22What%20is%202%2B2%3F%22%2C3%2C4%2C5%2C6%2CB%2C%22Basic%20addition%22" download="brainlab-assessment-template.csv">Download CSV template</a>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-bold text-blue-950">Build questions</p>
+                    <textarea className="admin-input" rows={3} value={builderPrompt} onChange={(e) => setBuilderPrompt(e.target.value)} placeholder="Enter the question prompt" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(["A", "B", "C", "D", "E"] as const).map((option) => (
+                        <label key={option} className="text-xs font-semibold text-slate-700">
+                          Option {option}
+                          <input className="admin-input mt-1" value={builderOptions[option]} onChange={(e) => setBuilderOptions((old) => ({ ...old, [option]: e.target.value }))} />
+                        </label>
+                      ))}
+                    </div>
+                    <label className="text-xs font-semibold text-slate-700">Correct answer</label>
+                    <select className="admin-input" value={builderAnswer} onChange={(e) => setBuilderAnswer(e.target.value as typeof builderAnswer)}>
+                      {(["A", "B", "C", "D", "E"] as const).map((option) => <option key={option} value={option} disabled={option === "E" && !builderOptions.E.trim()}>Option {option}</option>)}
+                    </select>
+                    <textarea className="admin-input" rows={2} value={builderExplanation} onChange={(e) => setBuilderExplanation(e.target.value)} placeholder="Explanation (optional)" />
+                    <button type="button" className="admin-btn-primary" onClick={addBuilderQuestion}>Add question</button>
+                  </>
+                )}
+                {sourceMessage && <p className="text-xs font-bold text-emerald-800">{sourceMessage}</p>}
+                <div className="rounded-lg border border-blue-200 bg-white p-3">
+                  <p className="text-xs font-bold text-slate-900">Questions attached: {customQuestions.length}</p>
+                  {customQuestions.length > 0 && (
+                    <ol className="mt-2 space-y-2 text-xs text-slate-700">
+                      {customQuestions.map((question, index) => (
+                        <li key={question.id} className="flex items-start justify-between gap-3">
+                          <span>{index + 1}. {question.prompt}</span>
+                          <button type="button" className="font-bold text-rose-700 underline" onClick={() => setCustomQuestions((items) => items.filter((item) => item.id !== question.id))}>Remove</button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              </div>
+            )}
+
             <label className="admin-label mt-3">Candidate experience theme</label>
             <select className="admin-input" value={assessmentTheme} onChange={(e) => setAssessmentTheme(e.target.value as typeof assessmentTheme)}>
               <option value="blue">BrainLab Blue — blue and ash</option>
@@ -480,40 +723,21 @@ export default function OrganisedAssessmentsAdminPage() {
             </select>
             <p className="admin-help">This choice applies to this assessment only. Candidates cannot change it.</p>
 
-            <fieldset className="mt-4">
-              <legend className="admin-label">Question subjects</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {subjects.map((s) => (
-                  <label key={s.name} className="flex gap-2 rounded border p-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selectedSubjects.includes(s.name)}
-                      onChange={(e) => setSelectedSubjects((old) => (e.target.checked ? [...old, s.name] : old.filter((x) => x !== s.name)))}
-                    />
-                    <span>{s.name} ({s.question_count})</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
 
-            <label className="admin-label">Categories (optional, comma separated)</label>
-            <input className="admin-input" value={categories} onChange={(e) => setCategories(e.target.value)} placeholder="e.g. algebra, geometry" />
-
-            <label className="admin-label">Question count</label>
-            <input className="admin-input" type="number" min={1} max={500} value={questionCount} onChange={(e) => setQuestionCount(Number(e.target.value) || 1)} />
-
-            <div className="mt-4 mb-2">
-              <DifficultySlider
-                totalQuestions={Math.min(500, Math.max(1, questionCount))}
-                onChange={setDifficultyAllocation}
-              />
-            </div>
 
             <label className="admin-label">Duration (minutes; 0 = untimed)</label>
             <input className="admin-input" type="number" min={0} max={480} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value) || 0)} />
 
             <label className="admin-label">Maximum attempts</label>
             <input className="admin-input" type="number" min={1} max={100} value={maxAttempts} onChange={(e) => setMaxAttempts(Number(e.target.value) || 1)} />
+
+            <label className="admin-label">Pass mark (%)</label>
+            <input className="admin-input" type="number" min={0} max={100} value={passPercentage} onChange={(e) => setPassPercentage(Math.min(100, Math.max(0, Number(e.target.value) || 0)))} />
+
+            <label className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm font-semibold">
+              <input type="checkbox" checked={shuffleQuestions} onChange={(e) => setShuffleQuestions(e.target.checked)} />
+              Shuffle questions for each candidate
+            </label>
 
             <label className="admin-label">Start time (optional)</label>
             <input className="admin-input" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
@@ -541,7 +765,7 @@ export default function OrganisedAssessmentsAdminPage() {
                       placeholder="e.g. MTH101-MIDTERM or leave blank to auto-generate"
                     />
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Leave blank to automatically generate a clean 8-character PIN (e.g. BLT-7X2W9M).
+                      Leave blank to generate a secure, unique examination code automatically.
                     </p>
                   </div>
                   <div>
@@ -576,6 +800,14 @@ export default function OrganisedAssessmentsAdminPage() {
               )}
             </div>
 
+            <div className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+              <label className="flex items-center gap-3 text-sm font-bold text-indigo-950">
+                <input type="checkbox" checked={leaderboardEnabled} onChange={(e) => setLeaderboardEnabled(e.target.checked)} />
+                Enable student leaderboard for this assessment
+              </label>
+              <p className="mt-2 text-xs text-indigo-800">Students can view anonymised rankings after submission, subject to the result-release setting. Disabled by default.</p>
+            </div>
+
             <label className="admin-label mt-3">Result release</label>
             <select className="admin-input" value={resultRelease} onChange={(e) => setResultRelease(e.target.value as typeof resultRelease)}>
               <option value="after_submit">After submission</option>
@@ -583,7 +815,7 @@ export default function OrganisedAssessmentsAdminPage() {
               <option value="admin_only">Administrator only</option>
             </select>
 
-            <button className="admin-btn-primary mt-4" disabled={saving || !title.trim() || !selectedSubjects.length}>
+            <button className="admin-btn-primary mt-4" disabled={saving || !title.trim() || (kind === "organisation_quiz" && !organisations.some((o) => o.status === "active")) || (questionSource === "bank" ? !selectedSubjects.length : !customQuestions.length)}>
               {saving ? "Saving…" : "Save draft"}
             </button>
           </form>
@@ -654,6 +886,15 @@ export default function OrganisedAssessmentsAdminPage() {
                         </button>
                       </div>
                     )}
+
+                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs">
+                      <label className="flex items-center gap-2 font-bold text-indigo-950">
+                        <input type="checkbox" checked={a.leaderboard_enabled === true} disabled={saving} onChange={(e) => void updateLeaderboardPolicy(a, e.target.checked)} />
+                        Student leaderboard {a.leaderboard_enabled ? "ON" : "OFF"}
+                      </label>
+                      <span className="text-indigo-800">Anonymised ranking · score, then completion time</span>
+                      {a.leaderboard_enabled && <a className="font-bold underline" href={`/assessments/${a.id}/leaderboard`} target="_blank" rel="noreferrer">Preview leaderboard</a>}
+                    </div>
 
                     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
                       <label className="flex items-center gap-2 font-bold">
