@@ -19,6 +19,7 @@ BEGIN
   IF existing_event_id IS NOT NULL THEN
     UPDATE public.exam_calendar_events
        SET start_time = '2027-03-15 00:00:00+01'::timestamptz,
+           end_time = NULL,
            status = 'published',
            placement = 'both',
            updated_at = now()
