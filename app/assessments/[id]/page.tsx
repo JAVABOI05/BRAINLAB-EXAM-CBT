@@ -53,11 +53,6 @@ interface QuestionItem {
   option_d: string;
   question_image_url?: string | null;
   question_image_alt?: string | null;
-  option_a_image_url?: string | null;
-  option_b_image_url?: string | null;
-  option_c_image_url?: string | null;
-  option_d_image_url?: string | null;
-  option_e?: string | null;
 }
 
 export default function AssessmentRunnerPage() {
