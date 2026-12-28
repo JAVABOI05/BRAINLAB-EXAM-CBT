@@ -326,11 +326,16 @@ export default function OrganisedAssessmentsAdminPage() {
       const imageAltIndex = find("question image alt", "question_image_alt", "image alt", "image_alt");
       const filenameIndex = find("question image filename", "question_image_filename", "image filename", "image_filename");
       if ([qi, ai, bi, ci, di, ki].some((index) => index < 0)) throw new Error("Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer.");
-      const dataRows = rows.slice(1);
-      const filenames = dataRows.map((values) => filenameIndex >= 0 ? (values[filenameIndex] || "").trim().split(/[\\/]/).pop()?.toLowerCase() || "" : "");
-      const zipImages = csvImageZip ? await extractQuestionImagesFromZip(csvImageZip) : new Map<string, Blob>();
-      const requiredNames = [...new Set(filenames.filter(Boolean))];
+      const validRows = rows.slice(1).map((values, index) => {
+        const answer = (values[ki] || "").trim().toUpperCase();
+        const valid = Boolean(values[qi] && values[ai] && values[bi] && values[ci] && values[di] && ["A", "B", "C", "D", "E"].includes(answer) && (answer !== "E" || (ei >= 0 && values[ei])));
+        const filename = filenameIndex >= 0 ? (values[filenameIndex] || "").trim().split(/[\\/]/).pop()?.toLowerCase() || "" : "";
+        return valid ? { values, answer, filename, index } : null;
+      }).filter((item): item is { values: string[]; answer: string; filename: string; index: number } => item !== null);
+      if (!validRows.length) throw new Error("No valid question rows found. Check the answer key and required fields.");
+      const requiredNames = [...new Set(validRows.map((item) => item.filename).filter(Boolean))];
       if (requiredNames.length && !csvImageZip) throw new Error("This CSV references image filenames. Select the matching ZIP file before importing.");
+      const zipImages = csvImageZip && requiredNames.length ? await extractQuestionImagesFromZip(csvImageZip) : new Map<string, Blob>();
       const missing = requiredNames.filter((name) => !zipImages.has(name));
       if (missing.length) throw new Error("Images missing from ZIP: " + missing.slice(0, 8).join(", ") + (missing.length > 8 ? " and more" : ""));
       if (requiredNames.length && !admin) throw new Error("Administrator session is not ready. Refresh and sign in again.");
@@ -346,22 +351,16 @@ export default function OrganisedAssessmentsAdminPage() {
         if (!data.publicUrl) throw new Error('Could not create a public URL for "' + name + '".');
         urls.set(name, data.publicUrl);
       }
-      const imported = dataRows.map((values, index) => {
-        const answer = (values[ki] || "").toUpperCase();
-        if (!values[qi] || !values[ai] || !values[bi] || !values[ci] || !values[di] || !["A", "B", "C", "D", "E"].includes(answer) || (answer === "E" && (ei < 0 || !values[ei]))) return null;
-        const filename = filenames[index];
-        return {
-          id: "csv_" + Date.now() + "_" + index,
-          prompt: values[qi],
-          options: { A: values[ai], B: values[bi], C: values[ci], D: values[di], ...(ei >= 0 && values[ei] ? { E: values[ei] } : {}) },
-          correct_answer: answer as "A" | "B" | "C" | "D" | "E",
-          explanation: xi >= 0 ? values[xi] : undefined,
-          image_url: (imageIndex >= 0 ? values[imageIndex] || undefined : undefined) || (filename ? urls.get(filename) : undefined),
-          image_alt: (imageAltIndex >= 0 ? values[imageAltIndex] || undefined : undefined) || (filename ? filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") : undefined),
-          marks: 1,
-        } satisfies AssessmentQuestion;
-      }).filter((item) => item !== null) as AssessmentQuestion[];
-      if (!imported.length) throw new Error("No valid question rows found. Check the answer key and required fields.");
+      const imported = validRows.map(({ values, answer, filename, index }) => ({
+        id: "csv_" + Date.now() + "_" + index,
+        prompt: values[qi],
+        options: { A: values[ai], B: values[bi], C: values[ci], D: values[di], ...(ei >= 0 && values[ei] ? { E: values[ei] } : {}) },
+        correct_answer: answer as "A" | "B" | "C" | "D" | "E",
+        explanation: xi >= 0 ? values[xi] : undefined,
+        image_url: (imageIndex >= 0 ? values[imageIndex] || undefined : undefined) || (filename ? urls.get(filename) : undefined),
+        image_alt: (imageAltIndex >= 0 ? values[imageAltIndex] || undefined : undefined) || (filename ? filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") : undefined),
+        marks: 1,
+      } satisfies AssessmentQuestion));
       setCustomQuestions((items) => [...items, ...imported]);
       setQuestionSource("csv_import");
       setSourceMessage("Imported " + imported.length + " questions" + (urls.size ? " and attached " + urls.size + " images" : "") + " successfully.");
