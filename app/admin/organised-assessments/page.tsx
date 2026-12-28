@@ -241,45 +241,53 @@ export default function OrganisedAssessmentsAdminPage() {
     setSourceMessage("Question added to this assessment.");
   }
 
-  async function extractQuestionImagesFromZip(file: File): Promise<Map<string, Blob>> {
+  async function extractQuestionImagesFromZip(file: File, requiredNames: string[]): Promise<Map<string, Blob>> {
+    if (file.size > 100 * 1024 * 1024) throw new Error("The question images ZIP must be 100 MB or smaller.");
     const bytes = await file.arrayBuffer();
     const view = new DataView(bytes);
     let endRecord = -1;
     for (let i = bytes.byteLength - 22; i >= Math.max(0, bytes.byteLength - 65557); i--) {
-      if (view.getUint32(i, true) === 0x06054b50) { endRecord = i; break; }
+      if (i + 22 <= bytes.byteLength && view.getUint32(i, true) === 0x06054b50) { endRecord = i; break; }
     }
-    if (endRecord < 0) throw new Error("The selected file is not a valid ZIP archive.");
+    if (endRecord < 0 || endRecord + 22 > bytes.byteLength) throw new Error("The selected file is not a valid ZIP archive.");
     const entryCount = view.getUint16(endRecord + 10, true);
     let cursor = view.getUint32(endRecord + 16, true);
     const decoder = new TextDecoder();
     const images = new Map<string, Blob>();
+    const required = new Set(requiredNames);
     const supported = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
     for (let entry = 0; entry < entryCount; entry++) {
-      if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error("The ZIP archive contains an invalid directory.");
+      if (cursor + 46 > bytes.byteLength || view.getUint32(cursor, true) !== 0x02014b50) throw new Error("The ZIP archive contains an invalid directory.");
       const method = view.getUint16(cursor + 10, true);
       const compressedSize = view.getUint32(cursor + 20, true);
+      const uncompressedSize = view.getUint32(cursor + 24, true);
       const nameLength = view.getUint16(cursor + 28, true);
       const extraLength = view.getUint16(cursor + 30, true);
       const commentLength = view.getUint16(cursor + 32, true);
       const localOffset = view.getUint32(cursor + 42, true);
+      const nextCursor = cursor + 46 + nameLength + extraLength + commentLength;
+      if (nextCursor > bytes.byteLength) throw new Error("The ZIP archive contains a truncated directory entry.");
       const name = decoder.decode(new Uint8Array(bytes, cursor + 46, nameLength)).replace(/\\/g, "/");
-      cursor += 46 + nameLength + extraLength + commentLength;
+      cursor = nextCursor;
       if (name.endsWith("/")) continue;
-      const extension = name.split(".").pop()?.toLowerCase() || "";
-      if (!supported.has(extension)) continue;
-      if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("A ZIP image entry is malformed.");
+      const key = name.split("/").pop()!.toLowerCase();
+      const extension = key.split(".").pop() || "";
+      if (!supported.has(extension) || !required.has(key)) continue;
+      if (uncompressedSize > 10 * 1024 * 1024) throw new Error('Image "' + name + '" exceeds the 10 MB per-image limit.');
+      if (localOffset + 30 > bytes.byteLength || view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("A ZIP image entry is malformed.");
       const localNameLength = view.getUint16(localOffset + 26, true);
       const localExtraLength = view.getUint16(localOffset + 28, true);
       const dataStart = localOffset + 30 + localNameLength + localExtraLength;
-      const compressed = new Blob([bytes.slice(dataStart, dataStart + compressedSize)]);
+      const dataEnd = dataStart + compressedSize;
+      if (dataEnd > bytes.byteLength) throw new Error('Image "' + name + '" has truncated ZIP data.');
+      const compressed = new Blob([bytes.slice(dataStart, dataEnd)]);
       let content: Blob;
       if (method === 0) content = compressed;
       else if (method === 8) {
         if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot extract compressed ZIP files. Update your browser and try again.");
         content = await new Response(compressed.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
       } else throw new Error("The ZIP uses an unsupported compression method.");
-      if (content.size > 10 * 1024 * 1024) throw new Error('Image "' + name + '" exceeds the 10 MB per-image limit.');
-      const key = name.split("/").pop()!.toLowerCase();
+      if (content.size > 10 * 1024 * 1024 || content.size !== uncompressedSize) throw new Error('Image "' + name + '" has an invalid size or exceeds the 10 MB per-image limit.');
       if (images.has(key)) throw new Error('The ZIP contains duplicate image filename "' + key + '". Use unique filenames.');
       images.set(key, content);
     }
@@ -335,7 +343,7 @@ export default function OrganisedAssessmentsAdminPage() {
       if (!validRows.length) throw new Error("No valid question rows found. Check the answer key and required fields.");
       const requiredNames = [...new Set(validRows.map((item) => item.filename).filter(Boolean))];
       if (requiredNames.length && !csvImageZip) throw new Error("This CSV references image filenames. Select the matching ZIP file before importing.");
-      const zipImages = csvImageZip && requiredNames.length ? await extractQuestionImagesFromZip(csvImageZip) : new Map<string, Blob>();
+      const zipImages = csvImageZip && requiredNames.length ? await extractQuestionImagesFromZip(csvImageZip, requiredNames) : new Map<string, Blob>();
       const missing = requiredNames.filter((name) => !zipImages.has(name));
       if (missing.length) throw new Error("Images missing from ZIP: " + missing.slice(0, 8).join(", ") + (missing.length > 8 ? " and more" : ""));
       if (requiredNames.length && !admin) throw new Error("Administrator session is not ready. Refresh and sign in again.");
