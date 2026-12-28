@@ -46,7 +46,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
       let query = supabase
         .from("questions")
-        .select("id, subject, question, option_a, option_b, option_c, option_d, question_image_url")
+        .select("id, subject, question, option_a, option_b, option_c, option_d, question_image_url, question_image_alt")
         .eq("is_active", true)
         .in("subject", subjects)
         .order("id", { ascending: true })
@@ -61,8 +61,27 @@ export async function GET(request: NextRequest, context: RouteContext) {
         return NextResponse.json({ ok: false, error: "Unable to load preview questions." }, { status: 500 });
       }
       questions = data || [];
+    } else if (assessment.question_source === "custom_builder" || assessment.question_source === "csv_import") {
+      const customQuestions = Array.isArray(assessment.custom_questions) ? assessment.custom_questions : [];
+      questions = customQuestions
+        .slice(0, Math.min(20, Math.max(1, Number(assessment.question_count) || 5)))
+        .map((item: Record<string, unknown>, index: number) => {
+          const options = item.options && typeof item.options === "object" ? item.options as Record<string, unknown> : {};
+          return {
+            id: String(item.id || `custom-${index + 1}`),
+            subject: String(item.subject || assessment.title),
+            question: String(item.prompt || item.question || ""),
+            question_image_url: typeof item.image_url === "string" ? item.image_url : (typeof item.question_image_url === "string" ? item.question_image_url : null),
+            question_image_alt: typeof item.image_alt === "string" ? item.image_alt : (typeof item.question_image_alt === "string" ? item.question_image_alt : null),
+            option_a: String(options.A || item.option_a || ""),
+            option_b: String(options.B || item.option_b || ""),
+            option_c: String(options.C || item.option_c || ""),
+            option_d: String(options.D || item.option_d || ""),
+          };
+        })
+        .filter((item) => item.question && item.option_a && item.option_b && item.option_c && item.option_d);
     } else {
-      return NextResponse.json({ ok: false, error: "Read-only preview currently supports question-bank drafts only." }, { status: 422 });
+      return NextResponse.json({ ok: false, error: "This draft uses an unsupported question source." }, { status: 422 });
     }
 
     if (!questions.length) {
