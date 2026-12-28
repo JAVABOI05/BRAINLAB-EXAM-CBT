@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabase";
 
@@ -11,6 +12,11 @@ interface CorrectionItem {
   type?: string;
   text: string;
   options?: Record<string, string>;
+  questionImageUrl?: string | null;
+  questionImageAlt?: string;
+  optionImages?: Record<string, string | null>;
+  explanationImageUrl?: string | null;
+  explanationImageAlt?: string;
   correctAnswer: string;
   userAnswer: string;
   isCorrect: boolean;
@@ -355,8 +361,8 @@ export default function AssessmentLeaderboardPage() {
                         <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${item.isCorrect ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>{item.isCorrect ? "Correct" : "Incorrect"} · {item.marks ?? 0} mark(s)</span>
                       </div>
                       <h3 className="mt-3 text-sm font-bold leading-6 text-slate-900 dark:text-white">{item.text}</h3>
-                      {item.options && <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["A", "B", "C", "D", "E"] as const).filter((key) => item.options?.[key]).map((key) => <div key={key} className={`rounded-lg border p-3 text-xs ${key === item.correctAnswer ? "border-emerald-400 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200" : key === item.userAnswer ? "border-rose-300 bg-rose-50 text-rose-900 dark:bg-rose-950/20 dark:text-rose-200" : "border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300"}`}><strong>{key}.</strong> {item.options?.[key]}{key === item.correctAnswer ? " · Correct answer" : key === item.userAnswer ? " · Your answer" : ""}</div>)}</div>}
-                      {item.explanation && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-700 dark:bg-slate-800 dark:text-slate-300"><strong>Explanation:</strong> {item.explanation}</p>}
+                      {item.questionImageUrl && <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700"><Image src={item.questionImageUrl} alt={item.questionImageAlt || "Question illustration"} width={1200} height={800} className="h-auto max-h-80 w-full object-contain" unoptimized /></div>}{item.options && <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["A", "B", "C", "D", "E"] as const).filter((key) => item.options?.[key]).map((key) => <div key={key} className={`rounded-lg border p-3 text-xs ${key === item.correctAnswer ? "border-emerald-400 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200" : key === item.userAnswer ? "border-rose-300 bg-rose-50 text-rose-900 dark:bg-rose-950/20 dark:text-rose-200" : "border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300"}`}><strong>{key}.</strong> {item.options?.[key]}{key === item.correctAnswer ? " · Correct answer" : key === item.userAnswer ? " · Your answer" : ""}{item.optionImages?.[key] && <Image src={item.optionImages[key] as string} alt={`${key} option illustration`} width={600} height={400} className="mt-2 h-auto max-h-40 w-full object-contain" unoptimized />}</div>)}</div>}
+                      {item.explanation && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-700 dark:bg-slate-800 dark:text-slate-300"><strong>Explanation:</strong> {item.explanation}</p>}{item.explanationImageUrl && <Image src={item.explanationImageUrl} alt={item.explanationImageAlt || "Explanation illustration"} width={1200} height={800} className="mt-3 h-auto max-h-80 w-full rounded-xl object-contain" unoptimized />}
                     </article>
                   ))}
                 </div>
