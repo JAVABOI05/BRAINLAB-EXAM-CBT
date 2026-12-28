@@ -805,7 +805,7 @@ export default function AssessmentRunnerPage() {
                 </p>
               )}
 
-              {assessment?.leaderboard_enabled === true && assessment.result_release !== "admin_only" && (assessment.result_release !== "after_close" || assessment.status === "closed") && (
+              {assessment?.leaderboard_enabled === true && (
                 <div className="mx-auto mt-5 max-w-sm">
                   <Link href={`/assessments/${assessment.id}/leaderboard`} className="block rounded-xl bg-indigo-700 px-5 py-3 text-center text-sm font-extrabold text-white shadow-sm transition hover:bg-indigo-800">
                     View Assessment Leaderboard
