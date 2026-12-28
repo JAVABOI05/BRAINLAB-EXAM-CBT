@@ -576,7 +576,11 @@ export default function OrganisedAssessmentsAdminPage() {
     setSaving(true);
     setError("");
     setMessage("");
-    const { error: updateError } = await supabase.from("learning_assessments").update({ is_published: !a.is_published }).eq("id", a.id);
+    const nextPublished = !a.is_published;
+    const { error: updateError } = await supabase
+      .from("learning_assessments")
+      .update({ is_published: nextPublished, status: nextPublished ? "open" : "draft" })
+      .eq("id", a.id);
     if (updateError) setError(updateError.message);
     else {
       setMessage(a.is_published ? "Assessment unpublished." : "Assessment published and live!");

@@ -42,6 +42,7 @@ assert.match(runner, /setPhase\("completed"\)/);
 // Both direct-copy and WhatsApp sharing must lead to the actual assessment and carry its code.
 assert.match(adminPage, /assessments\/\$\{newlyCreatedCode\.id\}\?code=/);
 assert.doesNotMatch(adminPage, /Link: https:\/\/www\.brainlabacademy\.com\.ng\/cbt/);
+assert.match(adminPage, /update\(\{ is_published: nextPublished, status: nextPublished \? "open" : "draft" \}\)/);
 
 // A required code failure must be confirmed, compensated, and returned as an error.
 assert.match(createRoute, /if \(codeInsertError\)/);
