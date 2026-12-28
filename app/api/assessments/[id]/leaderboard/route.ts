@@ -66,6 +66,38 @@ export async function GET(
       return NextResponse.json({ ok: false, error: "Could not load leaderboard results." }, { status: 500 });
     }
 
+    // Count distinct candidates who have completed the assessment, including
+    // completed submissions that cannot be ranked because their score is unavailable.
+    const participantIds = new Set((attempts || []).map((attempt) => attempt.user_id).filter(Boolean));
+
+    // Resolve names from the canonical student profile first, then Auth metadata.
+    // Never expose email addresses or internal account/attempt identifiers.
+    const participantIdList = Array.from(participantIds);
+    const { data: profiles, error: profilesError } = participantIdList.length
+      ? await supabase.from("user_profiles").select("id,full_name,username").in("id", participantIdList)
+      : { data: [], error: null };
+    if (profilesError) {
+      console.error("[assessment leaderboard] Profile lookup failed:", profilesError);
+      return NextResponse.json({ ok: false, error: "Could not load participant names." }, { status: 500 });
+    }
+
+    const displayNames = new Map<string, string>();
+    for (const profile of profiles || []) {
+      const name = String(profile.full_name || profile.username || "").trim();
+      if (name) displayNames.set(profile.id, name.slice(0, 80));
+    }
+
+    const missingNameIds = participantIdList.filter((id) => !displayNames.has(id));
+    const authNameResults = await Promise.all(missingNameIds.map(async (userId) => {
+      const { data, error } = await supabase.auth.admin.getUserById(userId);
+      if (error || !data.user) return [userId, "Candidate"] as const;
+      const metadata = data.user.user_metadata || {};
+      const name = [metadata.full_name, metadata.name, metadata.username]
+        .find((value) => typeof value === "string" && value.trim());
+      return [userId, typeof name === "string" ? name.trim().slice(0, 80) : "Candidate"] as const;
+    }));
+    for (const [userId, name] of authNameResults) displayNames.set(userId, name);
+
     // Keep each candidate's best percentage; break that candidate's own ties by time.
     const bestByUser = new Map<string, {
       id: string; user_id: string; score: number; total: number;
@@ -107,15 +139,13 @@ export async function GET(
         duration_seconds: entry.duration_seconds,
         submitted_at: entry.submitted_at,
         is_current_user: entry.user_id === user.id,
-        // Do not expose candidate names, emails, account IDs, or attempt IDs.
-        masked_handle: entry.user_id === user.id
-          ? "You"
-          : `Candidate #BL-${entry.id.replace(/-/g, "").slice(0, 4).toUpperCase()}`,
+        display_name: displayNames.get(entry.user_id) || "Candidate",
       }));
 
     return NextResponse.json({
       ok: true,
       assessment_title: assessment.title,
+      participant_count: participantIds.size,
       entries: ranked,
       current_user_rank: ranked.find((entry) => entry.is_current_user)?.rank ?? null,
     });
