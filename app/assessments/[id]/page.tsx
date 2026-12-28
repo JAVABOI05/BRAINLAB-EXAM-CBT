@@ -252,7 +252,7 @@ export default function AssessmentRunnerPage() {
     }
 
     if (assessment?.leaderboard_enabled === true) {
-      const cleanName = candidateDisplayName.trim().replace(/\\s+/g, " ");
+      const cleanName = candidateDisplayName.trim().replace(/\s+/g, " ");
       if (cleanName.length < 2) {
         setError("Enter your name as you want it displayed on the leaderboard.");
         return;
