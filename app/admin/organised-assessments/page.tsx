@@ -577,14 +577,30 @@ export default function OrganisedAssessmentsAdminPage() {
     setError("");
     setMessage("");
     const nextPublished = !a.is_published;
-    const { error: updateError } = await supabase
-      .from("learning_assessments")
-      .update({ is_published: nextPublished, status: nextPublished ? "open" : "draft" })
-      .eq("id", a.id);
-    if (updateError) setError(updateError.message);
-    else {
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Your administrator session has expired. Sign in again.");
+      const response = await fetch(`/api/admin/assessments/${encodeURIComponent(a.id)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ is_published: nextPublished }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok || !data.assessment) {
+        throw new Error(data.error || "Could not update the assessment publication state.");
+      }
+      const expectedStatus = nextPublished ? "open" : "draft";
+      if (data.assessment.is_published !== nextPublished || data.assessment.status !== expectedStatus) {
+        throw new Error("The server did not confirm the expected publication state. Please refresh and try again.");
+      }
       setMessage(a.is_published ? "Assessment unpublished." : "Assessment published and live!");
       await load();
+    } catch (publishError) {
+      setError(publishError instanceof Error ? publishError.message : "Could not update assessment publication state.");
     }
     setSaving(false);
   }
