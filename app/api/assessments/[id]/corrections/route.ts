@@ -74,6 +74,14 @@ export async function GET(
         text: String(item.question ?? item.prompt ?? ""),
         questionImageUrl: item.question_image_url ?? item.image_url ?? null,
         questionImageAlt: String(item.question_image_alt ?? ""),
+        optionImages: {
+          A: (item.option_a_image_url as string | null) ?? null,
+          B: (item.option_b_image_url as string | null) ?? null,
+          C: (item.option_c_image_url as string | null) ?? null,
+          D: (item.option_d_image_url as string | null) ?? null,
+          E: (item.option_e_image_url as string | null) ?? null,
+        },
+        explanationImageAlt: String(item.explanation_image_alt ?? ""),
         options: {
           A: String(options.A ?? item.option_a ?? ""),
           B: String(options.B ?? item.option_b ?? ""),
