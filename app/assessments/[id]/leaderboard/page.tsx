@@ -42,7 +42,6 @@ export default function AssessmentLeaderboardPage() {
   const [assessmentTitle, setAssessmentTitle] = useState("");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [participantCount, setParticipantCount] = useState(0);
-  const [leaderboardEnabled, setLeaderboardEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [corrections, setCorrections] = useState<CorrectionItem[]>([]);
@@ -79,7 +78,6 @@ export default function AssessmentLeaderboardPage() {
     setAssessmentTitle(data.assessment_title || "");
     setEntries((data.entries || []) as LeaderboardEntry[]);
     setParticipantCount(Number(data.participant_count) || 0);
-    setLeaderboardEnabled(data.leaderboard_enabled !== false);
     setLoading(false);
   }, [assessmentId]);
 
