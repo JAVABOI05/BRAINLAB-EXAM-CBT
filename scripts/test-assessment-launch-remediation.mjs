@@ -44,7 +44,7 @@ assert.match(runner, /setPhase\("completed"\)/);
 // Both direct-copy and WhatsApp sharing must lead to the actual assessment and carry its code.
 assert.match(adminPage, /assessments\/\$\{newlyCreatedCode\.id\}\?code=/);
 assert.doesNotMatch(adminPage, /Link: https:\/\/www\.brainlabacademy\.com\.ng\/cbt/);
-assert.match(adminPage, /update\(\{ is_published: nextPublished, status: nextPublished \? "open" : "draft" \}\)/);
+assert.match(adminPage, /body: JSON\.stringify\(\{ is_published: nextPublished \}\)/);
 
 // A required code failure must be confirmed, compensated, and returned as an error.
 assert.match(createRoute, /if \(codeInsertError\)/);
@@ -68,6 +68,15 @@ assert.match(correctionsApi, /\.eq\("user_id", user\.id\)/);
 assert.match(correctionsApi, /\.order\("attempt_number", \{ ascending: false \}\)/);
 assert.match(correctionsApi, /question_snapshot/);
 assert.match(correctionsApi, /assessment\.result_release === "after_submit"/);
+assert.match(adminPage, /setAssessmentResultRelease/);
+assert.match(adminPage, /Withhold Results & Corrections/);
+assert.match(adminPage, /Release Results & Corrections/);
+assert.match(adminPage, /body: JSON\.stringify\(\{ result_release: release \}\)/);
+assert.match(leaderboardApi, /leaderboard_enabled: false/);
+assert.match(read("app/assessments/[id]/leaderboard/page.tsx"), /Personal answer review/);
+assert.match(read("app/assessments/[id]/leaderboard/page.tsx"), /Your latest attempt corrections/);
+assert.match(read("app/api/admin/assessments/[id]/route.ts"), /Invalid result-release setting/);
+assert.match(read("app/api/admin/assessments/[id]/route.ts"), /Assessment was not updated/);
 assert.match(read("app/assessments/[id]/leaderboard/page.tsx"), /Your latest attempt corrections/);
 
 console.log("Assessment launch remediation source checks passed.");
