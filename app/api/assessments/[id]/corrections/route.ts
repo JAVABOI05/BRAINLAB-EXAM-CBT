@@ -81,7 +81,6 @@ export async function GET(
           D: (item.option_d_image_url as string | null) ?? null,
           E: (item.option_e_image_url as string | null) ?? null,
         },
-        explanationImageAlt: String(item.explanation_image_alt ?? ""),
         options: {
           A: String(options.A ?? item.option_a ?? ""),
           B: String(options.B ?? item.option_b ?? ""),
