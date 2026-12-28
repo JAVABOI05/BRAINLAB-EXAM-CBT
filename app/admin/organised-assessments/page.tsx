@@ -370,9 +370,12 @@ export default function OrganisedAssessmentsAdminPage() {
         for (const name of requiredNames) {
           const blob = zipImages.get(name)!;
           const mime = name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg" : name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/gif";
+          // ZIP extraction produces a Blob without a MIME type. Set it on the Blob itself
+          // as well as in the Storage options so the SDK never falls back to octet-stream.
+          const typedBlob = new Blob([blob], { type: mime });
           const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "-");
           const storagePath = admin!.id + "/assessment-csv/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "-" + safeName;
-          const { error: uploadError } = await supabase.storage.from("question-media").upload(storagePath, blob, { cacheControl: "31536000", contentType: mime, upsert: false });
+          const { error: uploadError } = await supabase.storage.from("question-media").upload(storagePath, typedBlob, { cacheControl: "31536000", contentType: mime, upsert: false });
           if (uploadError) throw new Error('Could not upload "' + name + '": ' + uploadError.message);
           uploadedPaths.push(storagePath);
           const { data } = supabase.storage.from("question-media").getPublicUrl(storagePath);
