@@ -2106,3 +2106,11 @@ button:disabled,
   background-color: #fff !important;
   border-color: #cbd5e1 !important;
 }
+
+
+/* Keep the assessment-type label readable across all assigned assessment themes. */
+.assessment-detail-page .assessment-type-label {
+  background-color: #dbeafe !important;
+  border-color: #1d4ed8 !important;
+  color: #172554 !important;
+}
