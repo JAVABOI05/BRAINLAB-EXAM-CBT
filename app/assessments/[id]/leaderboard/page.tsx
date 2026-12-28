@@ -281,7 +281,7 @@ export default function AssessmentLeaderboardPage() {
               </div>
               <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/40 sm:px-7">
                 <p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400">
-                  Candidates are displayed anonymously. Rankings use each candidate&apos;s best percentage, with faster completion breaking ties.
+                  Candidates are displayed using the full names provided before the assessment. Rankings use each candidate&apos;s best percentage, with faster completion breaking ties.
                 </p>
               </div>
             </section>
