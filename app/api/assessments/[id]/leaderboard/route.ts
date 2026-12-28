@@ -56,8 +56,6 @@ export async function GET(
       .select("id,user_id,score,total,started_at,submitted_at,updated_at")
       .eq("assessment_id", assessmentId)
       .in("status", ["submitted", "auto_submitted", "completed"])
-      .not("score", "is", null)
-      .not("total", "is", null)
       .order("submitted_at", { ascending: true })
       .limit(10000);
 
