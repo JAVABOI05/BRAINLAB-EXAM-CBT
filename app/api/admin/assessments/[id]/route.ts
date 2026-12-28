@@ -71,8 +71,51 @@ export async function PATCH(
     const body = await request.json().catch(() => ({}));
     const supabase = getSupabaseServerClient();
 
+    // Read the existing lifecycle state so every admin update also repairs
+    // legacy rows where publication and status have drifted apart.
+    const { data: current, error: currentError } = await supabase
+      .from("learning_assessments")
+      .select("id,status,is_published")
+      .eq("id", assessmentId)
+      .maybeSingle();
+
+    if (currentError) {
+      return NextResponse.json({ ok: false, error: currentError.message }, { status: 500 });
+    }
+    if (!current) {
+      return NextResponse.json({ ok: false, error: "Assessment not found." }, { status: 404 });
+    }
+
+    const validStatuses = ["draft", "open", "closed"] as const;
+    const requestedStatus = body.status === undefined ? undefined : String(body.status).toLowerCase();
+    if (requestedStatus !== undefined && !validStatuses.includes(requestedStatus as typeof validStatuses[number])) {
+      return NextResponse.json({ ok: false, error: "Invalid assessment status. Use draft, open, or closed." }, { status: 400 });
+    }
+    if (body.is_published !== undefined && typeof body.is_published !== "boolean") {
+      return NextResponse.json({ ok: false, error: "Publication state must be a boolean." }, { status: 400 });
+    }
+    if (requestedStatus !== undefined && body.is_published !== undefined &&
+      body.is_published !== (requestedStatus === "open")) {
+      return NextResponse.json({ ok: false, error: "Assessment status and publication state conflict. An assessment is published only when its status is open." }, { status: 400 });
+    }
+
+    // Explicit status takes precedence; otherwise an explicit publication
+    // toggle determines status. For ordinary edits, preserve closed records
+    // and repair any inconsistent legacy publication state.
+    const lifecycleStatus = requestedStatus !== undefined
+      ? requestedStatus
+      : body.is_published !== undefined
+        ? (body.is_published ? "open" : "draft")
+        : current.status === "closed"
+          ? "closed"
+          : current.is_published === true
+            ? "open"
+            : "draft";
+
     const updates: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
+      status: lifecycleStatus,
+      is_published: lifecycleStatus === "open",
     };
 
     if (body.title !== undefined) updates.title = String(body.title).trim();
@@ -99,16 +142,6 @@ export async function PATCH(
     if (body.ends_at !== undefined) updates.ends_at = body.ends_at ? new Date(body.ends_at).toISOString() : null;
     if (body.custom_questions !== undefined) updates.custom_questions = body.custom_questions;
     if (body.leaderboard_enabled !== undefined) updates.leaderboard_enabled = body.leaderboard_enabled === true;
-
-    // Handle status toggle (draft, open, closed)
-    if (body.status !== undefined) {
-      const status = String(body.status).toLowerCase();
-      updates.status = status;
-      updates.is_published = status === "open";
-    } else if (body.is_published !== undefined) {
-      updates.is_published = Boolean(body.is_published);
-      updates.status = updates.is_published ? "open" : "draft";
-    }
 
     const { data: updated, error: updateError } = await supabase
       .from("learning_assessments")
