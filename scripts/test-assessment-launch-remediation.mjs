@@ -7,6 +7,8 @@ const adminPage = read("app/admin/organised-assessments/page.tsx");
 const createRoute = read("app/api/admin/assessments/route.ts");
 const previewRoute = read("app/api/admin/assessments/[id]/preview/route.ts");
 const draftPreviewPage = read("app/admin/organised-assessments/[id]/preview/page.tsx");
+const leaderboardApi = read("app/api/assessments/[id]/leaderboard/route.ts");
+const correctionsApi = read("app/api/assessments/[id]/corrections/route.ts");
 
 // Timer submission must read the live answer ref, not a render-time closure.
 assert.match(runner, /const answersRef = useRef<Record<string, string>>\(\{\}\)/);
@@ -55,5 +57,17 @@ assert.match(createRoute, /\.update\(\{ is_published: false, status: "draft" \}\
 assert.match(createRoute, /\.from\("learning_assessments"\)\s*\.delete\(\)/);
 assert.match(createRoute, /\.select\("id"\)\s*\.maybeSingle\(\)/);
 assert.match(createRoute, /Assessment was not created because its required access code could not be provisioned/);
+
+
+assert.match(adminPage, /method: "PATCH"/);
+assert.match(adminPage, /data\.assessment\.status !== expectedStatus/);
+assert.match(leaderboardApi, /attempt_number", \{ ascending: true \}/);
+assert.match(leaderboardApi, /firstAttemptByUser/);
+assert.doesNotMatch(leaderboardApi, /bestByUser/);
+assert.match(correctionsApi, /\.eq\("user_id", user\.id\)/);
+assert.match(correctionsApi, /\.order\("attempt_number", \{ ascending: false \}\)/);
+assert.match(correctionsApi, /question_snapshot/);
+assert.match(correctionsApi, /assessment\.result_release === "after_submit"/);
+assert.match(read("app/assessments/[id]/leaderboard/page.tsx"), /Your latest attempt corrections/);
 
 console.log("Assessment launch remediation source checks passed.");
