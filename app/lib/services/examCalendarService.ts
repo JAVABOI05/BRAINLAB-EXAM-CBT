@@ -76,8 +76,13 @@ export function calculateExamCountdown(
     return { days, hours, minutes, seconds, state: "UPCOMING", isExpired: false };
   }
 
-  // State 2: IN_PROGRESS (between start_time and end_time)
-  if (endTime && effectiveNowMs <= endTime) {
+  // State 2: IN_PROGRESS. An omitted end_time means the event remains active
+  // until an administrator archives it or supplies an end date.
+  if (!endTime) {
+    return { days: 0, hours: 0, minutes: 0, seconds: 0, state: "IN_PROGRESS", isExpired: false };
+  }
+
+  if (effectiveNowMs <= endTime) {
     const diff = endTime - effectiveNowMs;
     const seconds = Math.floor((diff / 1000) % 60);
     const minutes = Math.floor((diff / 1000 / 60) % 60);
