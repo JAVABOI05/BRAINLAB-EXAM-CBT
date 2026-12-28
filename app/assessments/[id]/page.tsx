@@ -554,7 +554,7 @@ export default function AssessmentRunnerPage() {
                 </div>
               </div>
               <div className="p-5 sm:p-9">
-              <span className="inline-flex items-center rounded-full border border-indigo-300 bg-indigo-100 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-indigo-950 shadow-sm dark:border-indigo-400 dark:bg-[#1e1b4b] dark:text-indigo-100">
+              <span className="assessment-type-label inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-black uppercase tracking-wider shadow-sm">
                 {assessment.assessment_type === "competition" ? "Official Competition" : "Organisation Assessment"}
               </span>
               <p className="mt-1 text-xs font-bold text-[var(--assessment-muted)]">Review your assessment details before you begin. Your assigned theme remains consistent regardless of your website display preference.</p>
