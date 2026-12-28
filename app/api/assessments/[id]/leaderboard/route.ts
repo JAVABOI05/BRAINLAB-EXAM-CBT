@@ -85,16 +85,28 @@ export async function GET(
       if (name) displayNames.set(profile.id, name.slice(0, 80));
     }
 
-    const missingNameIds = participantIdList.filter((id) => !displayNames.has(id));
-    const authNameResults = await Promise.all(missingNameIds.map(async (userId) => {
-      const { data, error } = await supabase.auth.admin.getUserById(userId);
-      if (error || !data.user) return [userId, "Candidate"] as const;
-      const metadata = data.user.user_metadata || {};
-      const name = [metadata.full_name, metadata.name, metadata.username]
-        .find((value) => typeof value === "string" && value.trim());
-      return [userId, typeof name === "string" ? name.trim().slice(0, 80) : "Candidate"] as const;
-    }));
-    for (const [userId, name] of authNameResults) displayNames.set(userId, name);
+    const missingNameIds = new Set(participantIdList.filter((id) => !displayNames.has(id)));
+    // Batch the Auth fallback instead of issuing one request per participant.
+    for (let page = 1; missingNameIds.size > 0 && page <= 100; page += 1) {
+      const { data: authData, error: authError } = await supabase.auth.admin.listUsers({
+        page,
+        perPage: 1000,
+      });
+      if (authError) {
+        console.error("[assessment leaderboard] Auth name fallback failed:", authError);
+        break;
+      }
+      for (const authUser of authData.users) {
+        if (!missingNameIds.has(authUser.id)) continue;
+        const metadata = authUser.user_metadata || {};
+        const name = [metadata.full_name, metadata.name, metadata.username]
+          .find((value) => typeof value === "string" && value.trim());
+        displayNames.set(authUser.id, typeof name === "string" ? name.trim().slice(0, 80) : "Candidate");
+        missingNameIds.delete(authUser.id);
+      }
+      if (authData.users.length < 1000) break;
+    }
+    for (const userId of missingNameIds) displayNames.set(userId, "Candidate");
 
     // Keep each candidate's best percentage; break that candidate's own ties by time.
     const bestByUser = new Map<string, {
