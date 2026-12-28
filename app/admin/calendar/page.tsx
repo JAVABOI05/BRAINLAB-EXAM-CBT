@@ -26,6 +26,26 @@ const PLACEMENT_OPTIONS = [
   { value: "dashboard", label: "Student Dashboard Only" },
 ];
 
+// datetime-local inputs have no timezone. Convert explicitly to/from Lagos WAT
+// so administrators see and save the same wall-clock time regardless of device timezone.
+const LAGOS_UTC_OFFSET_MINUTES = 60;
+
+function toLagosDateTimeInput(isoValue?: string | null): string {
+  if (!isoValue) return "";
+  const timestamp = new Date(isoValue).getTime();
+  if (!Number.isFinite(timestamp)) return "";
+  return new Date(timestamp + LAGOS_UTC_OFFSET_MINUTES * 60_000).toISOString().slice(0, 16);
+}
+
+function fromLagosDateTimeInput(value: string): string | null {
+  if (!value) return null;
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute] = match;
+  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)) -
+    LAGOS_UTC_OFFSET_MINUTES * 60_000).toISOString();
+}
+
 export default function AdminCalendarPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -609,14 +629,12 @@ export default function AdminCalendarPage() {
                   <input
                     type="datetime-local"
                     value={
-                      editingEvent.start_time
-                        ? new Date(editingEvent.start_time).toISOString().slice(0, 16)
-                        : ""
+                      toLagosDateTimeInput(editingEvent.start_time)
                     }
                     onChange={(e) =>
                       setEditingEvent({
                         ...editingEvent,
-                        start_time: new Date(e.target.value).toISOString(),
+                        start_time: fromLagosDateTimeInput(e.target.value) || editingEvent.start_time,
                       })
                     }
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-800"
@@ -631,14 +649,12 @@ export default function AdminCalendarPage() {
                   <input
                     type="datetime-local"
                     value={
-                      editingEvent.end_time
-                        ? new Date(editingEvent.end_time).toISOString().slice(0, 16)
-                        : ""
+                      toLagosDateTimeInput(editingEvent.end_time)
                     }
                     onChange={(e) =>
                       setEditingEvent({
                         ...editingEvent,
-                        end_time: e.target.value ? new Date(e.target.value).toISOString() : null,
+                        end_time: fromLagosDateTimeInput(e.target.value),
                       })
                     }
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-medium dark:border-slate-700 dark:bg-slate-800"
