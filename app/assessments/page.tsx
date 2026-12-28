@@ -30,7 +30,6 @@ export default function AssessmentsPage() {
   const router = useRouter();
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [attemptCounts, setAttemptCounts] = useState<Record<string, number>>({});
-  const [completedAttemptCounts, setCompletedAttemptCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusTab, setStatusTab] = useState<FilterStatus>("all");
@@ -101,19 +100,14 @@ export default function AssessmentsPage() {
 
       // Group attempts by assessment_id
       const counts: Record<string, number> = {};
-      const completedCounts: Record<string, number> = {};
       if (attemptsRes.data) {
         for (const item of attemptsRes.data) {
           if (item.assessment_id) {
             counts[item.assessment_id] = (counts[item.assessment_id] || 0) + 1;
-            if (["submitted", "auto_submitted", "completed"].includes(item.status)) {
-              completedCounts[item.assessment_id] = (completedCounts[item.assessment_id] || 0) + 1;
-            }
           }
         }
       }
       setAttemptCounts(counts);
-      setCompletedAttemptCounts(completedCounts);
       setLoading(false);
     }
 
@@ -467,7 +461,7 @@ export default function AssessmentsPage() {
                     </Link>
 
                     {/* Show assessment rankings only when enabled for this assessment. */}
-                    {(a.custom_url || (a.leaderboard_enabled === true && (completedAttemptCounts[a.id] || 0) > 0)) && (
+                    {(a.custom_url || a.leaderboard_enabled === true) && (
                       <Link
                         href={a.custom_url ? a.custom_url : `/assessments/${a.id}/leaderboard`}
                         className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
