@@ -21,7 +21,7 @@ export async function GET(
     const supabase = getSupabaseServiceRoleClient();
     const { data: assessment, error: assessmentError } = await supabase
       .from("learning_assessments")
-      .select("id,title,is_published,status,leaderboard_enabled,result_release")
+      .select("id,title,is_published,leaderboard_enabled")
       .eq("id", assessmentId)
       .maybeSingle();
 
@@ -34,11 +34,21 @@ export async function GET(
     if (assessment.leaderboard_enabled !== true) {
       return NextResponse.json({ ok: false, error: "The administrator has not enabled this assessment's leaderboard." }, { status: 403 });
     }
-    if (assessment.result_release === "admin_only") {
-      return NextResponse.json({ ok: false, error: "The administrator has restricted result visibility for this assessment." }, { status: 403 });
+    const { data: priorAttempt, error: priorAttemptError } = await supabase
+      .from("learning_practice_attempts")
+      .select("id")
+      .eq("assessment_id", assessmentId)
+      .eq("user_id", user.id)
+      .in("status", ["submitted", "auto_submitted", "completed"])
+      .limit(1)
+      .maybeSingle();
+
+    if (priorAttemptError) {
+      console.error("[assessment leaderboard] Candidate access check failed:", priorAttemptError);
+      return NextResponse.json({ ok: false, error: "Could not verify your assessment participation." }, { status: 500 });
     }
-    if (assessment.result_release === "after_close" && assessment.status !== "closed") {
-      return NextResponse.json({ ok: false, error: "The leaderboard will be available after the assessment closes." }, { status: 403 });
+    if (!priorAttempt) {
+      return NextResponse.json({ ok: false, error: "Complete this assessment before viewing its leaderboard." }, { status: 403 });
     }
 
     const { data: attempts, error: attemptsError } = await supabase
