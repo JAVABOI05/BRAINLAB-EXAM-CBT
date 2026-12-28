@@ -32,7 +32,16 @@ export async function GET(
       return NextResponse.json({ ok: false, error: "This assessment is not published." }, { status: 404 });
     }
     if (assessment.leaderboard_enabled !== true) {
-      return NextResponse.json({ ok: false, error: "The administrator has not enabled this assessment's leaderboard." }, { status: 403 });
+      // Keep this endpoint available so candidates can still access their own
+      // released results/corrections from the same page when rankings are hidden.
+      return NextResponse.json({
+        ok: true,
+        leaderboard_enabled: false,
+        assessment_title: assessment.title,
+        participant_count: 0,
+        entries: [],
+        current_user_rank: null,
+      });
     }
     const { data: attempts, error: attemptsError } = await supabase
       .from("learning_practice_attempts")
