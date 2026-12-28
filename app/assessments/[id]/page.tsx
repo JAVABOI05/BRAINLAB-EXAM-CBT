@@ -61,6 +61,7 @@ export default function AssessmentRunnerPage() {
   const [assessment, setAssessment] = useState<AssessmentInfo | null>(null);
   const [isPreview, setIsPreview] = useState(false);
   const [accessCode, setAccessCode] = useState("");
+  const [candidateDisplayName, setCandidateDisplayName] = useState("");
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [attemptToken, setAttemptToken] = useState<string | null>(null);
   const [questions, setQuestions] = useState<QuestionItem[]>([]);
@@ -124,6 +125,9 @@ export default function AssessmentRunnerPage() {
         router.replace(`/login?next=/assessments/${assessmentId}`);
         return;
       }
+
+      const savedDisplayName = auth.user.user_metadata?.full_name;
+      setCandidateDisplayName(typeof savedDisplayName === "string" ? savedDisplayName.trim().slice(0, 80) : "");
 
       const searchParams = new URLSearchParams(window.location.search);
       if (searchParams.get("preview") === "1") {
@@ -241,11 +245,36 @@ export default function AssessmentRunnerPage() {
     }
   }
 
-  function handleStart() {
+  async function handleStart() {
     if (isPreview) {
       void launchAssessment();
       return;
     }
+
+    if (assessment?.leaderboard_enabled === true) {
+      const cleanName = candidateDisplayName.trim().replace(/\\s+/g, " ");
+      if (cleanName.length < 2) {
+        setError("Enter your name as you want it displayed on the leaderboard.");
+        return;
+      }
+      if (cleanName.length > 80) {
+        setError("Your leaderboard name must be 80 characters or fewer.");
+        return;
+      }
+
+      setLoading(true);
+      const { data: updateData, error: updateError } = await supabase.auth.updateUser({
+        data: { full_name: cleanName },
+      });
+      setLoading(false);
+      if (updateError || !updateData.user) {
+        setError(updateError?.message || "We couldn't save your leaderboard name. Please try again.");
+        return;
+      }
+      setCandidateDisplayName(cleanName);
+    }
+
+    setError("");
     setStartCountdown(3);
     setPhase("countdown");
   }
@@ -549,6 +578,28 @@ export default function AssessmentRunnerPage() {
                   <span className="mt-1 text-sm font-bold text-slate-900">Auto-Graded</span>
                 </div>
               </div>
+
+              {assessment.leaderboard_enabled === true && (
+                <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
+                  <label htmlFor="candidate-leaderboard-name" className="block text-xs font-bold uppercase text-blue-950">
+                    Your name for the leaderboard
+                  </label>
+                  <p className="mt-1 text-xs text-blue-800">
+                    Enter your real name as you want it displayed to other students. We save it to your account so it carries across your assessments.
+                  </p>
+                  <input
+                    id="candidate-leaderboard-name"
+                    type="text"
+                    autoComplete="name"
+                    maxLength={80}
+                    required
+                    value={candidateDisplayName}
+                    onChange={(e) => setCandidateDisplayName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="mt-2 w-full max-w-sm rounded-xl border border-blue-300 bg-white p-3 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                  />
+                </div>
+              )}
 
               {assessment.access_code_required && (
                 <div className="mt-6 rounded-2xl bg-amber-50/70 border border-amber-200 p-5">
