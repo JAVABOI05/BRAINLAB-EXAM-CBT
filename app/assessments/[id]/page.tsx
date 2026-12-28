@@ -251,7 +251,7 @@ export default function AssessmentRunnerPage() {
       return;
     }
 
-    if (assessment?.leaderboard_enabled === true) {
+    {
       const cleanName = candidateDisplayName.trim().replace(/\s+/g, " ");
       if (cleanName.length < 2) {
         setError("Enter your name as you want it displayed on the leaderboard.");
@@ -579,13 +579,12 @@ export default function AssessmentRunnerPage() {
                 </div>
               </div>
 
-              {assessment.leaderboard_enabled === true && (
-                <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
+              <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
                   <label htmlFor="candidate-leaderboard-name" className="block text-xs font-bold uppercase text-blue-950">
-                    Your name for the leaderboard
+                    Your full name
                   </label>
                   <p className="mt-1 text-xs text-blue-800">
-                    Enter your real name as you want it displayed to other students. We save it to your account so it carries across your assessments.
+                    Required for every assessment. This name is saved to your BrainLab account and can be displayed if a leaderboard is enabled now or later.
                   </p>
                   <input
                     id="candidate-leaderboard-name"
@@ -599,8 +598,7 @@ export default function AssessmentRunnerPage() {
                     className="mt-2 w-full max-w-sm rounded-xl border border-blue-300 bg-white p-3 text-sm font-semibold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
                   />
                 </div>
-              )}
-
+              
               {assessment.access_code_required && (
                 <div className="mt-6 rounded-2xl bg-amber-50/70 border border-amber-200 p-5">
                   <label className="block text-xs font-bold text-amber-950 uppercase">
