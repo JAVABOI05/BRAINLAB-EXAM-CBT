@@ -5,7 +5,6 @@ import { useEffect, useState, useRef } from "react";
 import {
   type ExamCalendarEvent,
   type TimeRemaining,
-  CANONICAL_UTME_EVENT,
   calculateExamCountdown,
   getActiveExamEvent,
   formatLagosDate,
@@ -37,13 +36,13 @@ export default function ExamCountdownBanner({
   const [eventsList, setEventsList] = useState<ExamCalendarEvent[]>(() => {
     if (initialEvents && initialEvents.length > 0) return initialEvents;
     if (initialEvent) return [initialEvent];
-    return [CANONICAL_UTME_EVENT];
+    return [];
   });
 
   // 3. Active event selection
   const [activeEvent, setActiveEvent] = useState<ExamCalendarEvent | null>(() => {
     if (initialEvent) return initialEvent;
-    const pool = initialEvents && initialEvents.length > 0 ? initialEvents : [CANONICAL_UTME_EVENT];
+    const pool = initialEvents && initialEvents.length > 0 ? initialEvents : [];
     return getActiveExamEvent(pool, Date.now() + skewOffsetMsRef.current, studentProgramme);
   });
 

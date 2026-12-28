@@ -73,6 +73,15 @@ async function runSuite() {
   assert(inProgress.state === "IN_PROGRESS", "Returns IN_PROGRESS state when start_time <= now <= end_time");
   assert(!inProgress.isExpired, "isExpired is false during event");
 
+  // An event without a configured end date remains active until an admin archives it.
+  const noEndEvent = { ...testEvent, end_time: null };
+  const noEndProgress = calculateExamCountdown(
+    noEndEvent,
+    new Date(noEndEvent.start_time).getTime() + 10000
+  );
+  assert(noEndProgress.state === "IN_PROGRESS", "Events without an end date remain active");
+  assert(!noEndProgress.isExpired, "Events without an end date are not treated as expired");
+
   // State: ENDED
   const endedTime = new Date(testEvent.end_time!).getTime() + 10000; // 10s after end
   const ended = calculateExamCountdown(testEvent, endedTime);

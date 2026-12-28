@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseServer";
-import { CANONICAL_UTME_EVENT, type ExamCalendarEvent, type ChannelConfig, DEFAULT_CHANNEL_CONFIG } from "@/app/lib/services/examCalendarService";
+import { type ExamCalendarEvent, type ChannelConfig, DEFAULT_CHANNEL_CONFIG } from "@/app/lib/services/examCalendarService";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +55,10 @@ export async function GET(request: NextRequest) {
       .order("priority", { ascending: true })
       .order("start_time", { ascending: true });
 
+    if (eventsError) {
+      return NextResponse.json({ error: "Failed to load examination events." }, { status: 500 });
+    }
+
     // 2. Fetch channel config
     const { data: channelRow } = await supabase
       .from("platform_configuration")
@@ -67,7 +71,7 @@ export async function GET(request: NextRequest) {
       : DEFAULT_CHANNEL_CONFIG;
 
     return NextResponse.json({
-      events: events && events.length > 0 ? events : [CANONICAL_UTME_EVENT],
+      events: events || [],
       channelConfig,
     });
   } catch (error: unknown) {
