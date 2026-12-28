@@ -136,6 +136,7 @@ export default function AssessmentsPage() {
   }, []);
 
   const getStatus = (a: Assessment): "Available" | "Scheduled" | "Closed" => {
+    if (a.status === "closed") return "Closed";
     if (a.starts_at && new Date(a.starts_at).getTime() > now) return "Scheduled";
     if (a.ends_at && new Date(a.ends_at).getTime() <= now) return "Closed";
     return "Available";
