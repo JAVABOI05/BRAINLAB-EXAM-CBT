@@ -302,7 +302,7 @@ export default function OrganisedAssessmentsAdminPage() {
         } finally {
           reader.releaseLock();
         }
-        content = new Blob(chunks);
+        content = new Blob(chunks.map((chunk) => chunk.slice().buffer as ArrayBuffer));
       } else throw new Error("The ZIP uses an unsupported compression method.");
       if (content.size > 10 * 1024 * 1024 || content.size !== uncompressedSize) throw new Error('Image "' + name + '" has an invalid size or exceeds the 10 MB per-image limit.');
       if (images.has(key)) throw new Error('The ZIP contains duplicate image filename "' + key + '". Use unique filenames.');
