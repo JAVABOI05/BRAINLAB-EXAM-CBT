@@ -79,6 +79,8 @@ export default function OrganisedAssessmentsAdminPage() {
   const [builderImageUrl, setBuilderImageUrl] = useState("");
   const [builderImageAlt, setBuilderImageAlt] = useState("");
   const [uploadingBuilderImage, setUploadingBuilderImage] = useState(false);
+  const [csvImageZip, setCsvImageZip] = useState<File | null>(null);
+  const [uploadingCsvImages, setUploadingCsvImages] = useState(false);
   const [sourceMessage, setSourceMessage] = useState("");
   const [questionCount, setQuestionCount] = useState(20);
   const [durationMinutes, setDurationMinutes] = useState(30);
@@ -239,70 +241,169 @@ export default function OrganisedAssessmentsAdminPage() {
     setSourceMessage("Question added to this assessment.");
   }
 
-  function importAssessmentCsv(file?: File) {
+  async function extractQuestionImagesFromZip(file: File, requiredNames: string[]): Promise<Map<string, Blob>> {
+    if (file.size > 100 * 1024 * 1024) throw new Error("The question images ZIP must be 100 MB or smaller.");
+    const bytes = await file.arrayBuffer();
+    const view = new DataView(bytes);
+    let endRecord = -1;
+    for (let i = bytes.byteLength - 22; i >= Math.max(0, bytes.byteLength - 65557); i--) {
+      if (i + 22 <= bytes.byteLength && view.getUint32(i, true) === 0x06054b50) { endRecord = i; break; }
+    }
+    if (endRecord < 0 || endRecord + 22 > bytes.byteLength) throw new Error("The selected file is not a valid ZIP archive.");
+    const entryCount = view.getUint16(endRecord + 10, true);
+    let cursor = view.getUint32(endRecord + 16, true);
+    const decoder = new TextDecoder();
+    const images = new Map<string, Blob>();
+    const required = new Set(requiredNames);
+    const supported = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
+    for (let entry = 0; entry < entryCount; entry++) {
+      if (cursor + 46 > bytes.byteLength || view.getUint32(cursor, true) !== 0x02014b50) throw new Error("The ZIP archive contains an invalid directory.");
+      const method = view.getUint16(cursor + 10, true);
+      const compressedSize = view.getUint32(cursor + 20, true);
+      const uncompressedSize = view.getUint32(cursor + 24, true);
+      const nameLength = view.getUint16(cursor + 28, true);
+      const extraLength = view.getUint16(cursor + 30, true);
+      const commentLength = view.getUint16(cursor + 32, true);
+      const localOffset = view.getUint32(cursor + 42, true);
+      const nextCursor = cursor + 46 + nameLength + extraLength + commentLength;
+      if (nextCursor > bytes.byteLength) throw new Error("The ZIP archive contains a truncated directory entry.");
+      const name = decoder.decode(new Uint8Array(bytes, cursor + 46, nameLength)).replace(/\\/g, "/");
+      cursor = nextCursor;
+      if (name.endsWith("/")) continue;
+      const key = name.split("/").pop()!.toLowerCase();
+      const extension = key.split(".").pop() || "";
+      if (!supported.has(extension) || !required.has(key)) continue;
+      if (uncompressedSize > 10 * 1024 * 1024) throw new Error('Image "' + name + '" exceeds the 10 MB per-image limit.');
+      if (localOffset + 30 > bytes.byteLength || view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("A ZIP image entry is malformed.");
+      const localNameLength = view.getUint16(localOffset + 26, true);
+      const localExtraLength = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const dataEnd = dataStart + compressedSize;
+      if (dataEnd > bytes.byteLength) throw new Error('Image "' + name + '" has truncated ZIP data.');
+      const compressed = new Blob([bytes.slice(dataStart, dataEnd)]);
+      let content: Blob;
+      if (method === 0) content = compressed;
+      else if (method === 8) {
+        if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot extract compressed ZIP files. Update your browser and try again.");
+        const reader = compressed.stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+        const chunks: Uint8Array[] = [];
+        let totalSize = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            totalSize += value.byteLength;
+            if (totalSize > 10 * 1024 * 1024) {
+              await reader.cancel();
+              throw new Error('Image "' + name + '" exceeds the 10 MB per-image limit.');
+            }
+            chunks.push(value);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        content = new Blob(chunks.map((chunk) => chunk.slice().buffer as ArrayBuffer));
+      } else throw new Error("The ZIP uses an unsupported compression method.");
+      if (content.size > 10 * 1024 * 1024 || content.size !== uncompressedSize) throw new Error('Image "' + name + '" has an invalid size or exceeds the 10 MB per-image limit.');
+      if (images.has(key)) throw new Error('The ZIP contains duplicate image filename "' + key + '". Use unique filenames.');
+      images.set(key, content);
+    }
+    return images;
+  }
+
+  async function importAssessmentCsv(file?: File) {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const text = String(reader.result || "");
-        const rows: string[][] = [];
-        let row: string[] = [];
-        let cell = "";
-        let quoted = false;
-        for (let i = 0; i < text.length; i++) {
-          const ch = text[i];
-          if (ch === '"' && quoted && text[i + 1] === '"') { cell += '"'; i++; }
-          else if (ch === '"') quoted = !quoted;
-          else if (ch === "," && !quoted) { row.push(cell.trim()); cell = ""; }
-          else if ((ch === "\n" || ch === "\r") && !quoted) {
-            if (ch === "\r" && text[i + 1] === "\n") i++;
-            row.push(cell.trim()); cell = "";
-            if (row.some((value) => value)) rows.push(row);
-            row = [];
-          } else cell += ch;
-        }
-        row.push(cell.trim());
-        if (row.some((value) => value)) rows.push(row);
-        if (rows.length < 2) throw new Error("CSV needs a header and at least one question.");
-        const header = rows[0].map((value) => value.toLowerCase().replace(/["']/g, "").trim());
-        const find = (...names: string[]) => header.findIndex((value) => names.includes(value));
-        const qi = find("question", "prompt");
-        const ai = find("option a", "option_a", "a");
-        const bi = find("option b", "option_b", "b");
-        const ci = find("option c", "option_c", "c");
-        const di = find("option d", "option_d", "d");
-        const ei = find("option e", "option_e", "e");
-        const ki = find("correct answer", "correct_answer", "answer", "key");
-        const xi = find("explanation", "solution");
-        const imageIndex = find("question image url", "question_image_url", "image url", "image_url", "image");
-        const imageAltIndex = find("question image alt", "question_image_alt", "image alt", "image_alt");
-        if ([qi, ai, bi, ci, di, ki].some((index) => index < 0)) {
-          throw new Error("Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer.");
-        }
-        const imported = rows.slice(1).map((values, index) => {
-          const answer = (values[ki] || "").toUpperCase();
-          if (!values[qi] || !values[ai] || !values[bi] || !values[ci] || !values[di] || !["A", "B", "C", "D", "E"].includes(answer) || (answer === "E" && (ei < 0 || !values[ei]))) return null;
-          return {
-            id: `csv_${Date.now()}_${index}`,
-            prompt: values[qi],
-            options: { A: values[ai], B: values[bi], C: values[ci], D: values[di], ...(ei >= 0 && values[ei] ? { E: values[ei] } : {}) },
-            correct_answer: answer as "A" | "B" | "C" | "D" | "E",
-            explanation: xi >= 0 ? values[xi] : undefined,
-            image_url: imageIndex >= 0 ? values[imageIndex] || undefined : undefined,
-            image_alt: imageAltIndex >= 0 ? values[imageAltIndex] || undefined : undefined,
-            marks: 1,
-          } satisfies AssessmentQuestion;
-        }).filter((item) => item !== null) as AssessmentQuestion[];
-        if (!imported.length) throw new Error("No valid question rows found. Check the answer key and required fields.");
-        setCustomQuestions((items) => [...items, ...imported]);
-        setQuestionSource("csv_import");
-        setSourceMessage(`Imported ${imported.length} questions successfully.`);
-        setError("");
-      } catch (error) {
-        setError(error instanceof Error ? error.message : "Could not read this CSV file.");
+    setError("");
+    setSourceMessage("");
+    setUploadingCsvImages(Boolean(csvImageZip));
+    try {
+      const csvText = await file.text();
+      const rows: string[][] = [];
+      let row: string[] = [];
+      let cell = "";
+      let quoted = false;
+      for (let i = 0; i < csvText.length; i++) {
+        const ch = csvText[i];
+        if (ch === '"' && quoted && csvText[i + 1] === '"') { cell += '"'; i++; }
+        else if (ch === '"') quoted = !quoted;
+        else if (ch === "," && !quoted) { row.push(cell.trim()); cell = ""; }
+        else if ((ch === "\n" || ch === "\r") && !quoted) {
+          if (ch === "\r" && csvText[i + 1] === "\n") i++;
+          row.push(cell.trim()); cell = "";
+          if (row.some((value) => value)) rows.push(row);
+          row = [];
+        } else cell += ch;
       }
-    };
-    reader.readAsText(file);
+      row.push(cell.trim());
+      if (row.some((value) => value)) rows.push(row);
+      if (rows.length < 2) throw new Error("CSV needs a header and at least one question.");
+      const header = rows[0].map((value) => value.toLowerCase().replace(/["']/g, "").trim());
+      const find = (...names: string[]) => header.findIndex((value) => names.includes(value));
+      const qi = find("question", "prompt");
+      const ai = find("option a", "option_a", "a");
+      const bi = find("option b", "option_b", "b");
+      const ci = find("option c", "option_c", "c");
+      const di = find("option d", "option_d", "d");
+      const ei = find("option e", "option_e", "e");
+      const ki = find("correct answer", "correct_answer", "answer", "key");
+      const xi = find("explanation", "solution");
+      const imageIndex = find("question image url", "question_image_url", "image url", "image_url", "image");
+      const imageAltIndex = find("question image alt", "question_image_alt", "image alt", "image_alt");
+      const filenameIndex = find("question image filename", "question_image_filename", "image filename", "image_filename");
+      if ([qi, ai, bi, ci, di, ki].some((index) => index < 0)) throw new Error("Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer.");
+      const validRows = rows.slice(1).map((values, index) => {
+        const answer = (values[ki] || "").trim().toUpperCase();
+        const valid = Boolean(values[qi] && values[ai] && values[bi] && values[ci] && values[di] && ["A", "B", "C", "D", "E"].includes(answer) && (answer !== "E" || (ei >= 0 && values[ei])));
+        const filename = filenameIndex >= 0 ? (values[filenameIndex] || "").trim().split(/[\\/]/).pop()?.toLowerCase() || "" : "";
+        return valid ? { values, answer, filename, index } : null;
+      }).filter((item): item is { values: string[]; answer: string; filename: string; index: number } => item !== null);
+      if (!validRows.length) throw new Error("No valid question rows found. Check the answer key and required fields.");
+      const requiredNames = [...new Set(validRows.map((item) => item.filename).filter(Boolean))];
+      if (requiredNames.length && !csvImageZip) throw new Error("This CSV references image filenames. Select the matching ZIP file before importing.");
+      const zipImages = csvImageZip && requiredNames.length ? await extractQuestionImagesFromZip(csvImageZip, requiredNames) : new Map<string, Blob>();
+      const missing = requiredNames.filter((name) => !zipImages.has(name));
+      if (missing.length) throw new Error("Images missing from ZIP: " + missing.slice(0, 8).join(", ") + (missing.length > 8 ? " and more" : ""));
+      if (requiredNames.length && !admin) throw new Error("Administrator session is not ready. Refresh and sign in again.");
+      const urls = new Map<string, string>();
+      const uploadedPaths: string[] = [];
+      try {
+        for (const name of requiredNames) {
+          const blob = zipImages.get(name)!;
+          const mime = name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg" : name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/gif";
+          const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "-");
+          const storagePath = admin!.id + "/assessment-csv/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "-" + safeName;
+          const { error: uploadError } = await supabase.storage.from("question-media").upload(storagePath, blob, { cacheControl: "31536000", contentType: mime, upsert: false });
+          if (uploadError) throw new Error('Could not upload "' + name + '": ' + uploadError.message);
+          uploadedPaths.push(storagePath);
+          const { data } = supabase.storage.from("question-media").getPublicUrl(storagePath);
+          if (!data.publicUrl) throw new Error('Could not create a public URL for "' + name + '".');
+          urls.set(name, data.publicUrl);
+        }
+      } catch (uploadFailure) {
+        if (uploadedPaths.length) {
+          const { error: cleanupError } = await supabase.storage.from("question-media").remove(uploadedPaths);
+          if (cleanupError) throw new Error((uploadFailure instanceof Error ? uploadFailure.message : "Image upload failed.") + " Some temporary files could not be cleaned up; contact an administrator.");
+        }
+        throw uploadFailure;
+      }
+      const imported = validRows.map(({ values, answer, filename, index }) => ({
+        id: "csv_" + Date.now() + "_" + index,
+        prompt: values[qi],
+        options: { A: values[ai], B: values[bi], C: values[ci], D: values[di], ...(ei >= 0 && values[ei] ? { E: values[ei] } : {}) },
+        correct_answer: answer as "A" | "B" | "C" | "D" | "E",
+        explanation: xi >= 0 ? values[xi] : undefined,
+        image_url: (imageIndex >= 0 ? values[imageIndex] || undefined : undefined) || (filename ? urls.get(filename) : undefined),
+        image_alt: (imageAltIndex >= 0 ? values[imageAltIndex] || undefined : undefined) || (filename ? filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") : undefined),
+        marks: 1,
+      } satisfies AssessmentQuestion));
+      setCustomQuestions((items) => [...items, ...imported]);
+      setQuestionSource("csv_import");
+      setSourceMessage("Imported " + imported.length + " questions" + (urls.size ? " and attached " + urls.size + " images" : "") + " successfully.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not import the CSV and image ZIP.");
+    } finally {
+      setUploadingCsvImages(false);
+    }
   }
 
   async function createAssessment(event: { preventDefault: () => void }) {
@@ -725,10 +826,18 @@ export default function OrganisedAssessmentsAdminPage() {
                   <>
                     <div>
                       <p className="text-sm font-bold text-blue-950 dark:text-blue-100">Import questions from CSV</p>
-                      <p className="mt-1 text-xs text-blue-900 dark:text-slate-300">Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer. Optional: Option E, Explanation, Question Image URL and Question Image Alt.</p>
+                      <p className="mt-1 text-xs text-blue-900 dark:text-slate-300">Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer. Optional: Option E, Explanation, Question Image URL, Question Image Alt and Question Image Filename.</p>
+                      <p className="mt-2 text-xs text-blue-900 dark:text-slate-300">For bulk images, list each image filename in the CSV and upload one ZIP containing those files. JPG, JPEG, PNG, WEBP and GIF are supported (10 MB per image).</p>
                     </div>
-                    <input type="file" accept=".csv,text/csv" className="block w-full text-sm text-slate-800 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-semibold file:text-blue-900 dark:file:bg-slate-700 dark:file:text-slate-100" onChange={(e) => importAssessmentCsv(e.target.files?.[0])} />
-                    <a className="text-xs font-bold text-blue-800 underline dark:text-blue-300" href="data:text/csv;charset=utf-8,Question%2COption%20A%2COption%20B%2COption%20C%2COption%20D%2CCorrect%20Answer%2CExplanation%2CQuestion%20Image%20URL%2CQuestion%20Image%20Alt%0A%22What%20is%202%2B2%3F%22%2C3%2C4%2C5%2C6%2CB%2C%22Basic%20addition%22%2C%2C" download="brainlab-assessment-template.csv">Download CSV template</a>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">1. Question images ZIP (optional — select this first)
+                      <input type="file" accept=".zip,application/zip" disabled={uploadingCsvImages} className="mt-1 block w-full text-sm text-slate-800 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-semibold file:text-blue-900 dark:file:bg-slate-700 dark:file:text-slate-100" onChange={(e) => setCsvImageZip(e.target.files?.[0] || null)} />
+                      <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{csvImageZip ? csvImageZip.name : "Choose a ZIP file with the matching image files."}</span>
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">2. Questions CSV (select after the ZIP)
+                      <input type="file" accept=".csv,text/csv" disabled={uploadingCsvImages} className="mt-1 block w-full text-sm text-slate-800 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-semibold file:text-blue-900 dark:file:bg-slate-700 dark:file:text-slate-100" onChange={(e) => { void importAssessmentCsv(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                    </label>
+                    {uploadingCsvImages && <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">Uploading and matching question images…</p>}
+                    <a className="text-xs font-bold text-blue-800 underline dark:text-blue-300" href="data:text/csv;charset=utf-8,Question%2COption%20A%2COption%20B%2COption%20C%2COption%20D%2CCorrect%20Answer%2CExplanation%2CQuestion%20Image%20URL%2CQuestion%20Image%20Alt%2CQuestion%20Image%20Filename%0A%22What%20is%202%2B2%3F%22%2C3%2C4%2C5%2C6%2CB%2C%22Basic%20addition%22%2C%2C" download="brainlab-assessment-template.csv">Download CSV template</a>
                   </>
                 ) : (
                   <>
