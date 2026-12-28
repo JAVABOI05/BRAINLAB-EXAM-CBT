@@ -90,12 +90,7 @@ export interface HeroConfig {
   primaryCta: { label: string; href: string };
   secondaryCta: { label: string; href: string };
   disclosure: ClaimNode<string>;
-  countdown: {
-    targetExam: string;
-    targetDate: string; // ISO string e.g. "2027-04-19T08:00:00Z"
-    status: ClaimsRegisterStatus;
-  };
-}
+ }
 
 export interface LoopStageConfig {
   id: "learn" | "practise" | "diagnose" | "improve" | "master";
@@ -300,12 +295,7 @@ export const HOMEPAGE_CONTENT_CONFIG: HomepageContentConfig = {
       sourceNote: "Directive Section 3 Public Category Specification",
       asOfDate: "2026-11-11",
     },
-    countdown: {
-      targetExam: "JAMB UTME 2027",
-      targetDate: "2027-04-19T08:00:00Z",
-      status: "ADMIN_SET",
-    },
-  },
+   },
   audiences: [
     {
       id: "students",
