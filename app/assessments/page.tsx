@@ -231,7 +231,7 @@ export default function AssessmentsPage() {
         </header>
 
         {error && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:border-rose-900/50 dark:bg-rose-950/40 p-4 text-xs font-bold text-rose-800 dark:text-rose-300" role="alert">
+          <div className="rounded-2xl border border-rose-300 bg-[#fff1f2] p-4 text-xs font-bold text-[#881337] shadow-sm dark:border-rose-700 dark:bg-[#4c0519] dark:text-[#ffe4e6]" role="alert">
             {error}
           </div>
         )}
@@ -305,7 +305,7 @@ export default function AssessmentsPage() {
               onClick={() => setTypeFilter("competition")}
               className={`rounded-lg px-2.5 py-1 font-semibold transition ${
                 typeFilter === "competition"
-                  ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                  ? "bg-amber-100 text-amber-900 dark:bg-[#4a2b08] dark:text-amber-100"
                   : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
@@ -316,7 +316,7 @@ export default function AssessmentsPage() {
               onClick={() => setTypeFilter("organisation_quiz")}
               className={`rounded-lg px-2.5 py-1 font-semibold transition ${
                 typeFilter === "organisation_quiz"
-                  ? "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+                  ? "bg-indigo-100 text-indigo-950 dark:bg-[#1e1b4b] dark:text-indigo-100"
                   : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
