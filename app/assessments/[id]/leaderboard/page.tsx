@@ -5,6 +5,19 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabase";
 
+interface CorrectionItem {
+  id: string;
+  subject?: string;
+  type?: string;
+  text: string;
+  options?: Record<string, string>;
+  correctAnswer: string;
+  userAnswer: string;
+  isCorrect: boolean;
+  explanation?: string;
+  marks?: number;
+}
+
 interface LeaderboardEntry {
   rank: number;
   score: number;
@@ -25,6 +38,12 @@ export default function AssessmentLeaderboardPage() {
   const [participantCount, setParticipantCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [corrections, setCorrections] = useState<CorrectionItem[]>([]);
+  const [correctionsOpen, setCorrectionsOpen] = useState(false);
+  const [correctionsLoading, setCorrectionsLoading] = useState(false);
+  const [correctionsMessage, setCorrectionsMessage] = useState("");
+  const [latestAttemptNumber, setLatestAttemptNumber] = useState<number | null>(null);
+  const [latestScore, setLatestScore] = useState<{ score: number; total: number; percentage: number } | null>(null);
 
   const loadLeaderboard = useCallback(async () => {
     setError("");
@@ -65,6 +84,34 @@ export default function AssessmentLeaderboardPage() {
       active = false;
     };
   }, [assessmentId, loadLeaderboard]);
+
+  async function loadLatestCorrections() {
+    if (correctionsOpen) {
+      setCorrectionsOpen(false);
+      return;
+    }
+    setCorrectionsLoading(true);
+    setCorrectionsMessage("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Sign in to view your corrections.");
+      const response = await fetch(`/api/assessments/${assessmentId}/corrections`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || "Could not load your corrections.");
+      setCorrections(Array.isArray(data.items) ? data.items as CorrectionItem[] : []);
+      setLatestAttemptNumber(Number(data.attempt_number) || null);
+      setLatestScore({ score: Number(data.score) || 0, total: Number(data.total) || 0, percentage: Number(data.percentage) || 0 });
+      setCorrectionsOpen(true);
+    } catch (err) {
+      setCorrectionsMessage(err instanceof Error ? err.message : "Could not load your corrections.");
+    } finally {
+      setCorrectionsLoading(false);
+    }
+  }
 
   function formatDuration(sec: number) {
     const m = Math.floor(sec / 60);
@@ -284,6 +331,36 @@ export default function AssessmentLeaderboardPage() {
                   Candidates are displayed using the full names provided before the assessment. Rankings use each candidate&apos;s best percentage, with faster completion breaking ties.
                 </p>
               </div>
+            </section>
+
+            <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-600 dark:text-blue-400">Personal answer review</p>
+                  <h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">Your latest attempt corrections</h2>
+                  <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">This review always opens your most recently completed attempt. Your scoreboard position remains based on your first attempt.</p>
+                </div>
+                <button type="button" onClick={() => void loadLatestCorrections()} disabled={correctionsLoading} className="rounded-xl bg-blue-700 px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-60">
+                  {correctionsLoading ? "Loading corrections…" : correctionsOpen ? "Hide corrections" : "View corrections"}
+                </button>
+              </div>
+              {correctionsMessage && <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">{correctionsMessage}</p>}
+              {correctionsOpen && (
+                <div className="mt-5 space-y-4">
+                  {latestScore && <div className="rounded-xl bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900 dark:bg-blue-500/10 dark:text-blue-200">Attempt {latestAttemptNumber} · {latestScore.score}/{latestScore.total} · {latestScore.percentage}%</div>}
+                  {corrections.map((item, index) => (
+                    <article key={item.id || index} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-black uppercase tracking-wide text-slate-500">Question {index + 1}{item.subject ? ` · ${item.subject}` : ""}</span>
+                        <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${item.isCorrect ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>{item.isCorrect ? "Correct" : "Incorrect"} · {item.marks ?? 0} mark(s)</span>
+                      </div>
+                      <h3 className="mt-3 text-sm font-bold leading-6 text-slate-900 dark:text-white">{item.text}</h3>
+                      {item.options && <div className="mt-3 grid gap-2 sm:grid-cols-2">{(["A", "B", "C", "D", "E"] as const).filter((key) => item.options?.[key]).map((key) => <div key={key} className={`rounded-lg border p-3 text-xs ${key === item.correctAnswer ? "border-emerald-400 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200" : key === item.userAnswer ? "border-rose-300 bg-rose-50 text-rose-900 dark:bg-rose-950/20 dark:text-rose-200" : "border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300"}`}><strong>{key}.</strong> {item.options?.[key]}{key === item.correctAnswer ? " · Correct answer" : key === item.userAnswer ? " · Your answer" : ""}</div>)}</div>}
+                      {item.explanation && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-700 dark:bg-slate-800 dark:text-slate-300"><strong>Explanation:</strong> {item.explanation}</p>}
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
           </>
         )}
