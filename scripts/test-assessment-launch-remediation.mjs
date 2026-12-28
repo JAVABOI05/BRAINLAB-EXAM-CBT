@@ -7,6 +7,8 @@ const adminPage = read("app/admin/organised-assessments/page.tsx");
 const createRoute = read("app/api/admin/assessments/route.ts");
 const previewRoute = read("app/api/admin/assessments/[id]/preview/route.ts");
 const draftPreviewPage = read("app/admin/organised-assessments/[id]/preview/page.tsx");
+const leaderboardApi = read("app/api/assessments/[id]/leaderboard/route.ts");
+const correctionsApi = read("app/api/assessments/[id]/corrections/route.ts");
 
 // Timer submission must read the live answer ref, not a render-time closure.
 assert.match(runner, /const answersRef = useRef<Record<string, string>>\(\{\}\)/);
@@ -42,7 +44,7 @@ assert.match(runner, /setPhase\("completed"\)/);
 // Both direct-copy and WhatsApp sharing must lead to the actual assessment and carry its code.
 assert.match(adminPage, /assessments\/\$\{newlyCreatedCode\.id\}\?code=/);
 assert.doesNotMatch(adminPage, /Link: https:\/\/www\.brainlabacademy\.com\.ng\/cbt/);
-assert.match(adminPage, /update\(\{ is_published: nextPublished, status: nextPublished \? "open" : "draft" \}\)/);
+assert.match(adminPage, /body: JSON\.stringify\(\{ is_published: nextPublished \}\)/);
 
 // A required code failure must be confirmed, compensated, and returned as an error.
 assert.match(createRoute, /if \(codeInsertError\)/);
@@ -55,5 +57,26 @@ assert.match(createRoute, /\.update\(\{ is_published: false, status: "draft" \}\
 assert.match(createRoute, /\.from\("learning_assessments"\)\s*\.delete\(\)/);
 assert.match(createRoute, /\.select\("id"\)\s*\.maybeSingle\(\)/);
 assert.match(createRoute, /Assessment was not created because its required access code could not be provisioned/);
+
+
+assert.match(adminPage, /method: "PATCH"/);
+assert.match(adminPage, /data\.assessment\.status !== expectedStatus/);
+assert.match(leaderboardApi, /attempt_number", \{ ascending: true \}/);
+assert.match(leaderboardApi, /firstAttemptByUser/);
+assert.doesNotMatch(leaderboardApi, /bestByUser/);
+assert.match(correctionsApi, /\.eq\("user_id", user\.id\)/);
+assert.match(correctionsApi, /\.order\("attempt_number", \{ ascending: false \}\)/);
+assert.match(correctionsApi, /question_snapshot/);
+assert.match(correctionsApi, /assessment\.result_release === "after_submit"/);
+assert.match(adminPage, /setAssessmentResultRelease/);
+assert.match(adminPage, /Withhold Results & Corrections/);
+assert.match(adminPage, /Release Results & Corrections/);
+assert.match(adminPage, /body: JSON\.stringify\(\{ result_release: release \}\)/);
+assert.match(leaderboardApi, /leaderboard_enabled: false/);
+assert.match(read("app/assessments/[id]/leaderboard/page.tsx"), /Personal answer review/);
+assert.match(read("app/assessments/[id]/leaderboard/page.tsx"), /Your latest attempt corrections/);
+assert.match(read("app/api/admin/assessments/[id]/route.ts"), /Invalid result-release setting/);
+assert.match(read("app/api/admin/assessments/[id]/route.ts"), /Assessment was not updated/);
+assert.match(read("app/assessments/[id]/leaderboard/page.tsx"), /Your latest attempt corrections/);
 
 console.log("Assessment launch remediation source checks passed.");

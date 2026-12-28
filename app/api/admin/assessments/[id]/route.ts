@@ -88,7 +88,13 @@ export async function PATCH(
     if (body.max_attempts !== undefined) updates.max_attempts = Math.max(1, parseInt(body.max_attempts, 10));
     if (body.shuffle_questions !== undefined) updates.shuffle_questions = Boolean(body.shuffle_questions);
     if (body.access_code_required !== undefined) updates.access_code_required = Boolean(body.access_code_required);
-    if (body.result_release !== undefined) updates.result_release = String(body.result_release);
+    if (body.result_release !== undefined) {
+      const release = String(body.result_release);
+      if (!["after_submit", "after_close", "admin_only"].includes(release)) {
+        return NextResponse.json({ ok: false, error: "Invalid result-release setting." }, { status: 400 });
+      }
+      updates.result_release = release;
+    }
     if (body.starts_at !== undefined) updates.starts_at = body.starts_at ? new Date(body.starts_at).toISOString() : null;
     if (body.ends_at !== undefined) updates.ends_at = body.ends_at ? new Date(body.ends_at).toISOString() : null;
     if (body.custom_questions !== undefined) updates.custom_questions = body.custom_questions;
@@ -114,6 +120,10 @@ export async function PATCH(
     if (updateError) {
       console.error("[api/admin/assessments/[id]] Update error:", updateError);
       return NextResponse.json({ ok: false, error: updateError.message }, { status: 500 });
+    }
+
+    if (!updated) {
+      return NextResponse.json({ ok: false, error: "Assessment was not updated. Check administrator permissions and try again." }, { status: 403 });
     }
 
     try {

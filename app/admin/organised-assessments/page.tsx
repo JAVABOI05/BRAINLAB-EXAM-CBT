@@ -550,25 +550,39 @@ export default function OrganisedAssessmentsAdminPage() {
     setSaving(false);
   }
 
-  async function releaseAssessmentCorrections(a: Assessment) {
-    if (a.result_release === "after_submit") return;
+  async function setAssessmentResultRelease(a: Assessment, release: "admin_only" | "after_submit") {
+    const releasing = release === "after_submit";
     const confirmed = window.confirm(
-      `Release scores and answer corrections for "${a.title}" now? Candidates with completed attempts will be able to retrieve their corrections. This also makes results available immediately for future submissions.`
+      releasing
+        ? `Release results and corrections for "${a.title}" now? All completed candidates will be able to view their results and corrections.`
+        : `Withhold results and corrections for "${a.title}"? Candidates will no longer be able to view them until you release them again. Existing attempts will be preserved.`
     );
     if (!confirmed) return;
     setSaving(true);
     setError("");
     setMessage("");
-    const { error: updateError } = await supabase
-      .from("learning_assessments")
-      .update({ result_release: "after_submit" })
-      .eq("id", a.id);
-    if (updateError) setError(updateError.message);
-    else {
-      setMessage(`Results and corrections released for "${a.title}". Candidates can use "Check for Released Corrections" on their completed assessment screen.`);
-      await load();
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Your administrator session has expired. Sign in again.");
+      const response = await fetch(`/api/admin/assessments/${encodeURIComponent(a.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ result_release: release }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok || !data.assessment || data.assessment.result_release !== release) {
+        throw new Error(data.error || "The server did not confirm the result-release setting.");
+      }
+      setAssessments((items) => items.map((item) => item.id === a.id ? { ...item, result_release: release } : item));
+      setMessage(releasing
+        ? `Results and corrections released for "${a.title}". Candidates can return to the assessment page to view them.`
+        : `Results and corrections withheld for "${a.title}". Completed attempts remain saved.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update result-release settings.");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   async function togglePublished(a: Assessment) {
@@ -577,14 +591,30 @@ export default function OrganisedAssessmentsAdminPage() {
     setError("");
     setMessage("");
     const nextPublished = !a.is_published;
-    const { error: updateError } = await supabase
-      .from("learning_assessments")
-      .update({ is_published: nextPublished, status: nextPublished ? "open" : "draft" })
-      .eq("id", a.id);
-    if (updateError) setError(updateError.message);
-    else {
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Your administrator session has expired. Sign in again.");
+      const response = await fetch(`/api/admin/assessments/${encodeURIComponent(a.id)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ is_published: nextPublished }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok || !data.assessment) {
+        throw new Error(data.error || "Could not update the assessment publication state.");
+      }
+      const expectedStatus = nextPublished ? "open" : "draft";
+      if (data.assessment.is_published !== nextPublished || data.assessment.status !== expectedStatus) {
+        throw new Error("The server did not confirm the expected publication state. Please refresh and try again.");
+      }
       setMessage(a.is_published ? "Assessment unpublished." : "Assessment published and live!");
       await load();
+    } catch (publishError) {
+      setError(publishError instanceof Error ? publishError.message : "Could not update assessment publication state.");
     }
     setSaving(false);
   }
@@ -1046,23 +1076,19 @@ export default function OrganisedAssessmentsAdminPage() {
                       {a.question_count} questions · {a.duration_seconds ? Math.round(a.duration_seconds / 60) + " min" : "untimed"} · {a.max_attempts} attempt(s) · {a.theme || "blue"} theme · results: {a.result_release.replaceAll("_", " ")}
                     </p>
 
-                    {a.result_release === "after_submit" ? (
-                      <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-900">
-                        <span aria-hidden="true">✓</span>
-                        Results &amp; corrections released
-                        <span className="font-medium text-emerald-800">· Candidates can retrieve their review from the completed assessment screen.</span>
+                    <div className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 ${a.result_release === "after_submit" ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}>
+                      <div>
+                        <p className={`text-xs font-black ${a.result_release === "after_submit" ? "text-emerald-950" : "text-amber-950"}`}>
+                          {a.result_release === "after_submit" ? "Results & corrections are released" : "Results & corrections are withheld"}
+                        </p>
+                        <p className={`mt-1 text-xs ${a.result_release === "after_submit" ? "text-emerald-800" : "text-amber-800"}`}>
+                          {a.result_release === "after_submit" ? "Candidates can return to view their results and latest-attempt corrections." : "Completed attempts are saved. Candidates can view them after you release them."}
+                        </p>
                       </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                        <div>
-                          <p className="text-xs font-black text-amber-950">Corrections are currently withheld</p>
-                          <p className="mt-1 text-xs text-amber-800">Release results now so completed candidates can review their answers and explanations.</p>
-                        </div>
-                        <button type="button" className="admin-btn-primary" disabled={saving} onClick={() => void releaseAssessmentCorrections(a)}>
-                          Release Results & Corrections
-                        </button>
-                      </div>
-                    )}
+                      <button type="button" className={a.result_release === "after_submit" ? "admin-btn-light" : "admin-btn-primary"} disabled={saving} onClick={() => void setAssessmentResultRelease(a, a.result_release === "after_submit" ? "admin_only" : "after_submit")}>
+                        {a.result_release === "after_submit" ? "Withhold Results & Corrections" : "Release Results & Corrections"}
+                      </button>
+                    </div>
 
                     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs">
                       <label className="flex items-center gap-2 font-bold text-indigo-950">
