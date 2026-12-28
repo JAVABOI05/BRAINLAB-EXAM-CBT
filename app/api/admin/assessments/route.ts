@@ -157,7 +157,10 @@ export async function POST(request: NextRequest) {
     const startsAt = body.starts_at ? new Date(body.starts_at).toISOString() : null;
     const endsAt = body.ends_at ? new Date(body.ends_at).toISOString() : null;
 
-    const status = String(body.status || "open"); // draft | open | closed
+    const status = String(body.status || "open").toLowerCase(); // draft | open | closed
+    if (!["draft", "open", "closed"].includes(status)) {
+      return NextResponse.json({ ok: false, error: "Invalid assessment status. Use draft, open, or closed." }, { status: 400 });
+    }
     const isPublished = status === "open";
 
     const customQuestions = Array.isArray(body.custom_questions) ? body.custom_questions : [];
