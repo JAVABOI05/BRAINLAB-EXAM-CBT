@@ -51,32 +51,23 @@ export async function GET(
     // completed submissions that cannot be ranked because their score is unavailable.
     const participantIds = new Set((attempts || []).map((attempt) => attempt.user_id).filter(Boolean));
 
-    // Resolve names from the canonical student profile first, then Auth metadata.
+    // Resolve participant names from Supabase Auth metadata.
+    // The production database does not have a public.user_profiles table;
+    // signup stores full_name and username in auth.users.raw_user_meta_data.
     // Never expose email addresses or internal account/attempt identifiers.
     const participantIdList = Array.from(participantIds);
-    const { data: profiles, error: profilesError } = participantIdList.length
-      ? await supabase.from("user_profiles").select("id,full_name,username").in("id", participantIdList)
-      : { data: [], error: null };
-    if (profilesError) {
-      console.error("[assessment leaderboard] Profile lookup failed:", profilesError);
-      return NextResponse.json({ ok: false, error: "Could not load participant names." }, { status: 500 });
-    }
-
     const displayNames = new Map<string, string>();
-    for (const profile of profiles || []) {
-      const name = String(profile.full_name || profile.username || "").trim();
-      if (name) displayNames.set(profile.id, name.slice(0, 80));
-    }
+    const missingNameIds = new Set(participantIdList);
 
-    const missingNameIds = new Set(participantIdList.filter((id) => !displayNames.has(id)));
-    // Batch the Auth fallback instead of issuing one request per participant.
+    // Fetch Auth users in batches. A name lookup failure must not take down
+    // the scoreboard; unknown names safely fall back to "Candidate".
     for (let page = 1; missingNameIds.size > 0 && page <= 100; page += 1) {
       const { data: authData, error: authError } = await supabase.auth.admin.listUsers({
         page,
         perPage: 1000,
       });
       if (authError) {
-        console.error("[assessment leaderboard] Auth name fallback failed:", authError);
+        console.error("[assessment leaderboard] Auth name lookup failed:", authError);
         break;
       }
       for (const authUser of authData.users) {
@@ -84,7 +75,9 @@ export async function GET(
         const metadata = authUser.user_metadata || {};
         const name = [metadata.full_name, metadata.name, metadata.username]
           .find((value) => typeof value === "string" && value.trim());
-        displayNames.set(authUser.id, typeof name === "string" ? name.trim().slice(0, 80) : "Candidate");
+        if (typeof name === "string") {
+          displayNames.set(authUser.id, name.trim().slice(0, 80));
+        }
         missingNameIds.delete(authUser.id);
       }
       if (authData.users.length < 1000) break;
