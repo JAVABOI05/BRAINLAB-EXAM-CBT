@@ -55,6 +55,10 @@ export async function GET(request: NextRequest) {
       .order("priority", { ascending: true })
       .order("start_time", { ascending: true });
 
+    if (eventsError) {
+      return NextResponse.json({ error: "Failed to load examination events." }, { status: 500 });
+    }
+
     // 2. Fetch channel config
     const { data: channelRow } = await supabase
       .from("platform_configuration")
