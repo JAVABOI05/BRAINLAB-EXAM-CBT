@@ -42,6 +42,7 @@ export default function AssessmentLeaderboardPage() {
   const [assessmentTitle, setAssessmentTitle] = useState("");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [participantCount, setParticipantCount] = useState(0);
+  const [leaderboardEnabled, setLeaderboardEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [corrections, setCorrections] = useState<CorrectionItem[]>([]);
@@ -78,6 +79,7 @@ export default function AssessmentLeaderboardPage() {
     setAssessmentTitle(data.assessment_title || "");
     setEntries((data.entries || []) as LeaderboardEntry[]);
     setParticipantCount(Number(data.participant_count) || 0);
+    setLeaderboardEnabled(data.leaderboard_enabled !== false);
     setLoading(false);
   }, [assessmentId]);
 
@@ -213,9 +215,11 @@ export default function AssessmentLeaderboardPage() {
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-3xl dark:bg-blue-400/10">🏆</div>
             <h2 className="mt-5 text-lg font-black text-slate-900 dark:text-white">The podium is waiting</h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
-              {participantCount > 0
-                ? `${participantCount} ${participantCount === 1 ? "candidate has" : "candidates have"} completed this assessment, but no submission currently has a rankable score.`
-                : "No completed attempts have been recorded for this assessment yet. Complete an attempt to appear on the scoreboard."}
+              {!leaderboardEnabled
+                ? "The administrator has hidden the public scoreboard for this assessment. You can still view your own corrections below when they are released."
+                : participantCount > 0
+                  ? `${participantCount} ${participantCount === 1 ? "candidate has" : "candidates have"} completed this assessment, but no submission currently has a rankable score.`
+                  : "No completed attempts have been recorded for this assessment yet. Complete an attempt to appear on the scoreboard."}
             </p>
           </section>
         ) : (
