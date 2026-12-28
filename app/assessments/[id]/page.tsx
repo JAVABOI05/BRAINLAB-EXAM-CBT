@@ -528,7 +528,7 @@ export default function AssessmentRunnerPage() {
             </div>
           )}
           {error && (
-            <div role="alert" className="mb-6 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm font-semibold leading-6 text-rose-900 shadow-sm dark:border-rose-400/40 dark:bg-rose-950/80 dark:text-rose-100">
+            <div role="alert" className="mb-6 rounded-2xl border border-rose-300 bg-[#fff1f2] p-4 text-sm font-semibold leading-6 text-[#881337] shadow-sm dark:border-rose-400 dark:bg-[#4c0519] dark:text-[#ffe4e6]">
               {error}
             </div>
           )}
@@ -554,7 +554,7 @@ export default function AssessmentRunnerPage() {
                 </div>
               </div>
               <div className="p-5 sm:p-9">
-              <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-indigo-800 dark:border-indigo-400/40 dark:bg-indigo-400/10 dark:text-indigo-200">
+              <span className="inline-flex items-center rounded-full border border-indigo-300 bg-indigo-100 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-indigo-950 shadow-sm dark:border-indigo-400 dark:bg-[#1e1b4b] dark:text-indigo-100">
                 {assessment.assessment_type === "competition" ? "Official Competition" : "Organisation Assessment"}
               </span>
               <p className="mt-1 text-xs font-bold text-[var(--assessment-muted)]">Review your assessment details before you begin. Your assigned theme remains consistent regardless of your website display preference.</p>
@@ -580,11 +580,11 @@ export default function AssessmentRunnerPage() {
                 </div>
               </div>
 
-              <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
-                  <label htmlFor="candidate-leaderboard-name" className="block text-xs font-bold uppercase text-blue-950">
+              <div className="mt-6 rounded-2xl border border-blue-300 bg-[#eff6ff] p-5 dark:border-blue-700 dark:bg-[#10284a]">
+                  <label htmlFor="candidate-leaderboard-name" className="block text-xs font-bold uppercase text-blue-950 dark:text-blue-100">
                     Your full name
                   </label>
-                  <p className="mt-1 text-xs text-blue-800">
+                  <p className="mt-1 text-xs text-blue-800 dark:text-blue-200">
                     Required for every assessment. This name is saved to your BrainLab account and can be displayed if a leaderboard is enabled now or later.
                   </p>
                   <input
@@ -601,11 +601,11 @@ export default function AssessmentRunnerPage() {
                 </div>
               
               {assessment.access_code_required && (
-                <div className="mt-6 rounded-2xl bg-amber-50/70 border border-amber-200 p-5">
-                  <label className="block text-xs font-bold text-amber-950 uppercase">
+                <div className="mt-6 rounded-2xl border border-amber-300 bg-[#fffbeb] p-5 dark:border-amber-700 dark:bg-[#3b2508]">
+                  <label className="block text-xs font-bold uppercase text-amber-950 dark:text-amber-100">
                     🔑 Access Code Required
                   </label>
-                  <p className="mt-1 text-xs text-amber-800">
+                  <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">
                     Enter the access pass code issued by your institution or competition host:
                   </p>
                   <input
@@ -651,7 +651,7 @@ export default function AssessmentRunnerPage() {
           {phase === "running" && questions.length > 0 && (
             <div>
               {isPreview && (
-                <div role="status" className="mb-5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950">
+                <div role="status" className="mb-5 rounded-2xl border border-amber-300 bg-[#fffbeb] px-4 py-3 text-xs font-bold text-amber-950 dark:border-amber-600 dark:bg-[#3b2508] dark:text-amber-100">
                   Administrator preview · This is the actual candidate interface. No attempt, timer, answer save, or submission is created.
                 </div>
               )}
@@ -868,7 +868,7 @@ export default function AssessmentRunnerPage() {
                   <button type="button" onClick={() => void checkReleasedCorrections()} className="w-full rounded-xl border border-[var(--assessment-accent)] bg-[var(--assessment-card)] px-5 py-3 text-sm font-extrabold text-[var(--assessment-accent)] transition hover:bg-[var(--assessment-muted-surface)]">
                     Check for Released Corrections
                   </button>
-                  {reviewStatusMessage && <p role="status" className="mt-2 text-center text-xs font-semibold text-[var(--assessment-muted)]">{reviewStatusMessage}</p>}
+                  {reviewStatusMessage && <p role="status" className="mt-2 rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-center text-xs font-semibold text-sky-950 dark:border-sky-700 dark:bg-[#082f49] dark:text-sky-100">{reviewStatusMessage}</p>}
                 </div>
               )}
 
