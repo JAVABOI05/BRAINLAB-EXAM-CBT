@@ -587,7 +587,7 @@ export default function OrganisedAssessmentsAdminPage() {
           </div>
         )}
 
-        <section className="admin-section admin-grid-2">
+        <section className="admin-section flex flex-col gap-6">
           {/* Create Assessment Form */}
           <form className="admin-card" onSubmit={createAssessment}>
             <h2 className="admin-card-title">Create assessment draft</h2>
@@ -668,29 +668,29 @@ export default function OrganisedAssessmentsAdminPage() {
                 </div>
               </>
             ) : (
-              <div className="mt-4 space-y-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+              <div className="mt-4 space-y-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4 dark:border-slate-700 dark:bg-slate-900/80">
                 {questionSource === "csv_import" ? (
                   <>
                     <div>
-                      <p className="text-sm font-bold text-blue-950">Import questions from CSV</p>
-                      <p className="mt-1 text-xs text-blue-900">Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer. Optional: Option E, Explanation.</p>
+                      <p className="text-sm font-bold text-blue-950 dark:text-blue-100">Import questions from CSV</p>
+                      <p className="mt-1 text-xs text-blue-900 dark:text-slate-300">Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer. Optional: Option E, Explanation.</p>
                     </div>
-                    <input type="file" accept=".csv,text/csv" className="block w-full text-sm" onChange={(e) => importAssessmentCsv(e.target.files?.[0])} />
-                    <a className="text-xs font-bold text-blue-800 underline" href="data:text/csv;charset=utf-8,Question%2COption%20A%2COption%20B%2COption%20C%2COption%20D%2CCorrect%20Answer%2CExplanation%0A%22What%20is%202%2B2%3F%22%2C3%2C4%2C5%2C6%2CB%2C%22Basic%20addition%22" download="brainlab-assessment-template.csv">Download CSV template</a>
+                    <input type="file" accept=".csv,text/csv" className="block w-full text-sm text-slate-800 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-semibold file:text-blue-900 dark:file:bg-slate-700 dark:file:text-slate-100" onChange={(e) => importAssessmentCsv(e.target.files?.[0])} />
+                    <a className="text-xs font-bold text-blue-800 underline dark:text-blue-300" href="data:text/csv;charset=utf-8,Question%2COption%20A%2COption%20B%2COption%20C%2COption%20D%2CCorrect%20Answer%2CExplanation%0A%22What%20is%202%2B2%3F%22%2C3%2C4%2C5%2C6%2CB%2C%22Basic%20addition%22" download="brainlab-assessment-template.csv">Download CSV template</a>
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-bold text-blue-950">Build questions</p>
+                    <p className="text-sm font-bold text-blue-950 dark:text-blue-100">Build questions</p>
                     <textarea className="admin-input" rows={3} value={builderPrompt} onChange={(e) => setBuilderPrompt(e.target.value)} placeholder="Enter the question prompt" />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {(["A", "B", "C", "D", "E"] as const).map((option) => (
-                        <label key={option} className="text-xs font-semibold text-slate-700">
+                        <label key={option} className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                           Option {option}
                           <input className="admin-input mt-1" value={builderOptions[option]} onChange={(e) => setBuilderOptions((old) => ({ ...old, [option]: e.target.value }))} />
                         </label>
                       ))}
                     </div>
-                    <label className="text-xs font-semibold text-slate-700">Correct answer</label>
+                    <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Correct answer</label>
                     <select className="admin-input" value={builderAnswer} onChange={(e) => setBuilderAnswer(e.target.value as typeof builderAnswer)}>
                       {(["A", "B", "C", "D", "E"] as const).map((option) => <option key={option} value={option} disabled={option === "E" && !builderOptions.E.trim()}>Option {option}</option>)}
                     </select>
@@ -698,11 +698,11 @@ export default function OrganisedAssessmentsAdminPage() {
                     <button type="button" className="admin-btn-primary" onClick={addBuilderQuestion}>Add question</button>
                   </>
                 )}
-                {sourceMessage && <p className="text-xs font-bold text-emerald-800">{sourceMessage}</p>}
-                <div className="rounded-lg border border-blue-200 bg-white p-3">
-                  <p className="text-xs font-bold text-slate-900">Questions attached: {customQuestions.length}</p>
+                {sourceMessage && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">{sourceMessage}</p>}
+                <div className="rounded-lg border border-blue-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100">Questions attached: {customQuestions.length}</p>
                   {customQuestions.length > 0 && (
-                    <ol className="mt-2 space-y-2 text-xs text-slate-700">
+                    <ol className="mt-2 space-y-2 text-xs text-slate-700 dark:text-slate-200">
                       {customQuestions.map((question, index) => (
                         <li key={question.id} className="flex items-start justify-between gap-3">
                           <span>{index + 1}. {question.prompt}</span>
