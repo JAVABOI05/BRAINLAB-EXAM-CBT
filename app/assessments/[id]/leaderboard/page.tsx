@@ -343,7 +343,7 @@ export default function AssessmentLeaderboardPage() {
 
 
           </>
-        )
+        )}
 
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -373,7 +373,7 @@ export default function AssessmentLeaderboardPage() {
               ))}
             </div>
           )}
-        </section>}
+        </section>
       </main>
     </div>
   );
