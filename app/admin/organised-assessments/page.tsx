@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { getAdminSession, type AdminUser } from "../../lib/adminAuth";
@@ -36,6 +37,8 @@ type AssessmentQuestion = {
   options: { A: string; B: string; C: string; D: string; E?: string };
   correct_answer: "A" | "B" | "C" | "D" | "E";
   explanation?: string;
+  image_url?: string;
+  image_alt?: string;
   marks: number;
 };
 
@@ -73,6 +76,9 @@ export default function OrganisedAssessmentsAdminPage() {
   const [builderOptions, setBuilderOptions] = useState({ A: "", B: "", C: "", D: "", E: "" });
   const [builderAnswer, setBuilderAnswer] = useState<"A" | "B" | "C" | "D" | "E">("A");
   const [builderExplanation, setBuilderExplanation] = useState("");
+  const [builderImageUrl, setBuilderImageUrl] = useState("");
+  const [builderImageAlt, setBuilderImageAlt] = useState("");
+  const [uploadingBuilderImage, setUploadingBuilderImage] = useState(false);
   const [sourceMessage, setSourceMessage] = useState("");
   const [questionCount, setQuestionCount] = useState(20);
   const [durationMinutes, setDurationMinutes] = useState(30);
@@ -166,6 +172,44 @@ export default function OrganisedAssessmentsAdminPage() {
     };
   }, [router, load]);
 
+  async function uploadBuilderImage(file?: File) {
+    if (!file) return;
+    if (!admin) {
+      setError("Administrator session is not ready. Refresh and sign in again.");
+      return;
+    }
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowedTypes.includes(file.type)) {
+      setError("Use a JPG, PNG, WEBP or GIF image.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Question images must be 10 MB or smaller.");
+      return;
+    }
+    setUploadingBuilderImage(true);
+    setError("");
+    try {
+      const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80) || "question-image";
+      const path = `${admin.id}/assessment-builder/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;
+      const { error: uploadError } = await supabase.storage.from("question-media").upload(path, file, {
+        cacheControl: "31536000",
+        contentType: file.type,
+        upsert: false,
+      });
+      if (uploadError) throw new Error(uploadError.message);
+      const { data } = supabase.storage.from("question-media").getPublicUrl(path);
+      if (!data.publicUrl) throw new Error("Image uploaded, but its public URL could not be created.");
+      setBuilderImageUrl(data.publicUrl);
+      setBuilderImageAlt(file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 120));
+      setSourceMessage("Question image uploaded successfully.");
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Could not upload the question image.");
+    } finally {
+      setUploadingBuilderImage(false);
+    }
+  }
+
   function addBuilderQuestion() {
     if (![builderPrompt, builderOptions.A, builderOptions.B, builderOptions.C, builderOptions.D].every((value) => value.trim())) {
       setError("Complete the question prompt and options A–D before adding it.");
@@ -181,12 +225,16 @@ export default function OrganisedAssessmentsAdminPage() {
       options: { A: builderOptions.A.trim(), B: builderOptions.B.trim(), C: builderOptions.C.trim(), D: builderOptions.D.trim(), ...(builderOptions.E.trim() ? { E: builderOptions.E.trim() } : {}) },
       correct_answer: builderAnswer,
       explanation: builderExplanation.trim() || undefined,
+      image_url: builderImageUrl.trim() || undefined,
+      image_alt: builderImageAlt.trim() || undefined,
       marks: 1,
     }]);
     setBuilderPrompt("");
     setBuilderOptions({ A: "", B: "", C: "", D: "", E: "" });
     setBuilderAnswer("A");
     setBuilderExplanation("");
+    setBuilderImageUrl("");
+    setBuilderImageAlt("");
     setError("");
     setSourceMessage("Question added to this assessment.");
   }
@@ -226,6 +274,8 @@ export default function OrganisedAssessmentsAdminPage() {
         const ei = find("option e", "option_e", "e");
         const ki = find("correct answer", "correct_answer", "answer", "key");
         const xi = find("explanation", "solution");
+        const imageIndex = find("question image url", "question_image_url", "image url", "image_url", "image");
+        const imageAltIndex = find("question image alt", "question_image_alt", "image alt", "image_alt");
         if ([qi, ai, bi, ci, di, ki].some((index) => index < 0)) {
           throw new Error("Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer.");
         }
@@ -238,6 +288,8 @@ export default function OrganisedAssessmentsAdminPage() {
             options: { A: values[ai], B: values[bi], C: values[ci], D: values[di], ...(ei >= 0 && values[ei] ? { E: values[ei] } : {}) },
             correct_answer: answer as "A" | "B" | "C" | "D" | "E",
             explanation: xi >= 0 ? values[xi] : undefined,
+            image_url: imageIndex >= 0 ? values[imageIndex] || undefined : undefined,
+            image_alt: imageAltIndex >= 0 ? values[imageAltIndex] || undefined : undefined,
             marks: 1,
           } satisfies AssessmentQuestion;
         }).filter((item) => item !== null) as AssessmentQuestion[];
@@ -673,10 +725,10 @@ export default function OrganisedAssessmentsAdminPage() {
                   <>
                     <div>
                       <p className="text-sm font-bold text-blue-950 dark:text-blue-100">Import questions from CSV</p>
-                      <p className="mt-1 text-xs text-blue-900 dark:text-slate-300">Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer. Optional: Option E, Explanation.</p>
+                      <p className="mt-1 text-xs text-blue-900 dark:text-slate-300">Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer. Optional: Option E, Explanation, Question Image URL and Question Image Alt.</p>
                     </div>
                     <input type="file" accept=".csv,text/csv" className="block w-full text-sm text-slate-800 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-semibold file:text-blue-900 dark:file:bg-slate-700 dark:file:text-slate-100" onChange={(e) => importAssessmentCsv(e.target.files?.[0])} />
-                    <a className="text-xs font-bold text-blue-800 underline dark:text-blue-300" href="data:text/csv;charset=utf-8,Question%2COption%20A%2COption%20B%2COption%20C%2COption%20D%2CCorrect%20Answer%2CExplanation%0A%22What%20is%202%2B2%3F%22%2C3%2C4%2C5%2C6%2CB%2C%22Basic%20addition%22" download="brainlab-assessment-template.csv">Download CSV template</a>
+                    <a className="text-xs font-bold text-blue-800 underline dark:text-blue-300" href="data:text/csv;charset=utf-8,Question%2COption%20A%2COption%20B%2COption%20C%2COption%20D%2CCorrect%20Answer%2CExplanation%2CQuestion%20Image%20URL%2CQuestion%20Image%20Alt%0A%22What%20is%202%2B2%3F%22%2C3%2C4%2C5%2C6%2CB%2C%22Basic%20addition%22%2C%2C" download="brainlab-assessment-template.csv">Download CSV template</a>
                   </>
                 ) : (
                   <>
@@ -694,6 +746,15 @@ export default function OrganisedAssessmentsAdminPage() {
                     <select className="admin-input" value={builderAnswer} onChange={(e) => setBuilderAnswer(e.target.value as typeof builderAnswer)}>
                       {(["A", "B", "C", "D", "E"] as const).map((option) => <option key={option} value={option} disabled={option === "E" && !builderOptions.E.trim()}>Option {option}</option>)}
                     </select>
+                    <div className="space-y-2 rounded-xl border border-dashed border-blue-300 bg-white/70 p-3 dark:border-slate-600 dark:bg-slate-800/70">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Question image (optional)
+                        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={uploadingBuilderImage} onChange={(e) => { void uploadBuilderImage(e.target.files?.[0]); e.currentTarget.value = ""; }} className="mt-2 block w-full text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-semibold file:text-blue-900 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-slate-100" />
+                      </label>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">JPG, PNG, WEBP or GIF · Maximum 10 MB. Images are stored in BrainLab question media.</p>
+                      {uploadingBuilderImage && <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">Uploading image…</p>}
+                      {builderImageUrl && <div className="flex items-start gap-3"><Image src={builderImageUrl} alt={builderImageAlt || "Question image preview"} width={320} height={220} unoptimized className="max-h-36 w-auto rounded-lg border border-slate-200 object-contain" /><button type="button" className="text-xs font-bold text-rose-700 underline" onClick={() => { setBuilderImageUrl(""); setBuilderImageAlt(""); }}>Remove image</button></div>}
+                      {builderImageUrl && <input className="admin-input" value={builderImageAlt} onChange={(e) => setBuilderImageAlt(e.target.value)} placeholder="Image description for accessibility (optional)" maxLength={120} />}
+                    </div>
                     <textarea className="admin-input" rows={2} value={builderExplanation} onChange={(e) => setBuilderExplanation(e.target.value)} placeholder="Explanation (optional)" />
                     <button type="button" className="admin-btn-primary" onClick={addBuilderQuestion}>Add question</button>
                   </>
@@ -705,7 +766,7 @@ export default function OrganisedAssessmentsAdminPage() {
                     <ol className="mt-2 space-y-2 text-xs text-slate-700 dark:text-slate-200">
                       {customQuestions.map((question, index) => (
                         <li key={question.id} className="flex items-start justify-between gap-3">
-                          <span>{index + 1}. {question.prompt}</span>
+                          <span className="min-w-0">{index + 1}. {question.prompt}{question.image_url && <Image src={question.image_url} alt={question.image_alt || "Question image"} width={320} height={220} unoptimized className="mt-2 max-h-24 w-auto rounded-lg object-contain" />}</span>
                           <button type="button" className="font-bold text-rose-700 underline" onClick={() => setCustomQuestions((items) => items.filter((item) => item.id !== question.id))}>Remove</button>
                         </li>
                       ))}

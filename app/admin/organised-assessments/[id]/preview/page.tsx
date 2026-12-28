@@ -14,6 +14,7 @@ type PreviewQuestion = {
   option_c: string;
   option_d: string;
   question_image_url?: string | null;
+  question_image_alt?: string | null;
 };
 
 type PreviewPayload = {
@@ -129,7 +130,7 @@ export default function AssessmentDraftPreviewPage() {
                 <span className="text-xs font-bold text-slate-400">Question {index + 1}</span>
               </div>
               <h2 className="mt-4 text-base font-semibold leading-7 text-slate-950 sm:text-lg">{question.question}</h2>
-              {question.question_image_url ? <img src={question.question_image_url} alt="Question illustration" className="mt-4 max-h-64 rounded-xl border border-slate-200 object-contain" /> : null}
+              {question.question_image_url ? <img src={question.question_image_url} alt={question.question_image_alt || "Question illustration"} className="mt-4 max-h-[min(65vh,34rem)] w-full rounded-xl border border-slate-200 bg-slate-50 object-contain p-2" /> : null}
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 {([
                   ["A", question.option_a], ["B", question.option_b],

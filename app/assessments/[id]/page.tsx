@@ -51,7 +51,8 @@ interface QuestionItem {
   option_b: string;
   option_c: string;
   option_d: string;
-  question_image_url?: string;
+  question_image_url?: string | null;
+  question_image_alt?: string | null;
 }
 
 export default function AssessmentRunnerPage() {
@@ -710,6 +711,19 @@ export default function AssessmentRunnerPage() {
                     <h3 className="mt-3 text-lg font-semibold leading-relaxed text-slate-950 sm:text-2xl">
                       {q.question}
                     </h3>
+                    {q.question_image_url && (
+                      <figure className="mt-5 overflow-hidden rounded-2xl border border-[var(--assessment-border)] bg-[var(--assessment-muted-surface)] p-2 sm:p-3">
+                        <Image
+                          src={q.question_image_url}
+                          alt={q.question_image_alt || "Illustration for this question"}
+                          width={1200}
+                          height={900}
+                          unoptimized
+                          className="mx-auto h-auto max-h-[min(65vh,34rem)] w-full object-contain"
+                        />
+                        {q.question_image_alt && <figcaption className="mt-2 text-center text-xs text-[var(--assessment-muted)]">{q.question_image_alt}</figcaption>}
+                      </figure>
+                    )}
 
                     {/* Options */}
                     <div className="mt-6 space-y-3">
