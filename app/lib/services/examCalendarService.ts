@@ -49,20 +49,8 @@ export interface TimeRemaining {
   formattedLagosDate?: string;
 }
 
-// Canonical fallback: 2027 JAMB UTME National Examination (08:00 WAT = 07:00 UTC on 2027-04-18)
-export const CANONICAL_UTME_EVENT: ExamCalendarEvent = {
-  id: "canonical-utme-2027",
-  name: "2027 JAMB UTME National Examination",
-  short_name: "JAMB UTME",
-  programme: "utme",
-  start_time: "2027-04-18T07:00:00.000Z",
-  end_time: "2027-04-28T16:00:00.000Z",
-  short_note: "Official Computer Based Test across all accredited CBT examination centres nationwide.",
-  official_source_url: "https://www.jamb.gov.ng",
-  placement: "both",
-  priority: 10,
-  status: "published",
-};
+// Examination dates are sourced exclusively from exam_calendar_events.
+// No application-level date fallback is used; administrators manage dates in /admin/calendar.
 
 /**
  * Calculates countdown remaining against effective time (adjusted for server skew).
@@ -151,12 +139,12 @@ export async function fetchPublishedExamEvents(options?: {
 
     const { data, error } = await query;
     if (error || !data || data.length === 0) {
-      // Return safe canonical fallback if table not yet populated or offline
-      return [CANONICAL_UTME_EVENT];
+      // Never invent a date when the authoritative calendar is empty or unavailable.
+      return [];
     }
     return data as ExamCalendarEvent[];
   } catch {
-    return [CANONICAL_UTME_EVENT];
+    return [];
   }
 }
 
