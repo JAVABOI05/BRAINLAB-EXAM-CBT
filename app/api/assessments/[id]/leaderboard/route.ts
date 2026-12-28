@@ -34,23 +34,6 @@ export async function GET(
     if (assessment.leaderboard_enabled !== true) {
       return NextResponse.json({ ok: false, error: "The administrator has not enabled this assessment's leaderboard." }, { status: 403 });
     }
-    const { data: priorAttempt, error: priorAttemptError } = await supabase
-      .from("learning_practice_attempts")
-      .select("id")
-      .eq("assessment_id", assessmentId)
-      .eq("user_id", user.id)
-      .in("status", ["submitted", "auto_submitted", "completed"])
-      .limit(1)
-      .maybeSingle();
-
-    if (priorAttemptError) {
-      console.error("[assessment leaderboard] Candidate access check failed:", priorAttemptError);
-      return NextResponse.json({ ok: false, error: "Could not verify your assessment participation." }, { status: 500 });
-    }
-    if (!priorAttempt) {
-      return NextResponse.json({ ok: false, error: "Complete this assessment before viewing its leaderboard." }, { status: 403 });
-    }
-
     const { data: attempts, error: attemptsError } = await supabase
       .from("learning_practice_attempts")
       .select("id,user_id,score,total,started_at,submitted_at,updated_at")
