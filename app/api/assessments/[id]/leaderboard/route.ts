@@ -36,9 +36,10 @@ export async function GET(
     }
     const { data: attempts, error: attemptsError } = await supabase
       .from("learning_practice_attempts")
-      .select("id,user_id,score,total,started_at,submitted_at,updated_at")
+      .select("id,user_id,attempt_number,score,total,started_at,submitted_at,updated_at")
       .eq("assessment_id", assessmentId)
       .in("status", ["submitted", "auto_submitted", "completed"])
+      .order("attempt_number", { ascending: true })
       .order("submitted_at", { ascending: true })
       .limit(10000);
 
@@ -84,22 +85,24 @@ export async function GET(
     }
     for (const userId of missingNameIds) displayNames.set(userId, "Candidate");
 
-    // Keep each candidate's best percentage; break that candidate's own ties by time.
-    const bestByUser = new Map<string, {
+    // The scoreboard is permanently based on each candidate's first completed attempt.
+    // Later attempts are intentionally excluded from rankings; corrections use the latest attempt separately.
+    const firstAttemptByUser = new Map<string, {
       id: string; user_id: string; score: number; total: number;
       percentage: number; duration_seconds: number; submitted_at: string;
     }>();
 
     for (const attempt of attempts || []) {
+      if (!attempt.user_id || firstAttemptByUser.has(attempt.user_id)) continue;
       const score = Number(attempt.score || 0);
       const total = Number(attempt.total || 0);
-      if (!attempt.user_id || total <= 0) continue;
+      if (total <= 0) continue;
       const start = new Date(attempt.started_at).getTime();
       const submittedAt = attempt.submitted_at || attempt.updated_at;
       const end = new Date(submittedAt).getTime();
       if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) continue;
 
-      const candidate = {
+      firstAttemptByUser.set(attempt.user_id, {
         id: attempt.id,
         user_id: attempt.user_id,
         score,
@@ -107,15 +110,10 @@ export async function GET(
         percentage: Math.round((score / total) * 10000) / 100,
         duration_seconds: Math.max(1, Math.round((end - start) / 1000)),
         submitted_at: submittedAt,
-      };
-      const previous = bestByUser.get(attempt.user_id);
-      if (!previous || candidate.percentage > previous.percentage ||
-        (candidate.percentage === previous.percentage && candidate.duration_seconds < previous.duration_seconds)) {
-        bestByUser.set(attempt.user_id, candidate);
-      }
+      });
     }
 
-    const ranked = Array.from(bestByUser.values())
+    const ranked = Array.from(firstAttemptByUser.values())
       .sort((a, b) => b.percentage - a.percentage || a.duration_seconds - b.duration_seconds)
       .map((entry, index) => ({
         rank: index + 1,
