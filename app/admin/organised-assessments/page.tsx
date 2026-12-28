@@ -795,12 +795,12 @@ export default function OrganisedAssessmentsAdminPage() {
                       <p className="mt-1 text-xs text-blue-900 dark:text-slate-300">Required columns: Question, Option A, Option B, Option C, Option D, Correct Answer. Optional: Option E, Explanation, Question Image URL, Question Image Alt and Question Image Filename.</p>
                       <p className="mt-2 text-xs text-blue-900 dark:text-slate-300">For bulk images, list each image filename in the CSV and upload one ZIP containing those files. JPG, JPEG, PNG, WEBP and GIF are supported (10 MB per image).</p>
                     </div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">1. Questions CSV
-                      <input type="file" accept=".csv,text/csv" disabled={uploadingCsvImages} className="mt-1 block w-full text-sm text-slate-800 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-semibold file:text-blue-900 dark:file:bg-slate-700 dark:file:text-slate-100" onChange={(e) => { void importAssessmentCsv(e.target.files?.[0]); e.currentTarget.value = ""; }} />
-                    </label>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">2. Question images ZIP (optional)
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">1. Question images ZIP (optional — select this first)
                       <input type="file" accept=".zip,application/zip" disabled={uploadingCsvImages} className="mt-1 block w-full text-sm text-slate-800 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-semibold file:text-blue-900 dark:file:bg-slate-700 dark:file:text-slate-100" onChange={(e) => setCsvImageZip(e.target.files?.[0] || null)} />
                       <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{csvImageZip ? csvImageZip.name : "Choose a ZIP file with the matching image files."}</span>
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">2. Questions CSV (select after the ZIP)
+                      <input type="file" accept=".csv,text/csv" disabled={uploadingCsvImages} className="mt-1 block w-full text-sm text-slate-800 dark:text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-100 file:px-3 file:py-2 file:font-semibold file:text-blue-900 dark:file:bg-slate-700 dark:file:text-slate-100" onChange={(e) => { void importAssessmentCsv(e.target.files?.[0]); e.currentTarget.value = ""; }} />
                     </label>
                     {uploadingCsvImages && <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">Uploading and matching question images…</p>}
                     <a className="text-xs font-bold text-blue-800 underline dark:text-blue-300" href="data:text/csv;charset=utf-8,Question%2COption%20A%2COption%20B%2COption%20C%2COption%20D%2CCorrect%20Answer%2CExplanation%2CQuestion%20Image%20URL%2CQuestion%20Image%20Alt%2CQuestion%20Image%20Filename%0A%22What%20is%202%2B2%3F%22%2C3%2C4%2C5%2C6%2CB%2C%22Basic%20addition%22%2C%2C" download="brainlab-assessment-template.csv">Download CSV template</a>
