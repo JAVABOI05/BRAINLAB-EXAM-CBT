@@ -13,7 +13,7 @@ interface LeaderboardEntry {
   duration_seconds: number;
   submitted_at: string;
   is_current_user: boolean;
-  masked_handle: string;
+  display_name: string;
 }
 
 export default function AssessmentLeaderboardPage() {
@@ -22,6 +22,7 @@ export default function AssessmentLeaderboardPage() {
 
   const [assessmentTitle, setAssessmentTitle] = useState("");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [participantCount, setParticipantCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -51,6 +52,7 @@ export default function AssessmentLeaderboardPage() {
 
     setAssessmentTitle(data.assessment_title || "");
     setEntries((data.entries || []) as LeaderboardEntry[]);
+    setParticipantCount(Number(data.participant_count) || 0);
     setLoading(false);
   }, [assessmentId]);
 
@@ -133,7 +135,7 @@ export default function AssessmentLeaderboardPage() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3 text-xs font-semibold text-blue-100">
               <span className="rounded-full border border-white/15 bg-white/10 px-3 py-2">
-                {entries.length} {entries.length === 1 ? "ranked candidate" : "ranked candidates"}
+                {participantCount} {participantCount === 1 ? "participant" : "participants"}
               </span>
               <span className="rounded-full border border-white/15 bg-white/10 px-3 py-2">
                 Best verified attempt
@@ -187,8 +189,8 @@ export default function AssessmentLeaderboardPage() {
                         {item.medal}
                       </span>
                       <span className={`mt-3 text-[9px] font-black uppercase tracking-[0.14em] sm:text-[10px] ${item.accent}`}>{item.label}</span>
-                      <span className="mt-1 w-full truncate text-xs font-black text-slate-950 dark:text-white sm:mt-2 sm:text-base" title={item.entry.masked_handle}>
-                        {item.entry.masked_handle}
+                      <span className="mt-1 w-full truncate text-xs font-black text-slate-950 dark:text-white sm:mt-2 sm:text-base" title={item.entry.display_name}>
+                        {item.entry.display_name}
                       </span>
                       <span className={`mt-2 text-base font-black tabular-nums sm:text-2xl ${item.score}`}>
                         {item.entry.score}<span className="ml-1 text-[9px] font-bold opacity-70 sm:text-xs">PTS</span>
@@ -252,7 +254,7 @@ export default function AssessmentLeaderboardPage() {
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-2">
                             <span className={`font-bold ${entry.is_current_user ? "text-blue-800 dark:text-blue-200" : "text-slate-800 dark:text-slate-100"}`}>
-                              {entry.masked_handle}
+                              {entry.display_name}
                             </span>
                             {entry.is_current_user && (
                               <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-blue-700 dark:bg-blue-400/15 dark:text-blue-200">You</span>
