@@ -90,7 +90,7 @@ export interface HeroConfig {
   primaryCta: { label: string; href: string };
   secondaryCta: { label: string; href: string };
   disclosure: ClaimNode<string>;
- }
+}
 
 export interface LoopStageConfig {
   id: "learn" | "practise" | "diagnose" | "improve" | "master";
