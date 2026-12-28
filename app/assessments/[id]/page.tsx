@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { BookOpen, Clock3, Target, Repeat2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
 interface AssessmentInfo {
@@ -527,7 +528,7 @@ export default function AssessmentRunnerPage() {
             </div>
           )}
           {error && (
-            <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
+            <div role="alert" className="mb-6 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm font-semibold leading-6 text-rose-900 shadow-sm dark:border-rose-400/40 dark:bg-rose-950/80 dark:text-rose-100">
               {error}
             </div>
           )}
@@ -553,29 +554,29 @@ export default function AssessmentRunnerPage() {
                 </div>
               </div>
               <div className="p-5 sm:p-9">
-              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-black uppercase tracking-wider text-indigo-700 border border-indigo-200">
-                {assessment.assessment_type === "competition" ? "🏆 Official Competition" : "📝 Organisation Assessment"}
+              <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-indigo-800 dark:border-indigo-400/40 dark:bg-indigo-400/10 dark:text-indigo-200">
+                {assessment.assessment_type === "competition" ? "Official Competition" : "Organisation Assessment"}
               </span>
               <p className="mt-1 text-xs font-bold text-[var(--assessment-muted)]">Review your assessment details before you begin. Your assigned theme remains consistent regardless of your website display preference.</p>
 
-              <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
-                <div className="rounded-2xl bg-slate-50 p-4 border border-slate-100">
-                  <span className="text-slate-400 block font-bold uppercase">Questions</span>
-                  <span className="mt-1 text-xl font-black text-slate-900">{assessment.question_count}</span>
+              <div className="mt-6 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/80">
+                  <span className="flex items-center gap-2 font-bold uppercase text-slate-600 dark:text-slate-300"><BookOpen aria-hidden="true" size={15} strokeWidth={2.2} /> Questions</span>
+                  <span className="mt-2 block text-xl font-black text-slate-950 dark:text-white">{assessment.question_count}</span>
                 </div>
-                <div className="rounded-2xl bg-slate-50 p-4 border border-slate-100">
-                  <span className="text-slate-400 block font-bold uppercase">Timer</span>
-                  <span className="mt-1 text-xl font-black text-slate-900">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/80">
+                  <span className="flex items-center gap-2 font-bold uppercase text-slate-600 dark:text-slate-300"><Clock3 aria-hidden="true" size={15} strokeWidth={2.2} /> Time</span>
+                  <span className="mt-2 block text-xl font-black text-slate-950 dark:text-white">
                     {assessment.duration_seconds ? `${Math.round(assessment.duration_seconds / 60)} mins` : "Untimed"}
                   </span>
                 </div>
-                <div className="rounded-2xl bg-slate-50 p-4 border border-slate-100">
-                  <span className="text-slate-400 block font-bold uppercase">Attempts</span>
-                  <span className="mt-1 text-xl font-black text-slate-900">{assessment.max_attempts}</span>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/80">
+                  <span className="flex items-center gap-2 font-bold uppercase text-slate-600 dark:text-slate-300"><Repeat2 aria-hidden="true" size={15} strokeWidth={2.2} /> Attempts</span>
+                  <span className="mt-2 block text-xl font-black text-slate-950 dark:text-white">{assessment.max_attempts}</span>
                 </div>
-                <div className="rounded-2xl bg-slate-50 p-4 border border-slate-100">
-                  <span className="text-slate-400 block font-bold uppercase">Scoring</span>
-                  <span className="mt-1 text-sm font-bold text-slate-900">Auto-Graded</span>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/80">
+                  <span className="flex items-center gap-2 font-bold uppercase text-slate-600 dark:text-slate-300"><Target aria-hidden="true" size={15} strokeWidth={2.2} /> Scoring</span>
+                  <span className="mt-2 block text-sm font-bold text-slate-950 dark:text-white">Auto-Graded</span>
                 </div>
               </div>
 
