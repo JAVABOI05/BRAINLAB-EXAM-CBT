@@ -285,7 +285,24 @@ export default function OrganisedAssessmentsAdminPage() {
       if (method === 0) content = compressed;
       else if (method === 8) {
         if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot extract compressed ZIP files. Update your browser and try again.");
-        content = await new Response(compressed.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+        const reader = compressed.stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+        const chunks: Uint8Array[] = [];
+        let totalSize = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            totalSize += value.byteLength;
+            if (totalSize > 10 * 1024 * 1024) {
+              await reader.cancel();
+              throw new Error('Image "' + name + '" exceeds the 10 MB per-image limit.');
+            }
+            chunks.push(value);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        content = new Blob(chunks);
       } else throw new Error("The ZIP uses an unsupported compression method.");
       if (content.size > 10 * 1024 * 1024 || content.size !== uncompressedSize) throw new Error('Image "' + name + '" has an invalid size or exceeds the 10 MB per-image limit.');
       if (images.has(key)) throw new Error('The ZIP contains duplicate image filename "' + key + '". Use unique filenames.');
@@ -348,16 +365,26 @@ export default function OrganisedAssessmentsAdminPage() {
       if (missing.length) throw new Error("Images missing from ZIP: " + missing.slice(0, 8).join(", ") + (missing.length > 8 ? " and more" : ""));
       if (requiredNames.length && !admin) throw new Error("Administrator session is not ready. Refresh and sign in again.");
       const urls = new Map<string, string>();
-      for (const name of requiredNames) {
-        const blob = zipImages.get(name)!;
-        const mime = name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg" : name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/gif";
-        const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "-");
-        const path = admin!.id + "/assessment-csv/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "-" + safeName;
-        const { error: uploadError } = await supabase.storage.from("question-media").upload(path, blob, { cacheControl: "31536000", contentType: mime, upsert: false });
-        if (uploadError) throw new Error('Could not upload "' + name + '": ' + uploadError.message);
-        const { data } = supabase.storage.from("question-media").getPublicUrl(path);
-        if (!data.publicUrl) throw new Error('Could not create a public URL for "' + name + '".');
-        urls.set(name, data.publicUrl);
+      const uploadedPaths: string[] = [];
+      try {
+        for (const name of requiredNames) {
+          const blob = zipImages.get(name)!;
+          const mime = name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg" : name.endsWith(".png") ? "image/png" : name.endsWith(".webp") ? "image/webp" : "image/gif";
+          const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "-");
+          const storagePath = admin!.id + "/assessment-csv/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "-" + safeName;
+          const { error: uploadError } = await supabase.storage.from("question-media").upload(storagePath, blob, { cacheControl: "31536000", contentType: mime, upsert: false });
+          if (uploadError) throw new Error('Could not upload "' + name + '": ' + uploadError.message);
+          uploadedPaths.push(storagePath);
+          const { data } = supabase.storage.from("question-media").getPublicUrl(storagePath);
+          if (!data.publicUrl) throw new Error('Could not create a public URL for "' + name + '".');
+          urls.set(name, data.publicUrl);
+        }
+      } catch (uploadFailure) {
+        if (uploadedPaths.length) {
+          const { error: cleanupError } = await supabase.storage.from("question-media").remove(uploadedPaths);
+          if (cleanupError) throw new Error((uploadFailure instanceof Error ? uploadFailure.message : "Image upload failed.") + " Some temporary files could not be cleaned up; contact an administrator.");
+        }
+        throw uploadFailure;
       }
       const imported = validRows.map(({ values, answer, filename, index }) => ({
         id: "csv_" + Date.now() + "_" + index,
