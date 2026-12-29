@@ -4,6 +4,11 @@
 
 begin;
 
+alter table public.competition_participants
+  add column if not exists registration_reviewed_by uuid,
+  add column if not exists registration_reviewed_at timestamptz,
+  add column if not exists registration_review_reason text;
+
 create or replace function public.register_competition_participant_atomic(
   p_competition_id uuid,
   p_user_id uuid,
@@ -136,6 +141,7 @@ $$;
 
 create or replace function public.review_competition_participant_atomic(
   p_participant_id uuid,
+  p_reviewer_id uuid,
   p_decision text,
   p_reason text default null
 )
@@ -170,7 +176,9 @@ begin
 
   update public.competition_participants
   set status = p_decision,
-      disqualification_reason = case when p_decision = 'rejected' then nullif(trim(coalesce(p_reason, '')), '') else null end
+      registration_reviewed_by = p_reviewer_id,
+      registration_reviewed_at = now(),
+      registration_review_reason = nullif(trim(coalesce(p_reason, '')), '')
   where id = p_participant_id
     and status = 'pending_approval'
   returning * into v_participant;
@@ -197,7 +205,7 @@ revoke all on function public.register_competition_participant_atomic(uuid, uuid
 grant execute on function public.register_competition_participant_atomic(uuid, uuid, text, uuid, boolean)
   to service_role;
 
-revoke all on function public.review_competition_participant_atomic(uuid, text, text)
+revoke all on function public.review_competition_participant_atomic(uuid, uuid, text, text)
   from public, anon, authenticated;
 grant execute on function public.review_competition_participant_atomic(uuid, text, text)
   to service_role;
