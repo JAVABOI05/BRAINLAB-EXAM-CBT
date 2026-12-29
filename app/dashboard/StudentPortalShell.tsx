@@ -24,7 +24,8 @@ export const STUDENT_NAV_LINKS: StudentNavItem[] = [
   { href: "/community", label: "Communities", iconId: "community" },
   { href: "/ai-learning", label: "AI Tutor", iconId: "ai-learning" },
   { href: "/cbt", label: "CBT Practice", iconId: "cbt" },
-  { href: "/challenge-arena", label: "Arena", iconId: "arena" },
+  { href: "/challenge-arena", label: "Competition Arena", iconId: "arena" },
+  { href: "/assessments", label: "Learning Assessments", iconId: "assessments" },
   { href: "/classroom", label: "Live Stage", iconId: "classroom" },
   { href: "/messages", label: "Messages", iconId: "messages" },
   { href: "/assignments", label: "Assignments", iconId: "assignments" },
@@ -77,6 +78,13 @@ function NavIcon({ iconId, className = "h-4 w-4" }: { iconId: string; className?
       return (
         <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+        </svg>
+      );
+    case "assessments":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="4" y="3" width="16" height="18" rx="2" />
+          <path d="M8 8h8M8 12h5M8 16l2 2 4-4" />
         </svg>
       );
     case "classroom":
@@ -234,18 +242,21 @@ export default function StudentPortalShell({ children }: { children: React.React
                     href={link.href}
                     title={link.label}
                     aria-label={link.label}
-                    className={`group relative flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 active:scale-95 ${
+                    className={`group relative flex h-9 ${link.href === "/challenge-arena" || link.href === "/assessments" ? "w-auto gap-2 px-3" : "w-9 justify-center"} items-center rounded-xl transition-all duration-200 active:scale-95 ${
                       isActive
                         ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-sm ring-1 ring-cyan-500/30"
                         : "text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white hover:bg-white dark:hover:bg-white/[0.08]"
                     }`}
                   >
                     <NavIcon iconId={link.iconId} className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                    {(link.href === "/challenge-arena" || link.href === "/assessments") && (
+                      <span className="whitespace-nowrap text-[11px] font-extrabold tracking-tight">{link.label}</span>
+                    )}
 
                     {/* Floating Hover Tooltip Pill */}
                     <span
                       role="tooltip"
-                      className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900/95 dark:bg-[#0E172A]/95 px-2.5 py-1 text-[11px] font-bold text-white dark:text-cyan-200 opacity-0 group-hover:opacity-100 transition-all duration-150 shadow-xl z-50 border border-slate-700/80 dark:border-white/10"
+                      className={`${link.href === "/challenge-arena" || link.href === "/assessments" ? "hidden" : "pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2"} whitespace-nowrap rounded-lg bg-slate-900/95 dark:bg-[#0E172A]/95 px-2.5 py-1 text-[11px] font-bold text-white dark:text-cyan-200 opacity-0 group-hover:opacity-100 transition-all duration-150 shadow-xl z-50 border border-slate-700/80 dark:border-white/10`}
                     >
                       {link.label}
                     </span>
@@ -572,6 +583,7 @@ export default function StudentPortalShell({ children }: { children: React.React
           {mobileMenuOpen && (
             <div className="bl-drawer-enter border-t border-slate-200/80 bg-white/95 px-4 py-3.5 dark:border-white/[0.08] dark:bg-[#070D18]/95 backdrop-blur-xl lg:hidden">
               <div className="grid grid-cols-2 gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.06]">
+                {/* Priority destinations stay first and fully labelled on mobile. */}
                 {STUDENT_NAV_LINKS.map((link) => {
                   const isActive =
                     link.href === "/dashboard"
