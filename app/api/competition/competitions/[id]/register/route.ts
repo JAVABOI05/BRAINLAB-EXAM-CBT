@@ -35,11 +35,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
 
     const now = new Date();
-    const { data: registrationControls } = await supabase
+    const { data: registrationControls, error: registrationControlsError } = await supabase
       .from("competition_emergency_controls")
       .select("target_id, is_paused, maintenance_mode")
       .eq("scope", "registration")
       .in("target_id", ["all", competitionId]);
+    if (registrationControlsError) throw registrationControlsError;
     if (registrationControls?.some((control) => control.is_paused || control.maintenance_mode)) {
       return NextResponse.json({ error: "Arena registration is temporarily paused by Super Admin." }, { status: 423 });
     }
