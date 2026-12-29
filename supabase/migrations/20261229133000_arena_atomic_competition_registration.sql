@@ -94,7 +94,7 @@ begin
 
   select count(*) into v_count
   from public.competition_participants
-  where competition_id = p_competition_id and status <> 'disqualified';
+  where competition_id = p_competition_id and status not in ('disqualified', 'rejected');
   if v_comp.max_participants is not null and v_count >= v_comp.max_participants then
     raise exception 'This competition has reached its participant limit';
   end if;
