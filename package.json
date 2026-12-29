@@ -33,6 +33,7 @@
     "test:a4": "npx tsx scripts/test-visual-motion-and-budgets.ts",
     "test:admin:pin": "npx tsx scripts/test-admin-pin-security.ts",
     "test:arena:entry": "npx tsx scripts/test-competition-exam-entry-repair.ts",
+    "test:arena:participant-status": "node scripts/test-arena-participant-status-migration.mjs",
     "test:tutors": "npx tsx scripts/test-institutional-and-tutor-architecture.ts",
     "test:inquiries": "npx tsx scripts/test-school-and-tutor-inquiries.ts",
     "test:resources": "npx tsx scripts/test-academic-resources-and-sample.ts",
