@@ -219,73 +219,80 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invite at least one other player. A permanent team requires at least two consenting founders." }, { status: 400 });
     }
 
-    const { data: existingMember } = await supabase
+    const { data: existingMember, error: existingMemberError } = await supabase
       .from("competition_team_members")
       .select("id")
       .eq("user_id", user.id)
       .eq("is_active", true)
       .maybeSingle();
+    if (existingMemberError) throw existingMemberError;
     if (existingMember) {
       return NextResponse.json({ error: "You are already a member of an active team." }, { status: 409 });
     }
 
-    const { data: occupiedFounders } = await supabase
+    const { data: occupiedFounders, error: occupiedFoundersError } = await supabase
       .from("competition_team_members")
       .select("user_id")
       .in("user_id", founderIds)
       .eq("is_active", true);
+    if (occupiedFoundersError) throw occupiedFoundersError;
     if (occupiedFounders?.length) {
       return NextResponse.json({ error: "One or more proposed founding members already belong to an active team." }, { status: 409 });
     }
 
-    const { data: duplicateTeam } = await supabase
+    const { data: duplicateTeam, error: duplicateTeamError } = await supabase
       .from("competition_teams")
       .select("id")
       .ilike("name", name.trim())
       .limit(1)
       .maybeSingle();
+    if (duplicateTeamError) throw duplicateTeamError;
     if (duplicateTeam) {
       return NextResponse.json({ error: "A team with this name already exists." }, { status: 409 });
     }
 
-    const { data: pendingRequest } = await supabase
+    const { data: pendingRequest, error: pendingRequestError } = await supabase
       .from("competition_team_requests")
       .select("id")
       .eq("requested_by", user.id)
       .in("status", ["pending", "needs_changes"])
       .limit(1)
       .maybeSingle();
+    if (pendingRequestError) throw pendingRequestError;
     if (pendingRequest) {
       return NextResponse.json({ error: "You already have a team request awaiting review." }, { status: 409 });
     }
 
     const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const { data: requestRecord, error: requestError } = await supabase
+    const recruitmentMode = ["open", "invitation_only", "closed"].includes(body.recruitment_mode)
+      ? body.recruitment_mode
+      : "invitation_only";
+    const { data: requestId, error: requestError } = await supabase.rpc("create_competition_team_request_atomic", {
+      p_requested_by: user.id,
+      p_proposed_name: name.trim(),
+      p_proposed_slug: `${slug}-${Date.now().toString(36)}`,
+      p_motto: typeof motto === "string" ? motto.trim().slice(0, 120) : null,
+      p_avatar_url: typeof avatar_url === "string" ? avatar_url : null,
+      p_description: typeof description === "string" ? description.trim().slice(0, 1000) : null,
+      p_founder_ids: founderIds,
+      p_recruitment_mode: recruitmentMode,
+    });
+    if (requestError) {
+      const message = requestError.message || "Unable to submit team request.";
+      if (/already|another|exists|belongs|committed|awaiting approval/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 409 });
+      }
+      throw requestError;
+    }
+    if (typeof requestId !== "string" || !requestId) {
+      throw new Error("Team request was not created.");
+    }
+    const { data: requestRecord, error: requestLoadError } = await supabase
       .from("competition_team_requests")
-      .insert({
-        requested_by: user.id,
-        proposed_name: name.trim(),
-        proposed_slug: `${slug}-${Date.now().toString(36)}`,
-        motto: typeof motto === "string" ? motto.trim().slice(0, 120) : null,
-        avatar_url: typeof avatar_url === "string" ? avatar_url : null,
-        description: typeof description === "string" ? description.trim().slice(0, 1000) : null,
-        founding_member_ids: founderIds,
-        recruitment_mode: ["open", "invitation_only", "closed"].includes(body.recruitment_mode)
-          ? body.recruitment_mode
-          : "invitation_only",
-      })
-      .select()
+      .select("id, proposed_name, status, submitted_at")
+      .eq("id", requestId)
       .single();
-    if (requestError || !requestRecord) throw new Error(requestError?.message || "Unable to submit team request.");
-
-    const memberRows = founderIds.map((userId) => ({
-      request_id: requestRecord.id,
-      user_id: userId,
-      status: userId === user.id ? "accepted" : "pending",
-      responded_at: userId === user.id ? new Date().toISOString() : null,
-    }));
-    const { error: memberError } = await supabase.from("competition_team_request_members").insert(memberRows);
-    if (memberError) throw memberError;
+    if (requestLoadError) throw requestLoadError;
 
     const inviteNotifications = founderIds.filter((id) => id !== user.id).map((id) => ({
       user_id: id,

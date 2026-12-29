@@ -120,9 +120,10 @@ export async function POST(
         correlationId,
         competitionId: id,
         stage: "emergency_controls",
-        status: 500,
+        status: 503,
         error: emerErr,
       });
+      return NextResponse.json({ error: "Competition availability controls could not be verified. Please retry shortly." }, { status: 503 });
     }
 
     const { data: globalControls, error: globalEmerErr } = await supabase
@@ -137,9 +138,10 @@ export async function POST(
         correlationId,
         competitionId: id,
         stage: "global_emergency_controls",
-        status: 500,
+        status: 503,
         error: globalEmerErr,
       });
+      return NextResponse.json({ error: "Competition availability controls could not be verified. Please retry shortly." }, { status: 503 });
     }
 
     if (
@@ -223,6 +225,23 @@ export async function POST(
         { error: `Database error verifying candidate participation: ${partErr.message}` },
         { status: 500 }
       );
+    }
+
+    const requiresRegistration = (comp.access_mode || "free") !== "free" || comp.approval_mode === "manual";
+    if (requiresRegistration) {
+      if (!user) {
+        return NextResponse.json({ error: "Sign in and complete registration before entering this competition." }, { status: 401 });
+      }
+      const participant = (existingAttempts || [])[0];
+      if (!participant) {
+        return NextResponse.json({ error: "Register for this competition before starting the attempt." }, { status: 403 });
+      }
+      if (participant.status === "pending_approval") {
+        return NextResponse.json({ error: "Your registration is awaiting organiser approval." }, { status: 403 });
+      }
+      if (!["registered", "approved", "active"].includes(participant.status)) {
+        return NextResponse.json({ error: "Your registration is not eligible to start this competition." }, { status: 403 });
+      }
     }
 
     const finishedAttempts = (existingAttempts || []).filter(

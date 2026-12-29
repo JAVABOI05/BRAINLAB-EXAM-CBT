@@ -35,11 +35,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
 
     const now = new Date();
-    const { data: registrationControls } = await supabase
+    const { data: registrationControls, error: registrationControlsError } = await supabase
       .from("competition_emergency_controls")
       .select("target_id, is_paused, maintenance_mode")
       .eq("scope", "registration")
       .in("target_id", ["all", competitionId]);
+    if (registrationControlsError) throw registrationControlsError;
     if (registrationControls?.some((control) => control.is_paused || control.maintenance_mode)) {
       return NextResponse.json({ error: "Arena registration is temporarily paused by Super Admin." }, { status: 423 });
     }
@@ -48,30 +49,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
     if (comp.registration_closes_at && now > new Date(comp.registration_closes_at)) {
       return NextResponse.json({ error: "Registration is closed." }, { status: 400 });
-    }
-
-    if (Number.isInteger(comp.max_participants) && comp.max_participants > 0) {
-      const { count, error: countError } = await supabase
-        .from("competition_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("competition_id", competitionId)
-        .in("status", ["registered", "approved", "pending_approval"]);
-      if (countError) throw countError;
-      if ((count || 0) >= comp.max_participants) {
-        return NextResponse.json({ error: "This competition has reached its participant limit." }, { status: 409 });
-      }
-    }
-
-    // 2. Check if already registered
-    const { data: existingParticipant } = await supabase
-      .from("competition_participants")
-      .select("id")
-      .eq("competition_id", competitionId)
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (existingParticipant) {
-      return NextResponse.json({ error: "You are already registered for this competition." }, { status: 400 });
     }
 
     // 3. Resolve configured access mode and the canonical fee in kobo.
@@ -128,8 +105,26 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       }
       const bachs = new BachsPaymentProvider();
       const reference = `COMP_${competitionId.slice(0, 8)}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-
       const callbackUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.brainlabacademy.com.ng"}/challenge-arena?registered=${competitionId}`;
+
+      // Persist the pending transaction before creating the external checkout.
+      // The payment table requires customer_email; the previous flow omitted it
+      // and ignored the failed insert, leaving successful checkouts untrackable.
+      const { error: transactionError } = await supabase.from("payment_transactions").insert({
+        user_id: user.id,
+        customer_email: payerEmail,
+        reference,
+        provider: "bachs",
+        amount_kobo: entryFeeKobo,
+        currency: "NGN",
+        status: "pending",
+        metadata: {
+          competition_id: competitionId,
+          payment_type: "tournament_entry_fee",
+          display_name: displayName,
+        },
+      });
+      if (transactionError) throw transactionError;
 
       const paymentResult = await bachs.initializePayment({
         reference,
@@ -142,26 +137,36 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           competition_id: competitionId,
           user_id: user.id,
           display_name: displayName,
-          type: "competition_entry_fee",
+          payment_type: "tournament_entry_fee",
         },
       });
 
       if (!paymentResult.ok) {
-        return NextResponse.json({ error: paymentResult.error || "Failed to initialize tournament payment via BACHS." }, { status: 500 });
+        const { error: failedUpdateError } = await supabase
+          .from("payment_transactions")
+          .update({
+            status: "failed",
+            metadata: { competition_id: competitionId, payment_type: "tournament_entry_fee", checkout_error: paymentResult.error },
+            updated_at: new Date().toISOString(),
+          })
+          .eq("reference", reference)
+          .eq("status", "pending");
+        if (failedUpdateError) throw failedUpdateError;
+        return NextResponse.json({ error: paymentResult.error || "Failed to initialize tournament payment via BACHS." }, { status: 502 });
       }
 
-      // Record transaction
-      await supabase.from("payment_transactions").insert({
-        user_id: user.id,
-        reference,
-        provider: "bachs",
-        amount_kobo: entryFeeKobo,
-        status: "pending",
-        metadata: {
-          competition_id: competitionId,
-          payment_type: "tournament_entry_fee",
-        },
-      });
+      if (paymentResult.sessionId) {
+        const { error: providerReferenceError } = await supabase
+          .from("payment_transactions")
+          .update({ provider_reference: paymentResult.sessionId, updated_at: new Date().toISOString() })
+          .eq("reference", reference)
+          .eq("status", "pending");
+        if (providerReferenceError) {
+          // The transaction is still recoverable by the unique merchant reference
+          // sent in the checkout metadata and webhook payload.
+          console.error("[Competition Arena] Could not persist Bachs checkout ID:", providerReferenceError);
+        }
+      }
 
       return NextResponse.json({
         ok: true,
@@ -171,69 +176,44 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       });
     }
 
-    // Request-based access and manual approval create a pending participant record.
-    const requiresApproval = !isAdmin && (accessMode === "request" || comp.approval_mode === "manual");
-    let codeClaimed = false;
-
-    if (validatedAccessCode) {
-      const { data: claimedCode, error: claimError } = await supabase
-        .from("competition_access_codes")
-        .update({ used_count: validatedAccessCode.used_count + 1 })
-        .eq("id", validatedAccessCode.id)
-        .eq("used_count", validatedAccessCode.used_count)
-        .select("id")
-        .maybeSingle();
-      if (claimError) throw claimError;
-      if (!claimedCode) {
-        return NextResponse.json({ error: "This access code was just redeemed or is no longer available." }, { status: 409 });
+    // Free, code and request-based registration is one database transaction.
+    // Competition capacity and code usage are locked and checked inside the RPC.
+    const { data: registrationResult, error: registrationError } = await supabase.rpc(
+      "register_competition_participant_atomic",
+      {
+        p_competition_id: competitionId,
+        p_user_id: user.id,
+        p_display_name: displayName,
+        p_access_code_id: validatedAccessCode?.id || null,
+        p_is_admin: isAdmin,
       }
-      codeClaimed = true;
-    }
+    );
 
-    const { data: newParticipant, error: partErr } = await supabase
-      .from("competition_participants")
-      .insert({
-        competition_id: competitionId,
-        user_id: user.id,
-        display_name: displayName,
-        status: requiresApproval ? "pending_approval" : "registered",
-        score: 0,
-        raw_score: 0,
-      })
-      .select()
-      .single();
-
-    if (partErr) {
-      if (codeClaimed && validatedAccessCode) {
-        await supabase.from("competition_access_codes")
-          .update({ used_count: validatedAccessCode.used_count })
-          .eq("id", validatedAccessCode.id)
-          .eq("used_count", validatedAccessCode.used_count + 1);
+    if (registrationError) {
+      const message = registrationError.message || "Unable to register for competition.";
+      if (/already registered|participant limit|capacity/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 409 });
       }
-      throw partErr;
+      if (/access code/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 403 });
+      }
+      if (/temporarily paused/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 423 });
+      }
+      if (/not accepting registrations|not opened|registration is closed|unsupported competition access/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
+      throw registrationError;
     }
 
-    // Increment current_participants count on competition
-    try {
-      const { error: rpcErr } = await supabase.rpc("increment_competition_participants", { comp_id: competitionId });
-      if (rpcErr) throw rpcErr;
-    } catch {
-      // Fallback manual count update
-      const { count } = await supabase
-        .from("competition_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("competition_id", competitionId);
-
-      await supabase
-        .from("competitions")
-        .update({ current_participants: count || 1 })
-        .eq("id", competitionId);
-    }
+    const participant = registrationResult?.participant;
+    if (!participant) throw new Error("Registration did not return a participant record.");
+    const requiresApproval = registrationResult.requires_approval === true;
 
     return NextResponse.json({
       ok: true,
       requiresPayment: false,
-      participant: newParticipant,
+      participant,
       message: requiresApproval
         ? "Your registration request has been submitted for organiser approval."
         : "Successfully registered for competition!",

@@ -78,7 +78,7 @@ interface Competition {
   current_participants?: number;
   max_participants?: number;
   is_registered?: boolean;
-  participant_status?: "registered" | "active" | "submitted" | "disqualified" | null;
+  participant_status?: "registered" | "pending_approval" | "approved" | "rejected" | "active" | "submitted" | "disqualified" | null;
   my_score?: number | null;
   rules?: {
     question_count?: number;
@@ -262,7 +262,7 @@ export default function ChallengeArenaPage() {
         : {};
 
       // 2. Fetch emergency status
-      arenaApiFetch("/api/competition/emergency-controls")
+      arenaApiFetch("/api/competition/status")
         .then((r) => r.json())
         .then((data) => {
           if (data.controls && (data.controls.is_paused || data.controls.announcement)) {
@@ -329,6 +329,45 @@ export default function ChallengeArenaPage() {
     loadArenaData();
     const refreshInterval = setInterval(loadArenaData, 15000); // 15s auto-refresh
     return () => clearInterval(refreshInterval);
+  }, [loadArenaData]);
+
+  // Bachs returns paid tournament candidates to this page with a transaction
+  // reference. Verify server-side so a successful checkout becomes a real
+  // participant registration even when the webhook is delayed.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("reference");
+    if (!reference) return;
+
+    let cancelled = false;
+    const verifyCompetitionPayment = async () => {
+      try {
+        const response = await fetch(`/api/payments/verify?reference=${encodeURIComponent(reference)}`, {
+          cache: "no-store",
+        });
+        const data = await response.json().catch(() => ({}));
+        if (cancelled) return;
+
+        if (response.ok && data.ok) {
+          toast.success("Tournament payment confirmed. Your registration has been updated.");
+          params.delete("reference");
+          params.delete("provider");
+          params.delete("cancelled");
+          const query = params.toString();
+          window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+          await loadArenaData();
+        } else if (response.status === 202 || data.pending) {
+          toast.info("Payment is still being confirmed. Your registration will update automatically once verified.");
+        } else {
+          toast.error(data.error || "Tournament payment could not be confirmed. Please contact support with your payment reference.");
+        }
+      } catch {
+        if (!cancelled) toast.error("We could not verify your tournament payment. Please retry or contact support.");
+      }
+    };
+
+    void verifyCompetitionPayment();
+    return () => { cancelled = true; };
   }, [loadArenaData]);
 
   // Handle Create Challenge

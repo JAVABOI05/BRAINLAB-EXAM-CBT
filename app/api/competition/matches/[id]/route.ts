@@ -223,18 +223,20 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
     const { action } = body;
     const supabase = getSupabaseServerClient();
 
-    const { data: globalControls } = await supabase
+    const { data: globalControls, error: globalControlsError } = await supabase
       .from("competition_emergency_controls")
       .select("is_paused, maintenance_mode")
       .eq("scope", "global")
       .eq("target_id", "all")
       .maybeSingle();
-    const { data: matchControls } = await supabase
+    if (globalControlsError) throw globalControlsError;
+    const { data: matchControls, error: matchControlsError } = await supabase
       .from("competition_emergency_controls")
       .select("is_paused, maintenance_mode")
       .eq("scope", "match")
       .eq("target_id", matchId)
       .maybeSingle();
+    if (matchControlsError) throw matchControlsError;
     if (action !== "heartbeat" &&
         (globalControls?.is_paused || globalControls?.maintenance_mode ||
          matchControls?.is_paused || matchControls?.maintenance_mode)) {
@@ -259,11 +261,12 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
       .eq("match_id", matchId)
       .eq("user_id", user.id)
       .maybeSingle();
+    if (partErr) throw partErr;
 
     // ACTION: HEARTBEAT
     if (action === "heartbeat") {
       if (myParticipant) {
-        await supabase
+        const { error: heartbeatError } = await supabase
           .from("competition_match_participants")
           .update({
             last_heartbeat: new Date().toISOString(),
@@ -271,6 +274,7 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
             ping_ms: Math.min(Math.max(Number(body.ping_ms) || 0, 1), 999),
           })
           .eq("id", myParticipant.id);
+        if (heartbeatError) throw heartbeatError;
       }
       return NextResponse.json({ ok: true });
     }
@@ -286,16 +290,18 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
       }
 
       const nextReady = !myParticipant.is_ready;
-      await supabase
+      const { error: readyError } = await supabase
         .from("competition_match_participants")
         .update({ is_ready: nextReady })
         .eq("id", myParticipant.id);
+      if (readyError) throw readyError;
 
       // Check if both participants are ready
-      const { data: allParts } = await supabase
+      const { data: allParts, error: allPartsError } = await supabase
         .from("competition_match_participants")
         .select("id, is_ready, user_id")
         .eq("match_id", matchId);
+      if (allPartsError) throw allPartsError;
 
       const allReady = allParts && allParts.length >= 2 && allParts.every((p) => p.is_ready || p.id === myParticipant.id && nextReady);
 
@@ -387,13 +393,14 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
       }
 
       // Check if already answered
-      const { data: existingAns } = await supabase
+      const { data: existingAns, error: existingAnswerError } = await supabase
         .from("competition_match_answers")
         .select("id")
         .eq("match_id", matchId)
         .eq("participant_id", myParticipant.id)
         .eq("question_id", String(question_id))
         .maybeSingle();
+      if (existingAnswerError) throw existingAnswerError;
 
       if (existingAns) {
         return NextResponse.json({ error: "Question already answered" }, { status: 400 });
@@ -431,11 +438,12 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
         ? match.competition_id
         : typeof matchMetadata.competition_id === "string" ? matchMetadata.competition_id : null;
       if (Object.keys(scoringConfig).length === 0 && competitionIdForScoring) {
-        const { data: competitionConfig } = await supabase
+        const { data: competitionConfig, error: competitionConfigError } = await supabase
           .from("competitions")
           .select("scoring_config")
           .eq("id", competitionIdForScoring)
           .maybeSingle();
+        if (competitionConfigError) throw competitionConfigError;
         if (competitionConfig?.scoring_config && typeof competitionConfig.scoring_config === "object") {
           scoringConfig = competitionConfig.scoring_config as Record<string, unknown>;
         }
@@ -484,10 +492,11 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
 
       // Check if both players have answered all questions
       const totalQuestionsCount = Array.isArray(match.questions_snapshot) ? match.questions_snapshot.length : 10;
-      const { data: allParts } = await supabase
+      const { data: allParts, error: allPartsError } = await supabase
         .from("competition_match_participants")
         .select("id, current_question_index, user_id, score")
         .eq("match_id", matchId);
+      if (allPartsError) throw allPartsError;
 
       const allFinished = allParts && allParts.length >= 2 && allParts.every((p) => p.current_question_index >= totalQuestionsCount);
 
@@ -502,26 +511,58 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
       });
     }
 
-    // ACTION: FINISH EARLY (Player submitted all answers)
+    // ACTION: FINISH EARLY (only after the player has actually answered every question)
     if (action === "finish") {
-      if (myParticipant) {
-        const totalQuestionsCount = Array.isArray(match.questions_snapshot) ? match.questions_snapshot.length : 10;
-        await supabase
-          .from("competition_match_participants")
-          .update({ current_question_index: totalQuestionsCount })
-          .eq("id", myParticipant.id);
-
-        const { data: allParts } = await supabase
-          .from("competition_match_participants")
-          .select("id, current_question_index")
-          .eq("match_id", matchId);
-
-        const allDone = allParts && allParts.every((p) => p.current_question_index >= totalQuestionsCount);
-        if (allDone) {
-          await finalizeMatch(matchId, supabase);
-        }
+      if (!myParticipant) {
+        return NextResponse.json({ error: "You are not a participant in this match." }, { status: 403 });
       }
-      return NextResponse.json({ ok: true, message: "Finished match submission" });
+      if (match.status !== "in_progress") {
+        return NextResponse.json({ error: "Only an active match can be finished." }, { status: 409 });
+      }
+
+      const totalQuestionsCount = Array.isArray(match.questions_snapshot) ? match.questions_snapshot.length : 0;
+      if (totalQuestionsCount < 1) {
+        return NextResponse.json({ error: "This match has no valid question snapshot." }, { status: 409 });
+      }
+
+      // Never trust a client finish signal or the mutable question index. Verify
+      // the persisted answer rows for every participant before finalisation.
+      const { data: answerRows, error: answerCountError } = await supabase
+        .from("competition_match_answers")
+        .select("participant_id")
+        .eq("match_id", matchId);
+      if (answerCountError) throw answerCountError;
+
+      const answerCounts = new Map<string, number>();
+      for (const answer of answerRows || []) {
+        answerCounts.set(answer.participant_id, (answerCounts.get(answer.participant_id) || 0) + 1);
+      }
+      const myAnswerCount = answerCounts.get(myParticipant.id) || 0;
+      if (myAnswerCount !== totalQuestionsCount) {
+        return NextResponse.json({
+          error: "You must submit every question before finishing this match.",
+          answered: myAnswerCount,
+          total: totalQuestionsCount,
+        }, { status: 409 });
+      }
+
+      const { data: allParts, error: participantsError } = await supabase
+        .from("competition_match_participants")
+        .select("id")
+        .eq("match_id", matchId);
+      if (participantsError) throw participantsError;
+
+      const allDone = Boolean(allParts?.length) &&
+        allParts.every((participant) => (answerCounts.get(participant.id) || 0) === totalQuestionsCount);
+      if (allDone) {
+        await finalizeMatch(matchId, supabase);
+      }
+
+      return NextResponse.json({
+        ok: true,
+        message: allDone ? "All players have completed the match." : "Your answers are submitted. Waiting for the other player.",
+        completed: allDone,
+      });
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });

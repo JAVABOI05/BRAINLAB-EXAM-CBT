@@ -15,17 +15,33 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get("status");
     const sourceMode = searchParams.get("sourceMode");
 
+    const isArenaAdmin = Boolean(actor && ["super_admin", "platform_admin", "competition_admin"].includes(actor.role));
+    const publicCompetitionFields = [
+      "id", "title", "description", "code", "competition_type", "question_source_mode",
+      "status", "visibility", "start_time", "end_time", "registration_opens_at",
+      "registration_closes_at", "max_participants", "access_mode", "entry_fee_kobo",
+      "approval_mode", "allow_spectators", "spectator_mode", "spectator_questions_visible",
+      "spectator_scoreboard_visible", "results_visibility", "answer_reveal_mode",
+      "scoring_config", "rules", "combined_config", "main_bank_filters", "created_at",
+      "updated_at", "competition_question_banks(name, subject)",
+    ].join(", ");
     let query = supabase
       .from("competitions")
-      .select("*, competition_question_banks(name, subject)")
+      .select(isArenaAdmin ? "*, competition_question_banks(name, subject)" : publicCompetitionFields)
       .order("created_at", { ascending: false });
 
     if (status && status !== "all") query = query.eq("status", status);
     if (sourceMode && sourceMode !== "all") query = query.eq("question_source_mode", sourceMode);
 
-    // If unauthenticated or student/guest, only show public or open_link competitions that are scheduled/published/active/concluded
-    if (!actor || actor.role === "student" || actor.role === "guest") {
-      query = query.in("visibility", ["public", "open_link"]).in("status", ["scheduled", "published", "active", "concluded"]);
+    // Non-administrators see public/open-link events. A competition host may
+    // additionally see their own private/draft competitions, but not other
+    // organisers' private records or internal access/reward configuration.
+    if (!isArenaAdmin) {
+      if (actor?.role === "competition_host") {
+        query = query.or(`and(visibility.in.(public,open_link),status.in.(scheduled,published,active,concluded)),creator_id.eq.${actor.id}`);
+      } else {
+        query = query.in("visibility", ["public", "open_link"]).in("status", ["scheduled", "published", "active", "concluded"]);
+      }
     }
 
     const { data: competitions, error } = await query;
@@ -36,10 +52,12 @@ export async function GET(req: NextRequest) {
     // Aggregate dynamic participant counts
     let countsMap: Record<string, number> = {};
     if (compIds.length > 0) {
-      const { data: counts } = await supabase
+      const { data: counts, error: countsError } = await supabase
         .from("competition_participants")
         .select("competition_id")
-        .in("competition_id", compIds);
+        .in("competition_id", compIds)
+        .neq("status", "disqualified");
+      if (countsError) throw countsError;
       if (counts) {
         for (const row of counts) {
           countsMap[row.competition_id] = (countsMap[row.competition_id] || 0) + 1;
@@ -50,11 +68,12 @@ export async function GET(req: NextRequest) {
     // Lookup current user's registration and completion status
     let userParticipantsMap: Record<string, { status: string; score: number | null }> = {};
     if (actor?.id && compIds.length > 0) {
-      const { data: userParts } = await supabase
+      const { data: userParts, error: userPartsError } = await supabase
         .from("competition_participants")
         .select("competition_id, status, score")
         .eq("user_id", actor.id)
         .in("competition_id", compIds);
+      if (userPartsError) throw userPartsError;
       if (userParts) {
         for (const p of userParts) {
           userParticipantsMap[p.competition_id] = {

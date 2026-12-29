@@ -67,5 +67,7 @@ jobs:
         run: npx tsx scripts/test-cloze-selection.ts
       - name: Assessment launch remediation regression tests
         run: npm run test:assessment-launch
+      - name: Competition Arena participant lifecycle migration test
+        run: npm run test:arena:participant-status
       - name: Production build
         run: npm run build

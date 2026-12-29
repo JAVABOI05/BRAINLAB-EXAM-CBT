@@ -62,7 +62,7 @@ export async function recordSuccessfulPayment(
   const returnUrl = typeof txMetadata.return_url === "string" ? txMetadata.return_url : undefined;
 
   // 1. Idempotency Check: If already marked success, return successfully immediately
-  if (tx.status === "success") {
+  if (tx.status === "success" && txMetadata.payment_type !== "tournament_entry_fee") {
     return {
       ok: true,
       reference: tx.reference,
@@ -138,6 +138,36 @@ export async function recordSuccessfulPayment(
         fraudDetected: true,
       };
     }
+  }
+
+  // Competition entry payments have their own atomic settlement path. They
+  // must never fall through to the generic subscription-plan fallback below.
+  if (txMetadata.payment_type === "tournament_entry_fee") {
+    const competitionId = typeof txMetadata.competition_id === "string" ? txMetadata.competition_id : "";
+    if (!competitionId || !tx.user_id) {
+      return { ok: false, reference: tx.reference, error: "Competition entry payment is missing its competition or user identity." };
+    }
+    const { error: settlementError } = await supabase.rpc("complete_competition_entry_payment_atomic", {
+      p_transaction_id: tx.id,
+      p_provider_reference: params.providerReference || tx.provider_reference || null,
+      p_paid_at: params.paidAt || new Date().toISOString(),
+      p_verified_amount_kobo: params.amountKobo ?? tx.amount_kobo,
+      p_currency: params.currency || tx.currency || "NGN",
+      p_verified_metadata: {
+        ...(params.metadata || {}),
+        verified_by: params.verifiedBy || "gateway_verification",
+        verified_channel: params.channel || "card",
+      },
+    });
+    if (settlementError) {
+      return { ok: false, reference: tx.reference, error: settlementError.message };
+    }
+    return {
+      ok: true,
+      reference: tx.reference,
+      userId: tx.user_id,
+      alreadyProcessed: tx.status === "success",
+    };
   }
 
   const paidAt = params.paidAt || new Date().toISOString();

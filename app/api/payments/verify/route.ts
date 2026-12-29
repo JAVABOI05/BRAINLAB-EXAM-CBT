@@ -45,14 +45,18 @@ async function handleVerification(reference: string) {
 
     // 2. Idempotent Success: If already recorded as success, return immediately
     if (tx.status === "success") {
+      const isCompetitionEntry = txMetadata.payment_type === "tournament_entry_fee";
       return NextResponse.json({
         ok: true,
         alreadyProcessed: true,
         reference: tx.reference,
-        planId: tx.plan_id,
+        planId: isCompetitionEntry ? null : tx.plan_id,
+        competitionEntry: isCompetitionEntry,
         status: "success",
         returnUrl,
-        message: "Payment already confirmed and activated.",
+        message: isCompetitionEntry
+          ? "Competition entry payment already confirmed and registration processed."
+          : "Payment already confirmed and activated.",
       });
     }
 
@@ -136,13 +140,17 @@ async function handleVerification(reference: string) {
       );
     }
 
+    const isCompetitionEntry = txMetadata.payment_type === "tournament_entry_fee";
     return NextResponse.json({
       ok: true,
       reference: tx.reference,
-      planId: tx.plan_id,
+      planId: isCompetitionEntry ? null : tx.plan_id,
       status: "success",
+      competitionEntry: isCompetitionEntry,
       returnUrl: recordResult.returnUrl || returnUrl,
-      message: "Subscription activated successfully!",
+      message: isCompetitionEntry
+        ? "Competition entry payment confirmed and registration processed."
+        : "Subscription activated successfully!",
     });
   } catch (err) {
     return NextResponse.json(
