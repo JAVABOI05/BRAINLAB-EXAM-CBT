@@ -655,14 +655,14 @@ export async function PATCH(req: NextRequest) {
       });
 
       // Resolve only public display identities. No email, phone or auth UUID is returned to clients.
-      const { data: publicProfiles } = await supabase
+      const { data: competitionProfiles, error: competitionProfilesError } = await supabase
         .from("competition_public_profiles")
         .select("user_id, display_name")
-        .in("user_id", [challenge.challenger_id, acceptingUserId])
-        .eq("visibility", "public");
-      const publicName = (id: string) => publicProfiles?.find((profile) => profile.user_id === id)?.display_name || "Private player";
-      const challengerName = publicName(challenge.challenger_id);
-      const acceptingName = publicName(acceptingUserId);
+        .in("user_id", [challenge.challenger_id, acceptingUserId]);
+      if (competitionProfilesError) throw competitionProfilesError;
+      const competitionName = (id: string) => competitionProfiles?.find((profile) => profile.user_id === id)?.display_name || "BrainLab Player";
+      const challengerName = competitionName(challenge.challenger_id);
+      const acceptingName = competitionName(acceptingUserId);
 
       // Atomically create the match, participants and challenge transition.
       const durationSeconds = (challenge.duration_minutes || 5) * 60;
