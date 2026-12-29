@@ -256,7 +256,7 @@ export default function StudentPortalShell({ children }: { children: React.React
                     {/* Floating Hover Tooltip Pill */}
                     <span
                       role="tooltip"
-                      className={`${link.href === "/challenge-arena" || link.href === "/assessments" ? "hidden" : "pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2"} whitespace-nowrap rounded-lg bg-slate-900/95 dark:bg-[#0E172A]/95 px-2.5 py-1 text-[11px] font-bold text-white dark:text-cyan-200 opacity-0 group-hover:opacity-100 transition-all duration-150 shadow-xl z-50 border border-slate-700/80 dark:border-white/10"
+                      className={`${link.href === "/challenge-arena" || link.href === "/assessments" ? "hidden" : "pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2"} whitespace-nowrap rounded-lg bg-slate-900/95 dark:bg-[#0E172A]/95 px-2.5 py-1 text-[11px] font-bold text-white dark:text-cyan-200 opacity-0 group-hover:opacity-100 transition-all duration-150 shadow-xl z-50 border border-slate-700/80 dark:border-white/10`}
                     >
                       {link.label}
                     </span>
