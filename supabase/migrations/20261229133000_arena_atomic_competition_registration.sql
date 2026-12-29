@@ -181,11 +181,6 @@ begin
     raise exception 'This registration was reviewed by another administrator';
   end if;
 
-  select count(*) into v_count
-  from public.competition_participants
-  where competition_id = v_participant.competition_id
-    and status not in ('disqualified', 'rejected');
-
   return to_jsonb(v_participant);
 end;
 $;
