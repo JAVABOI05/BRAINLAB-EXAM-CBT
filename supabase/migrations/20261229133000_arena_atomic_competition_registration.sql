@@ -127,11 +127,6 @@ begin
   )
   returning * into v_participant;
 
-  update public.competitions
-  set current_participants = v_count + 1,
-      updated_at = now()
-  where id = p_competition_id;
-
   return jsonb_build_object(
     'participant', to_jsonb(v_participant),
     'requires_approval', v_requires_approval
@@ -190,11 +185,6 @@ begin
   from public.competition_participants
   where competition_id = v_participant.competition_id
     and status not in ('disqualified', 'rejected');
-
-  update public.competitions
-  set current_participants = v_count,
-      updated_at = now()
-  where id = v_participant.competition_id;
 
   return to_jsonb(v_participant);
 end;
