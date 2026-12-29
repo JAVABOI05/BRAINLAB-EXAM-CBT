@@ -26,7 +26,7 @@ declare
 begin
   v_founder_ids := array(
     select distinct founder_id
-    from unnest(coalesce(p_founder_ids, '{}'::uuid[])) as founder_id
+    from unnest(coalesce(p_founder_ids, '{}'::uuid[])) as founders(founder_id)
     where founder_id is not null
     order by founder_id
   );
@@ -111,7 +111,7 @@ begin
     founder_id,
     case when founder_id = p_requested_by then 'accepted' else 'pending' end,
     case when founder_id = p_requested_by then now() else null end
-  from unnest(v_founder_ids) as founder_id;
+  from unnest(v_founder_ids) as founders(founder_id);
 
   return v_request_id;
 end;
