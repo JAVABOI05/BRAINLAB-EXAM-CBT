@@ -158,8 +158,8 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
       if (sessionError) throw sessionError;
       if (!session || session.left_at) return NextResponse.json({ error: "Spectator session is no longer active." }, { status: 404 });
-      if (session.user_id && session.user_id !== user?.id) {
-        return NextResponse.json({ error: "This spectator session belongs to another user." }, { status: 403 });
+      if (session.user_id !== (user?.id || null)) {
+        return NextResponse.json({ error: "This spectator session belongs to another viewer." }, { status: 403 });
       }
       const { data: updated, error: updateError } = await supabase
         .from("competition_spectator_sessions")
