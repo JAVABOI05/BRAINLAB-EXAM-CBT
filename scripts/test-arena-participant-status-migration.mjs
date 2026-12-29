@@ -20,7 +20,7 @@ try {
   );
   await db.exec(migration);
 
-  const allowed = ["registered", "pending_approval", "approved", "active", "submitted", "disqualified"];
+  const allowed = ["registered", "pending_approval", "approved", "rejected", "active", "submitted", "disqualified"];
   for (const [index, status] of allowed.entries()) {
     await db.query(
       "insert into public.competition_participants (id, status) values ($1, $2)",
