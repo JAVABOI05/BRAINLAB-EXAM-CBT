@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     const visibleMatches = isAdmin
       ? (matches || [])
       : (matches || []).filter((match) => {
-          const competition = competitionMap.get(match.competition_id);
+          const competition = match.competition_id ? competitionMap.get(match.competition_id) : undefined;
           return competition?.visibility === "public" && competition.allow_spectators === true;
         });
 
