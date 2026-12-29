@@ -15,6 +15,7 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
+    const actor = await getCompetitionActor(req);
     const supabase = getSupabaseServerClient();
 
     const { data: comp, error } = await supabase
@@ -26,7 +27,15 @@ export async function GET(
     if (error) throw error;
     if (!comp) return NextResponse.json({ error: "Competition not found" }, { status: 404 });
 
-    return NextResponse.json({ competition: comp });
+    const isArenaAdmin = Boolean(actor && ["super_admin", "platform_admin", "competition_admin", "competition_moderator"].includes(actor.role));
+    const isOwner = Boolean(actor && comp.creator_id === actor.id);
+    if (!isArenaAdmin && !isOwner && (!["public", "open_link"].includes(comp.visibility) || !["scheduled", "published", "active", "concluded"].includes(comp.status))) {
+      return NextResponse.json({ error: "Competition not found" }, { status: 404 });
+    }
+    if (isArenaAdmin || isOwner) return NextResponse.json({ competition: comp });
+
+    const { access_config: _accessConfig, rewards_config: _rewardsConfig, competition_question_banks: _questionBanks, ...publicCompetition } = comp;
+    return NextResponse.json({ competition: publicCompetition });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error fetching competition";
     return NextResponse.json({ error: message }, { status: 500 });
@@ -123,12 +132,16 @@ export async function POST(
         .eq("id", id);
       if (cancelError) throw cancelError;
     } else if (action === "pause") {
+      const perm = hasPermissionInScope(actor, "competition.cancel", { scopeType: "competition", scopeId: id });
+      if (!perm.allowed) return NextResponse.json({ error: perm.reason || "Forbidden" }, { status: 403 });
       const { error: pauseError } = await supabase
         .from("competitions")
         .update({ status: "paused", updated_at: new Date().toISOString() })
         .eq("id", id);
       if (pauseError) throw pauseError;
     } else if (action === "conclude") {
+      const perm = hasPermissionInScope(actor, "competition.cancel", { scopeType: "competition", scopeId: id });
+      if (!perm.allowed) return NextResponse.json({ error: perm.reason || "Forbidden" }, { status: 403 });
       const { error: concludeError } = await supabase
         .from("competitions")
         .update({ status: "concluded", updated_at: new Date().toISOString() })
