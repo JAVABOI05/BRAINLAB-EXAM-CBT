@@ -128,8 +128,26 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       }
       const bachs = new BachsPaymentProvider();
       const reference = `COMP_${competitionId.slice(0, 8)}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-
       const callbackUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.brainlabacademy.com.ng"}/challenge-arena?registered=${competitionId}`;
+
+      // Persist the pending transaction before creating the external checkout.
+      // The payment table requires customer_email; the previous flow omitted it
+      // and ignored the failed insert, leaving successful checkouts untrackable.
+      const { error: transactionError } = await supabase.from("payment_transactions").insert({
+        user_id: user.id,
+        customer_email: payerEmail,
+        reference,
+        provider: "bachs",
+        amount_kobo: entryFeeKobo,
+        currency: "NGN",
+        status: "pending",
+        metadata: {
+          competition_id: competitionId,
+          payment_type: "tournament_entry_fee",
+          display_name: displayName,
+        },
+      });
+      if (transactionError) throw transactionError;
 
       const paymentResult = await bachs.initializePayment({
         reference,
@@ -142,26 +160,32 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           competition_id: competitionId,
           user_id: user.id,
           display_name: displayName,
-          type: "competition_entry_fee",
+          payment_type: "tournament_entry_fee",
         },
       });
 
       if (!paymentResult.ok) {
-        return NextResponse.json({ error: paymentResult.error || "Failed to initialize tournament payment via BACHS." }, { status: 500 });
+        const { error: failedUpdateError } = await supabase
+          .from("payment_transactions")
+          .update({
+            status: "failed",
+            metadata: { competition_id: competitionId, payment_type: "tournament_entry_fee", checkout_error: paymentResult.error },
+            updated_at: new Date().toISOString(),
+          })
+          .eq("reference", reference)
+          .eq("status", "pending");
+        if (failedUpdateError) throw failedUpdateError;
+        return NextResponse.json({ error: paymentResult.error || "Failed to initialize tournament payment via BACHS." }, { status: 502 });
       }
 
-      // Record transaction
-      await supabase.from("payment_transactions").insert({
-        user_id: user.id,
-        reference,
-        provider: "bachs",
-        amount_kobo: entryFeeKobo,
-        status: "pending",
-        metadata: {
-          competition_id: competitionId,
-          payment_type: "tournament_entry_fee",
-        },
-      });
+      if (paymentResult.sessionId) {
+        const { error: providerReferenceError } = await supabase
+          .from("payment_transactions")
+          .update({ provider_reference: paymentResult.sessionId, updated_at: new Date().toISOString() })
+          .eq("reference", reference)
+          .eq("status", "pending");
+        if (providerReferenceError) throw providerReferenceError;
+      }
 
       return NextResponse.json({
         ok: true,
