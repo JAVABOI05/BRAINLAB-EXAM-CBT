@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       : { data: [] as Array<{ id: string; name: string; slug: string; avatar_url: string | null }> };
     const teamMap = Object.fromEntries((challengeTeams || []).map((team) => [team.id, team]));
 
-    // Fetch user profiles for challenger and challenged display names
+    // Fetch competition display names only. The Arena alias is shown in challenge context; private profile details remain hidden.
     const userIds = new Set<string>();
     challenges?.forEach((c) => {
       if (c.challenger_id) userIds.add(c.challenger_id);
@@ -72,10 +72,8 @@ export async function GET(req: NextRequest) {
     if (userIds.size > 0) {
       let profileQuery = supabase
         .from("competition_public_profiles")
-        .select("user_id, display_name, avatar_url, visibility")
-        .in("user_id", Array.from(userIds))
-        .eq("visibility", "public");
-      if (user) profileQuery = profileQuery.or(`visibility.eq.public,user_id.eq.${user.id}`);
+        .select("user_id, display_name")
+        .in("user_id", Array.from(userIds));
       const { data: profiles } = await profileQuery;
       if (profiles) {
         profilesMap = Object.fromEntries(profiles.map((profile) => [profile.user_id, profile]));
@@ -99,9 +97,9 @@ export async function GET(req: NextRequest) {
         ...safeChallenge,
         match: safeMatch,
         is_outgoing: isOutgoing,
-        challenger: { display_name: challengerProfile?.display_name || "Private player", avatar_url: challengerProfile?.avatar_url || null },
+        challenger: { display_name: challengerProfile?.display_name || "BrainLab Player" },
         challenged: challenge.challenged_id
-          ? { display_name: challengedProfile?.display_name || "Private player", avatar_url: challengedProfile?.avatar_url || null }
+          ? { display_name: challengedProfile?.display_name || "BrainLab Player" }
           : null,
         challenger_team: challenge.challenger_team_id ? teamMap[challenge.challenger_team_id] || null : null,
         challenged_team: challenge.challenged_team_id ? teamMap[challenge.challenged_team_id] || null : null,
