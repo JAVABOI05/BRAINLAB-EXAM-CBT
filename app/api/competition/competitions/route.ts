@@ -129,10 +129,6 @@ export async function POST(req: NextRequest) {
     if (access_mode === "paid") {
       return NextResponse.json({ error: "Paid competition entry is planned for a future release and is not available yet." }, { status: 503 });
     }
-    const normalizedEntryFee = Math.max(0, Math.round(Number(entry_fee_kobo) || 0));
-    if (access_mode === "paid" && normalizedEntryFee < 1) {
-      return NextResponse.json({ error: "Paid competitions require an entry fee greater than zero." }, { status: 400 });
-    }
     if (!["automatic", "manual"].includes(approval_mode)) {
       return NextResponse.json({ error: "Invalid participant approval mode." }, { status: 400 });
     }
