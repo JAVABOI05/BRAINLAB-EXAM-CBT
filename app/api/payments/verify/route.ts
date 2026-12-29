@@ -136,13 +136,17 @@ async function handleVerification(reference: string) {
       );
     }
 
+    const isCompetitionEntry = txMetadata.payment_type === "tournament_entry_fee";
     return NextResponse.json({
       ok: true,
       reference: tx.reference,
-      planId: tx.plan_id,
+      planId: isCompetitionEntry ? null : tx.plan_id,
       status: "success",
+      competitionEntry: isCompetitionEntry,
       returnUrl: recordResult.returnUrl || returnUrl,
-      message: "Subscription activated successfully!",
+      message: isCompetitionEntry
+        ? "Competition entry payment confirmed and registration processed."
+        : "Subscription activated successfully!",
     });
   } catch (err) {
     return NextResponse.json(
