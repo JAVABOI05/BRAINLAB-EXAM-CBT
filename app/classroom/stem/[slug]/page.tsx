@@ -186,6 +186,8 @@ export default function StemPlayerPage({
         ? titrState
         : slug === "genetics-punnett-square-lab"
         ? genState
+        : slug === "logic-gates-circuits"
+        ? logicState
         : { selectedOrganelle };
 
     try {
@@ -713,13 +715,6 @@ export default function StemPlayerPage({
               </ul>
       </div>
 
-            <StemWorksheetDrawer
-              resourceVersionId={version?.id || resource.id}
-              resourceTitle={resource.title}
-              onSubmitted={() => {
-                setSavedStatus("Lab report submitted for grading!");
-              }}
-            />
             <div className="rounded-2xl border border-white/10 bg-[#0B1536] p-5 shadow space-y-3">
               <h3 className="text-sm font-bold text-white border-b border-white/10 pb-2 flex items-center gap-2">
                 <span>📚</span>
