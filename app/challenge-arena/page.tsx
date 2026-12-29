@@ -427,7 +427,7 @@ export default function ChallengeArenaPage() {
     }
 
     try {
-      const res = await fetch("/api/competition/challenges", {
+      const res = await arenaFetch("/api/competition/challenges", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
