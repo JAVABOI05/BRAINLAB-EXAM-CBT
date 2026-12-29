@@ -227,6 +227,23 @@ export async function POST(
       );
     }
 
+    const requiresRegistration = (comp.access_mode || "free") !== "free" || comp.approval_mode === "manual";
+    if (requiresRegistration) {
+      if (!user) {
+        return NextResponse.json({ error: "Sign in and complete registration before entering this competition." }, { status: 401 });
+      }
+      const participant = (existingAttempts || [])[0];
+      if (!participant) {
+        return NextResponse.json({ error: "Register for this competition before starting the attempt." }, { status: 403 });
+      }
+      if (participant.status === "pending_approval") {
+        return NextResponse.json({ error: "Your registration is awaiting organiser approval." }, { status: 403 });
+      }
+      if (!["registered", "approved", "active"].includes(participant.status)) {
+        return NextResponse.json({ error: "Your registration is not eligible to start this competition." }, { status: 403 });
+      }
+    }
+
     const finishedAttempts = (existingAttempts || []).filter(
       (a) => a.status === "submitted" || a.status === "disqualified"
     );
