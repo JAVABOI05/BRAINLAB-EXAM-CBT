@@ -57,7 +57,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         .from("competition_participants")
         .select("id", { count: "exact", head: true })
         .eq("competition_id", competitionId)
-        .in("status", ["registered", "approved", "pending_approval"]);
+        .in("status", ["registered", "active", "submitted", "pending_approval"]);
       if (countError) throw countError;
       if ((count || 0) >= comp.max_participants) {
         return NextResponse.json({ error: "This competition has reached its participant limit." }, { status: 409 });
@@ -80,9 +80,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     // 3. Resolve configured access mode and the canonical fee in kobo.
     const isAdmin = await isCurrentUserAdmin(user.id);
     const accessMode = comp.access_mode || "free";
-    const entryFeeKobo = accessMode === "paid"
-      ? Math.max(0, Math.round(Number(comp.entry_fee_kobo) || 0))
-      : 0;
 
     let validatedAccessCode: { id: string; used_count: number; max_uses: number | null } | null = null;
     if (accessMode === "code" && !isAdmin) {
@@ -125,7 +122,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     // Paid entry is a planned feature. Keep it fail-closed until gateway verification,
     // payment reconciliation and participant activation are implemented end-to-end.
-    if (accessMode === "paid" && !isAdmin) {
+    if (accessMode === "paid") {
       return NextResponse.json(
         { error: "Paid competition registration is not available yet. Please choose a free, code-based or request-based competition." },
         { status: 503 }
