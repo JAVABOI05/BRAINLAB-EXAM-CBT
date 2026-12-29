@@ -4,29 +4,42 @@ import { getSupabaseServerClient, getUserFromRequest, resolveAdminRole } from "@
 export async function GET(req: NextRequest) {
   try {
     const user = await getUserFromRequest(req);
-    if (!user) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-    const role = await resolveAdminRole(user.id);
-    if (!["super_admin", "platform_admin", "competition_admin", "competition_moderator"].includes(role || "")) {
-      return NextResponse.json({ error: "Arena administrator access is required." }, { status: 403 });
-    }
+    const role = user ? await resolveAdminRole(user.id) : null;
+    const isAdmin = ["super_admin", "platform_admin", "competition_admin", "competition_moderator"].includes(role || "");
     const supabase = getSupabaseServerClient();
 
-    // Fetch active matches that are in progress
+    // Fetch live matches, then enforce competition visibility before returning
+    // anything to a public spectator. Administrators may inspect all live matches.
     const { data: matches, error } = await supabase
       .from("competition_matches")
       .select(`
-        id, match_type, status, score_a, score_b,
+        id, competition_id, match_type, status, score_a, score_b,
         participant_a_id, participant_b_id,
         duration_seconds, started_at, spectator_delay_seconds, metadata
       `)
       .eq("status", "in_progress")
       .order("started_at", { ascending: false })
-      .limit(20);
+      .limit(50);
 
     if (error) throw error;
 
+    const competitionIds = Array.from(new Set((matches || []).map((match) => match.competition_id).filter(Boolean)));
+    const { data: competitions, error: competitionsError } = competitionIds.length
+      ? await supabase.from("competitions")
+          .select("id, visibility, allow_spectators, spectator_scoreboard_visible, results_visibility")
+          .in("id", competitionIds)
+      : { data: [], error: null };
+    if (competitionsError) throw competitionsError;
+    const competitionMap = new Map((competitions || []).map((competition) => [competition.id, competition]));
+    const visibleMatches = isAdmin
+      ? (matches || [])
+      : (matches || []).filter((match) => {
+          const competition = competitionMap.get(match.competition_id);
+          return competition?.visibility === "public" && competition.allow_spectators === true;
+        });
+
     // Fetch spectator counts
-    const matchIds = matches?.map((m) => m.id) || [];
+    const matchIds = visibleMatches.map((m) => m.id);
     const countsMap: Record<string, number> = {};
 
     if (matchIds.length > 0) {
@@ -44,10 +57,26 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const liveMatches = (matches || []).map((m) => ({
-      ...m,
-      spectators_count: countsMap[m.id] || 0,
-    }));
+    const liveMatches = visibleMatches.map((match) => {
+      const competition = competitionMap.get(match.competition_id);
+      const canShowScores = isAdmin || (
+        competition?.spectator_scoreboard_visible === true &&
+        competition.results_visibility === "public"
+      );
+      const {
+        participant_a_id: _participantAId,
+        participant_b_id: _participantBId,
+        metadata: _privateMetadata,
+        competition_id: _competitionId,
+        ...safeMatch
+      } = match;
+      return {
+        ...safeMatch,
+        score_a: canShowScores ? match.score_a : null,
+        score_b: canShowScores ? match.score_b : null,
+        spectators_count: countsMap[match.id] || 0,
+      };
+    });
 
     return NextResponse.json({ matches: liveMatches });
   } catch (err: unknown) {
