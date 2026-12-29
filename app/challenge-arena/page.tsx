@@ -1277,17 +1277,17 @@ export default function ChallengeArenaPage() {
             <div className={`p-6 rounded-3xl border shadow-xl ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
               <h3 className="text-base font-bold mb-4 flex items-center gap-2">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-500" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-                <span>Pending Challenges ({challenges.filter((c) => c.status === "pending").length})</span>
+                <span>Pending &amp; Recent Challenges ({challenges.filter((c) => c.status === "pending" || (c.is_outgoing && c.status === "accepted")).length})</span>
               </h3>
 
-              {challenges.filter((c) => c.status === "pending").length === 0 ? (
+              {challenges.filter((c) => c.status === "pending" || (c.is_outgoing && c.status === "accepted")).length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-xs">
                   No open challenges currently pending. Be the first to issue a duel!
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {challenges
-                    .filter((c) => c.status === "pending")
+                    .filter((c) => c.status === "pending" || (c.is_outgoing && c.status === "accepted"))
                     .map((chal) => (
                       <div
                         key={chal.id}
@@ -1313,7 +1313,21 @@ export default function ChallengeArenaPage() {
                           </p>
                         </div>
 
-                        {chal.is_outgoing ? (
+                        {chal.is_outgoing && chal.status === "accepted" ? (
+                          <div className="flex flex-col gap-2">
+                            <span className="text-xs font-bold text-emerald-500 text-center">Challenge accepted · Match ready</span>
+                            {chal.match_id ? (
+                              <Link
+                                href={`/challenge-arena/matches/${chal.match_id}`}
+                                className="w-full rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-xs font-bold text-white hover:bg-emerald-500"
+                              >
+                                Enter Match Lobby →
+                              </Link>
+                            ) : (
+                              <span className="text-[11px] text-slate-500 text-center">The match lobby is being prepared. Refresh shortly.</span>
+                            )}
+                          </div>
+                        ) : chal.is_outgoing ? (
                           <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
                         ) : chal.challenge_type === "team" ? (
                           <button
@@ -1982,6 +1996,59 @@ export default function ChallengeArenaPage() {
                   placeholder="e.g. Rise Together, Win Together"
                   className={`w-full p-3 rounded-xl border text-sm font-semibold ${isDark ? "bg-[#0B1536] border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"}`}
                 />
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-400 block mb-1">Invite founding members (at least one required)</label>
+                <div className="flex gap-2">
+                  <input
+                    type="search"
+                    value={founderSearch}
+                    onChange={(event) => setFounderSearch(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void searchFoundingMembers();
+                      }
+                    }}
+                    placeholder="Search public Arena players"
+                    className={`min-w-0 flex-1 p-3 rounded-xl border text-sm ${isDark ? "bg-[#0B1536] border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void searchFoundingMembers()}
+                    disabled={founderSearchLoading || founderSearch.trim().length < 2}
+                    className="rounded-xl bg-blue-600 px-4 text-xs font-bold text-white disabled:opacity-50"
+                  >
+                    {founderSearchLoading ? "Searching…" : "Search"}
+                  </button>
+                </div>
+                {founderSearchResults.length > 0 && (
+                  <div className={`mt-2 max-h-36 overflow-y-auto rounded-xl border p-2 space-y-1 ${isDark ? "border-slate-700" : "border-slate-200"}`}>
+                    {founderSearchResults.map((player) => (
+                      <button
+                        key={player.slug}
+                        type="button"
+                        onClick={() => addFoundingMember(player)}
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs hover:bg-blue-500/10"
+                      >
+                        <span className="font-bold">{player.display_name}</span>
+                        <span className="text-blue-500">Add founder +</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {selectedFounders.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {selectedFounders.map((player) => (
+                      <span key={player.slug} className="inline-flex items-center gap-2 rounded-full bg-blue-500/10 px-3 py-1.5 text-xs font-bold">
+                        {player.display_name}
+                        <button type="button" aria-label={`Remove ${player.display_name}`} onClick={() => setSelectedFounders((current) => current.filter((item) => item.slug !== player.slug))}>×</button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="mt-1 text-[11px] text-slate-500">Invited players must accept before an administrator can approve the squad.</p>
               </div>
 
               <div className="flex gap-2 justify-end mt-2">
