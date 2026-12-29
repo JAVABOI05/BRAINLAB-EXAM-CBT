@@ -147,7 +147,6 @@ set search_path = public, pg_temp
 as $
 declare
   v_participant public.competition_participants%rowtype;
-  v_count integer;
 begin
   if p_decision not in ('approved', 'rejected') then
     raise exception 'Registration decision must be approved or rejected';
