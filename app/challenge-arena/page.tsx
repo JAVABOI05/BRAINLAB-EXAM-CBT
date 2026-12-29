@@ -192,7 +192,6 @@ export default function ChallengeArenaPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [competitionLoadError, setCompetitionLoadError] = useState<string | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
-  const [inviteChallengeId, setInviteChallengeId] = useState<string | null>(null);
   const [teams, setTeams] = useState<Team[]>([]);
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
   const [myTeamRole, setMyTeamRole] = useState<string | null>(null);
@@ -328,7 +327,7 @@ export default function ChallengeArenaPage() {
 
   useEffect(() => {
     const inviteId = new URLSearchParams(window.location.search).get("invite");
-    if (inviteId) { setInviteChallengeId(inviteId); setActiveTab("challenges"); }
+    if (inviteId) setActiveTab("challenges");
     loadArenaData();
     const refreshInterval = setInterval(loadArenaData, 15000); // 15s auto-refresh
     return () => clearInterval(refreshInterval);
