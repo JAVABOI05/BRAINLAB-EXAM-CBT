@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { arenaApiFetch } from "@/app/lib/arenaApiClient";
 
 type Connection = { id: string; status: "pending" | "approved" | "blocked"; direction: "incoming" | "outgoing"; created_at: string; player: { display_name: string; slug: string | null; avatar_url: string | null } };
 
@@ -13,7 +14,7 @@ export default function ArenaConnectionsPage() {
   const [notice, setNotice] = useState("");
 
   const load = async () => {
-    const response = await fetch("/api/competition/connections");
+    const response = await arenaApiFetch("/api/competition/connections");
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Unable to load connections.");
     setConnections(data.connections || []);
@@ -21,7 +22,7 @@ export default function ArenaConnectionsPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/competition/connections").then(async response => {
+    arenaApiFetch("/api/competition/connections").then(async response => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load connections.");
       if (active) setConnections(data.connections || []);
@@ -33,7 +34,7 @@ export default function ArenaConnectionsPage() {
   const act = async (id: string, action: "accept" | "decline" | "remove") => {
     setBusyId(id); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/competition/connections", {
+      const response = await arenaApiFetch("/api/competition/connections", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ connection_id: id, action }),
       });
