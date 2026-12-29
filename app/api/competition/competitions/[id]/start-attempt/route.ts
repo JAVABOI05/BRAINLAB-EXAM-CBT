@@ -238,7 +238,11 @@ export async function POST(
 
     const accessMode = comp.access_mode || "free";
     const approvalMode = comp.approval_mode || "automatic";
-    const participant = (existingAttempts || []).find((item) => item.status !== "rejected" && item.status !== "disqualified");
+    const participant =
+      (existingAttempts || []).find((item) => item.status === "active") ||
+      (existingAttempts || []).find((item) => item.status === "registered") ||
+      (existingAttempts || []).find((item) => item.status === "pending_approval" || item.status === "rejected" || item.status === "disqualified") ||
+      (existingAttempts || [])[0];
 
     if (user && (accessMode === "code" || accessMode === "request" || approvalMode === "manual")) {
       if (!participant) {
