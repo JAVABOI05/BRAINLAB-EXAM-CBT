@@ -78,7 +78,7 @@ interface Competition {
   current_participants?: number;
   max_participants?: number;
   is_registered?: boolean;
-  participant_status?: "registered" | "active" | "submitted" | "disqualified" | null;
+  participant_status?: "registered" | "pending_approval" | "approved" | "rejected" | "active" | "submitted" | "disqualified" | null;
   my_score?: number | null;
   rules?: {
     question_count?: number;
