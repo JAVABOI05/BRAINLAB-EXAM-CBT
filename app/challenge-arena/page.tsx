@@ -341,7 +341,7 @@ export default function ChallengeArenaPage() {
 
     try {
       setSubmittingChallenge(true);
-      const res = await arenaFetch("/api/competition/challenges", {
+      const res = await arenaApiFetch("/api/competition/challenges", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -379,7 +379,7 @@ export default function ChallengeArenaPage() {
     }
     try {
       setSubmittingTeamChallenge(true);
-      const response = await arenaFetch("/api/competition/challenges", {
+      const response = await arenaApiFetch("/api/competition/challenges", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -417,7 +417,7 @@ export default function ChallengeArenaPage() {
     }
 
     try {
-      const res = await arenaFetch("/api/competition/challenges", {
+      const res = await arenaApiFetch("/api/competition/challenges", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -445,7 +445,7 @@ export default function ChallengeArenaPage() {
     if (founderSearch.trim().length < 2) return;
     setFounderSearchLoading(true);
     try {
-      const response = await arenaFetch(`/api/competition/profiles/search?q=${encodeURIComponent(founderSearch.trim())}`);
+      const response = await arenaApiFetch(`/api/competition/profiles/search?q=${encodeURIComponent(founderSearch.trim())}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to search players.");
       setFounderSearchResults(data.players || []);
@@ -479,7 +479,7 @@ export default function ChallengeArenaPage() {
 
     try {
       setSubmittingSquad(true);
-      const res = await arenaFetch("/api/competition/teams", {
+      const res = await arenaApiFetch("/api/competition/teams", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
