@@ -1871,7 +1871,6 @@ export default function CompetitionArenaAdminPage() {
                   </label>
                 </div>
                 {newCompAccessMode === "paid" && <p className="text-xs text-amber-700">Paid entry is planned for a future release and is not available yet.</p>}
-}
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-gray-700">Registration opens
                     <input type="datetime-local" value={newCompRegistrationOpen} onChange={e => setNewCompRegistrationOpen(e.target.value)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl" />
