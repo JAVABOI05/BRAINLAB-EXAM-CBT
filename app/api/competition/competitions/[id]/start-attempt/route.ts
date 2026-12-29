@@ -120,9 +120,10 @@ export async function POST(
         correlationId,
         competitionId: id,
         stage: "emergency_controls",
-        status: 500,
+        status: 503,
         error: emerErr,
       });
+      return NextResponse.json({ error: "Competition availability controls could not be verified. Please retry shortly." }, { status: 503 });
     }
 
     const { data: globalControls, error: globalEmerErr } = await supabase
@@ -137,9 +138,10 @@ export async function POST(
         correlationId,
         competitionId: id,
         stage: "global_emergency_controls",
-        status: 500,
+        status: 503,
         error: globalEmerErr,
       });
+      return NextResponse.json({ error: "Competition availability controls could not be verified. Please retry shortly." }, { status: 503 });
     }
 
     if (
