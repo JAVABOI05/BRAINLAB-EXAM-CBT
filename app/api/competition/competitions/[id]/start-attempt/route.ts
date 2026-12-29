@@ -108,6 +108,27 @@ export async function POST(
       );
     }
 
+    // Paid competition entry is intentionally unavailable until the payment lifecycle is implemented.
+    // Never create an unverified participant or start a paid event without a verified payment.
+    if ((comp.access_mode || "free") === "paid") {
+      return NextResponse.json(
+        { error: "Paid competition entry is not available yet. Please contact the organiser or choose an open competition." },
+        { status: 503 }
+      );
+    }
+
+    // Guest entry is limited to genuinely open, free competitions with automatic approval.
+    if (!user && (
+      !["public", "open_link"].includes(comp.visibility || "public") ||
+      (comp.access_mode || "free") !== "free" ||
+      (comp.approval_mode || "automatic") !== "automatic"
+    )) {
+      return NextResponse.json(
+        { error: "Sign in and complete the required registration before entering this competition." },
+        { status: 401 }
+      );
+    }
+
     // 4. Emergency controls check
     const { data: emergencyControls, error: emerErr } = await supabase
       .from("competition_emergency_controls")
@@ -116,13 +137,8 @@ export async function POST(
       .in("target_id", ["all", id]);
 
     if (emerErr) {
-      logCompetitionDiagnostic({
-        correlationId,
-        competitionId: id,
-        stage: "emergency_controls",
-        status: 500,
-        error: emerErr,
-      });
+      logCompetitionDiagnostic({ correlationId, competitionId: id, stage: "emergency_controls", status: 500, error: emerErr });
+      return NextResponse.json({ error: "Unable to verify competition availability. Please try again." }, { status: 503 });
     }
 
     const { data: globalControls, error: globalEmerErr } = await supabase
@@ -133,13 +149,8 @@ export async function POST(
       .maybeSingle();
 
     if (globalEmerErr) {
-      logCompetitionDiagnostic({
-        correlationId,
-        competitionId: id,
-        stage: "global_emergency_controls",
-        status: 500,
-        error: globalEmerErr,
-      });
+      logCompetitionDiagnostic({ correlationId, competitionId: id, stage: "global_emergency_controls", status: 500, error: globalEmerErr });
+      return NextResponse.json({ error: "Unable to verify Arena availability. Please try again." }, { status: 503 });
     }
 
     if (
@@ -223,6 +234,35 @@ export async function POST(
         { error: `Database error verifying candidate participation: ${partErr.message}` },
         { status: 500 }
       );
+    }
+
+    const accessMode = comp.access_mode || "free";
+    const approvalMode = comp.approval_mode || "automatic";
+    const participant = (existingAttempts || []).find((item) => item.status !== "rejected" && item.status !== "disqualified");
+
+    if (user && (accessMode === "code" || accessMode === "request" || approvalMode === "manual")) {
+      if (!participant) {
+        return NextResponse.json({ error: "Complete registration before starting this competition." }, { status: 403 });
+      }
+      if (participant.status === "pending_approval") {
+        return NextResponse.json({ error: "Your registration is awaiting organiser approval." }, { status: 403 });
+      }
+      if (participant.status === "rejected") {
+        return NextResponse.json({ error: "Your registration request was not approved." }, { status: 403 });
+      }
+      if (!["registered", "active", "submitted"].includes(participant.status)) {
+        return NextResponse.json({ error: "Your participant registration is not eligible to enter this competition." }, { status: 403 });
+      }
+    }
+
+    if (participant && participant.status === "pending_approval") {
+      return NextResponse.json({ error: "Your registration is awaiting organiser approval." }, { status: 403 });
+    }
+    if (participant && participant.status === "rejected") {
+      return NextResponse.json({ error: "Your registration request was not approved." }, { status: 403 });
+    }
+    if (participant && participant.status === "disqualified") {
+      return NextResponse.json({ error: "You are disqualified from this competition." }, { status: 403 });
     }
 
     const finishedAttempts = (existingAttempts || []).filter(
@@ -484,7 +524,7 @@ export async function POST(
     }
 
     // 12. Register or activate participant with rollback safety
-    const existing = existingAttempts?.[0];
+    const existing = participant;
     if (existing) {
       const { error: partUpdateErr } = await supabase
         .from("competition_participants")
