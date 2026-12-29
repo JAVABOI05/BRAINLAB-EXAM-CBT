@@ -25,7 +25,31 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const supabase = getSupabaseServerClient();
 
-    // 1. Check for duplicate submission prevention
+    // 2. Fetch attempt snapshot
+    const { data: snapshot, error: snapErr } = await supabase
+      .from("competition_attempt_snapshots")
+      .select("*")
+      .eq("session_id", sessionId)
+      .eq("competition_id", competitionId)
+      .maybeSingle();
+
+    if (snapErr || !snapshot) {
+      return NextResponse.json(
+        { error: "Attempt snapshot not found or invalid for this session." },
+        { status: 404 }
+      );
+    }
+
+    // 3. Verify immutable snapshot ownership before checking participant state or grading.
+    if (user) {
+      if (snapshot.user_id !== user.id || snapshot.guest_session_id) {
+        return NextResponse.json({ error: "Unauthorized attempt snapshot." }, { status: 403 });
+      }
+    } else if (!guestSessionId || snapshot.user_id || snapshot.guest_session_id !== guestSessionId) {
+      return NextResponse.json({ error: "Unauthorized guest attempt snapshot." }, { status: 403 });
+    }
+
+    // 4. Check for duplicate submission prevention
     let existingPartQuery = supabase
       .from("competition_participants")
       .select("id, status, score, raw_score, max_score, duration_spent_seconds")
@@ -51,25 +75,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       });
     }
 
-    // 2. Fetch attempt snapshot
-    const { data: snapshot, error: snapErr } = await supabase
-      .from("competition_attempt_snapshots")
-      .select("*")
-      .eq("session_id", sessionId)
-      .eq("competition_id", competitionId)
-      .maybeSingle();
-
-    if (snapErr || !snapshot) {
-      return NextResponse.json(
-        { error: "Attempt snapshot not found or invalid for this session." },
-        { status: 404 }
-      );
-    }
-
-    // 3. Verify ownership
-    if (user && snapshot.user_id && snapshot.user_id !== user.id) {
-      return NextResponse.json({ error: "Unauthorized attempt snapshot." }, { status: 403 });
-    }
 
     // 4. Fetch competition configuration
     const { data: comp } = await supabase
@@ -122,12 +127,16 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       participantUpdate = participantUpdate.eq("guest_session_id", guestSessionId);
     }
 
-    const { error: updateErr } = await participantUpdate;
+    participantUpdate = participantUpdate.eq("status", "active").select("id");
+    const { data: updatedParticipants, error: updateErr } = await participantUpdate;
     if (updateErr) {
       return NextResponse.json(
         { error: `Failed to persist final examination score: ${updateErr.message}` },
         { status: 500 }
       );
+    }
+    if (!updatedParticipants || updatedParticipants.length !== 1) {
+      return NextResponse.json({ error: "This attempt is no longer active or has already been submitted." }, { status: 409 });
     }
 
     // 7. Award participation & performance XP if authenticated
