@@ -170,7 +170,6 @@ export default function LearnerDashboardPage() {
   const [dueSpacedCount, setDueSpacedCount] = useState<number>(0);
   const [gamification, setGamification] = useState<UserGamificationProfile | null>(null);
   const [peakScore, setPeakScore] = useState<{ score: number; total: number; percentage: number } | null>(null);
-  const [userCohorts, setUserCohorts] = useState<any[]>([]);
   const [showGoalWizard, setShowGoalWizard] = useState(false);
   const [showSearchPalette, setShowSearchPalette] = useState(false);
 
@@ -189,7 +188,6 @@ export default function LearnerDashboardPage() {
         if (parsed.readiness) setReadiness(parsed.readiness);
         if (parsed.gamification) setGamification(parsed.gamification);
         if (parsed.adminRole) setAdminRole(parsed.adminRole);
-        if (parsed.userCohorts) setUserCohorts(parsed.userCohorts);
         setLoading(false);
       }
       const cachedXp = localStorage.getItem("bl_student_xp_cache");
@@ -238,7 +236,6 @@ export default function LearnerDashboardPage() {
           masteryRes,
           spacedRes,
           gamificationRes,
-          cohortsRes,
           summaryRes,
         ] = await Promise.allSettled([
           supabase
@@ -250,12 +247,6 @@ export default function LearnerDashboardPage() {
           getTopicMasteryRecords(),
           getDueSpacedReviews(),
           getUserGamificationProfile(currentUser.id),
-          supabase
-            .from("community_group_memberships")
-            .select("group_role, status, group:community_groups(id, slug, name, icon_emoji, category)")
-            .eq("user_id", currentUser.id)
-            .eq("status", "active")
-            .limit(3),
           getLearnerDashboardSummary(currentUser.id, 0),
         ]);
 
@@ -321,12 +312,6 @@ export default function LearnerDashboardPage() {
           setGamification(latestGamification);
         }
 
-        let latestCohorts: any[] = [];
-        if (cohortsRes.status === "fulfilled" && cohortsRes.value.data) {
-          latestCohorts = cohortsRes.value.data;
-          setUserCohorts(latestCohorts);
-        }
-
         let latestStats: LearnerStats | null = null;
         let latestPlan: ActivePlan | null = null;
         let latestLesson: RecentLesson | null = null;
@@ -357,7 +342,6 @@ export default function LearnerDashboardPage() {
               activePlan: latestPlan,
               recentLesson: latestLesson,
               adminRole: latestAdminRole,
-              userCohorts: latestCohorts,
             })
           );
         } catch {}
