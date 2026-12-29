@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseServer";
-import { BachsPaymentProvider } from "@/app/lib/payments/bachsProvider";
 import { isCurrentUserAdmin } from "@/app/lib/subscriptionEntitlements";
 
 interface RouteParams {
@@ -35,11 +34,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
 
     const now = new Date();
-    const { data: registrationControls } = await supabase
+    const { data: registrationControls, error: registrationControlsError } = await supabase
       .from("competition_emergency_controls")
       .select("target_id, is_paused, maintenance_mode")
       .eq("scope", "registration")
       .in("target_id", ["all", competitionId]);
+    if (registrationControlsError) {
+      return NextResponse.json({ error: "Unable to verify registration availability. Please try again." }, { status: 503 });
+    }
     if (registrationControls?.some((control) => control.is_paused || control.maintenance_mode)) {
       return NextResponse.json({ error: "Arena registration is temporarily paused by Super Admin." }, { status: 423 });
     }
@@ -63,13 +65,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
 
     // 2. Check if already registered
-    const { data: existingParticipant } = await supabase
+    const { data: existingParticipant, error: existingParticipantError } = await supabase
       .from("competition_participants")
       .select("id")
       .eq("competition_id", competitionId)
       .eq("user_id", user.id)
       .maybeSingle();
 
+    if (existingParticipantError) throw existingParticipantError;
     if (existingParticipant) {
       return NextResponse.json({ error: "You are already registered for this competition." }, { status: 400 });
     }
@@ -120,55 +123,13 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const displayName = profile?.display_name || `BrainLab Player ${user.id.slice(0, 4).toUpperCase()}`;
 
-    // If paid and not admin -> Initialize BACHS payment
-    if (entryFeeKobo > 0 && !isAdmin) {
-      const payerEmail = user.email?.trim();
-      if (!payerEmail) {
-        return NextResponse.json({ error: "A verified email address is required for BACHS entry payment." }, { status: 400 });
-      }
-      const bachs = new BachsPaymentProvider();
-      const reference = `COMP_${competitionId.slice(0, 8)}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-
-      const callbackUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.brainlabacademy.com.ng"}/challenge-arena?registered=${competitionId}`;
-
-      const paymentResult = await bachs.initializePayment({
-        reference,
-        amountKobo: entryFeeKobo,
-        email: payerEmail,
-        callbackUrl,
-        planId: `competition_${competitionId}`,
-        userId: user.id,
-        metadata: {
-          competition_id: competitionId,
-          user_id: user.id,
-          display_name: displayName,
-          type: "competition_entry_fee",
-        },
-      });
-
-      if (!paymentResult.ok) {
-        return NextResponse.json({ error: paymentResult.error || "Failed to initialize tournament payment via BACHS." }, { status: 500 });
-      }
-
-      // Record transaction
-      await supabase.from("payment_transactions").insert({
-        user_id: user.id,
-        reference,
-        provider: "bachs",
-        amount_kobo: entryFeeKobo,
-        status: "pending",
-        metadata: {
-          competition_id: competitionId,
-          payment_type: "tournament_entry_fee",
-        },
-      });
-
-      return NextResponse.json({
-        ok: true,
-        requiresPayment: true,
-        checkoutUrl: paymentResult.authorizationUrl,
-        reference,
-      });
+    // Paid entry is a planned feature. Keep it fail-closed until gateway verification,
+    // payment reconciliation and participant activation are implemented end-to-end.
+    if (accessMode === "paid" && !isAdmin) {
+      return NextResponse.json(
+        { error: "Paid competition registration is not available yet. Please choose a free, code-based or request-based competition." },
+        { status: 503 }
+      );
     }
 
     // Request-based access and manual approval create a pending participant record.
