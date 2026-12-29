@@ -83,6 +83,9 @@ begin
     raise exception 'One or more proposed founders are already committed to another pending team request';
   end if;
 
+  -- Serialize same-name requests from different founder groups too.
+  perform pg_advisory_xact_lock(hashtext(lower(trim(p_proposed_name)))::bigint);
+
   if exists (
     select 1 from public.competition_teams
     where lower(name) = lower(trim(p_proposed_name))
