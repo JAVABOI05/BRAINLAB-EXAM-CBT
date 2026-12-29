@@ -7,6 +7,7 @@ import {
   QuestionSourceMode,
 } from "@/app/lib/competitionEngine";
 import { CompetitionQuestionItem } from "@/app/lib/competitionQuestionBank";
+import { isCurrentUserAdmin } from "@/app/lib/subscriptionEntitlements";
 
 function logCompetitionDiagnostic(params: {
   correlationId: string;
@@ -120,9 +121,13 @@ export async function POST(
         correlationId,
         competitionId: id,
         stage: "emergency_controls",
-        status: 500,
+        status: 503,
         error: emerErr,
       });
+      return NextResponse.json(
+        { error: "Competition availability cannot currently be verified. Please try again shortly." },
+        { status: 503 }
+      );
     }
 
     const { data: globalControls, error: globalEmerErr } = await supabase
@@ -137,9 +142,13 @@ export async function POST(
         correlationId,
         competitionId: id,
         stage: "global_emergency_controls",
-        status: 500,
+        status: 503,
         error: globalEmerErr,
       });
+      return NextResponse.json(
+        { error: "Competition availability cannot currently be verified. Please try again shortly." },
+        { status: 503 }
+      );
     }
 
     if (
@@ -223,6 +232,38 @@ export async function POST(
         { error: `Database error verifying candidate participation: ${partErr.message}` },
         { status: 500 }
       );
+    }
+
+    // Paid, access-code, request-only and manually approved competitions must
+    // have a successful registration before an attempt can be created. Public
+    // free-entry competitions retain their guest-friendly direct-start flow.
+    const accessMode = comp.access_mode || "free";
+    if (!["free", "code", "request", "paid"].includes(accessMode)) {
+      return NextResponse.json(
+        { error: "This competition has an unsupported access configuration." },
+        { status: 409 }
+      );
+    }
+    const isAdmin = user ? await isCurrentUserAdmin(user.id) : false;
+    const requiresRegistration =
+      comp.visibility === "private" || accessMode !== "free" || comp.approval_mode === "manual";
+    if (requiresRegistration && !isAdmin) {
+      const eligibleParticipant = (existingAttempts || []).some(
+        (participant) =>
+          participant.status === "registered" ||
+          participant.status === "approved" ||
+          participant.status === "active" ||
+          participant.status === "submitted"
+      );
+      if (!eligibleParticipant) {
+        return NextResponse.json(
+          {
+            error: "You must complete registration and receive any required approval before starting this competition.",
+            code: "REGISTRATION_REQUIRED",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const finishedAttempts = (existingAttempts || []).filter(
