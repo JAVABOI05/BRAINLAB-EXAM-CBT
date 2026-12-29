@@ -1861,7 +1861,7 @@ export default function CompetitionArenaAdminPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-gray-700">Access Mode
                     <select value={newCompAccessMode} onChange={e => setNewCompAccessMode(e.target.value as typeof newCompAccessMode)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl">
-                      <option value="free">Free entry</option><option value="code">Access code</option><option value="request">Request approval</option><option value="paid">Paid (BACHS)</option>
+                      <option value="free">Free entry</option><option value="code">Access code</option><option value="request">Request approval</option><option value="paid" disabled>Paid entry (coming soon)</option>
                     </select>
                   </label>
                   <label className="block text-xs font-semibold text-gray-700">Approval
@@ -1870,9 +1870,8 @@ export default function CompetitionArenaAdminPage() {
                     </select>
                   </label>
                 </div>
-                {newCompAccessMode === "paid" && <label className="block text-xs font-semibold text-gray-700">Entry fee (₦)
-                  <input type="number" min="1" step="1" required value={newCompEntryFeeNaira} onChange={e => setNewCompEntryFeeNaira(e.target.value)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl" />
-                </label>}
+                {newCompAccessMode === "paid" && <p className="text-xs text-amber-700">Paid entry is planned for a future release and is not available yet.</p>}
+}
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-gray-700">Registration opens
                     <input type="datetime-local" value={newCompRegistrationOpen} onChange={e => setNewCompRegistrationOpen(e.target.value)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl" />
