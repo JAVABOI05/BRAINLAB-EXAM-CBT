@@ -170,7 +170,6 @@ export default function LearnerDashboardPage() {
   const [dueSpacedCount, setDueSpacedCount] = useState<number>(0);
   const [gamification, setGamification] = useState<UserGamificationProfile | null>(null);
   const [peakScore, setPeakScore] = useState<{ score: number; total: number; percentage: number } | null>(null);
-  const [userCohorts, setUserCohorts] = useState<any[]>([]);
   const [showGoalWizard, setShowGoalWizard] = useState(false);
   const [showSearchPalette, setShowSearchPalette] = useState(false);
 
@@ -189,7 +188,6 @@ export default function LearnerDashboardPage() {
         if (parsed.readiness) setReadiness(parsed.readiness);
         if (parsed.gamification) setGamification(parsed.gamification);
         if (parsed.adminRole) setAdminRole(parsed.adminRole);
-        if (parsed.userCohorts) setUserCohorts(parsed.userCohorts);
         setLoading(false);
       }
       const cachedXp = localStorage.getItem("bl_student_xp_cache");
@@ -238,7 +236,6 @@ export default function LearnerDashboardPage() {
           masteryRes,
           spacedRes,
           gamificationRes,
-          cohortsRes,
           summaryRes,
         ] = await Promise.allSettled([
           supabase
@@ -250,12 +247,6 @@ export default function LearnerDashboardPage() {
           getTopicMasteryRecords(),
           getDueSpacedReviews(),
           getUserGamificationProfile(currentUser.id),
-          supabase
-            .from("community_group_memberships")
-            .select("group_role, status, group:community_groups(id, slug, name, icon_emoji, category)")
-            .eq("user_id", currentUser.id)
-            .eq("status", "active")
-            .limit(3),
           getLearnerDashboardSummary(currentUser.id, 0),
         ]);
 
@@ -321,12 +312,6 @@ export default function LearnerDashboardPage() {
           setGamification(latestGamification);
         }
 
-        let latestCohorts: any[] = [];
-        if (cohortsRes.status === "fulfilled" && cohortsRes.value.data) {
-          latestCohorts = cohortsRes.value.data;
-          setUserCohorts(latestCohorts);
-        }
-
         let latestStats: LearnerStats | null = null;
         let latestPlan: ActivePlan | null = null;
         let latestLesson: RecentLesson | null = null;
@@ -357,7 +342,6 @@ export default function LearnerDashboardPage() {
               activePlan: latestPlan,
               recentLesson: latestLesson,
               adminRole: latestAdminRole,
-              userCohorts: latestCohorts,
             })
           );
         } catch {}
@@ -694,6 +678,43 @@ export default function LearnerDashboardPage() {
                   <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
                 </svg>
                 <span>Badges</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* High-visibility student destinations: competition and formal assessments */}
+        <section aria-labelledby="compete-assess-heading" className="grid gap-4 sm:grid-cols-2">
+          <div className="group relative isolate overflow-hidden rounded-[1.75rem] border border-amber-300/70 dark:border-amber-700/50 bg-gradient-to-br from-[#fff8e8] via-white to-rose-50 dark:from-[#24170b] dark:via-[#101827] dark:to-[#1b1020] p-5 sm:p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-amber-400/15 blur-2xl" />
+            <div className="relative">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-amber-100/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-300">
+                  <span aria-hidden="true">⚡</span> Compete &amp; climb
+                </span>
+                <span className="text-2xl" aria-hidden="true">🏆</span>
+              </div>
+              <h2 id="compete-assess-heading" className="mt-3 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">Competition Arena</h2>
+              <p className="mt-1.5 max-w-md text-sm leading-6 text-slate-700 dark:text-slate-300">Challenge other learners, take part in competitive matches, and work your way up the leaderboard.</p>
+              <Link href="/challenge-arena" className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:from-rose-500 hover:to-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2">
+                Enter Competition Arena <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="group relative isolate overflow-hidden rounded-[1.75rem] border border-blue-300/70 dark:border-blue-700/50 bg-gradient-to-br from-blue-50 via-white to-cyan-50 dark:from-[#0b1d3b] dark:via-[#101827] dark:to-[#09252c] p-5 sm:p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-cyan-400/15 blur-2xl" />
+            <div className="relative">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-300/70 bg-blue-100/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-blue-900 dark:border-blue-700/60 dark:bg-blue-950/60 dark:text-cyan-300">
+                  <span aria-hidden="true">✓</span> Test your knowledge
+                </span>
+                <span className="text-2xl" aria-hidden="true">📝</span>
+              </div>
+              <h2 className="mt-3 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">Learning Assessments</h2>
+              <p className="mt-1.5 max-w-md text-sm leading-6 text-slate-700 dark:text-slate-300">Find published assessments, school tests, and curriculum-based quizzes assigned for learners.</p>
+              <Link href="/assessments" className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1356E8] px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                Explore Assessments <span aria-hidden="true">→</span>
               </Link>
             </div>
           </div>
@@ -1168,7 +1189,7 @@ export default function LearnerDashboardPage() {
               Targeted diagnostic drills, timed national examination simulations, and live competitive tournaments.
             </p>
           </div>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <article className="group relative overflow-hidden flex min-h-[265px] flex-col justify-between rounded-[2rem] border border-indigo-200/80 dark:border-indigo-900/40 bg-gradient-to-br from-indigo-50/70 via-white to-indigo-50/30 dark:from-slate-900 dark:to-[#0c1527] p-5 transition duration-200 hover:border-indigo-300 dark:hover:border-indigo-500/50 hover:shadow-md hover-lift">
               <div>
                 <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/30">
@@ -1189,55 +1210,9 @@ export default function LearnerDashboardPage() {
               </Link>
             </article>
 
-            <article className="group relative overflow-hidden flex min-h-[265px] flex-col justify-between rounded-[2rem] border border-amber-200/80 dark:border-amber-900/40 bg-gradient-to-br from-amber-50/60 via-white to-amber-50/30 dark:from-slate-900 dark:to-[#0c1527] p-5 transition duration-200 hover:border-amber-300 dark:hover:border-amber-500/50 hover:shadow-md hover-lift">
-              <div>
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-sm shadow-amber-500/30">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10" />
-                    <circle cx="12" cy="12" r="6" />
-                    <circle cx="12" cy="12" r="2" />
-                  </svg>
-                </span>
-                <h3 className="mt-3 text-base font-black text-slate-950 dark:text-white">Organisation Assessments</h3>
-                <p className="mt-1.5 text-xs leading-5 text-slate-600 dark:text-slate-400">
-                  Participate in published organisation tests, school term assessments, and timed curriculum quizzes.
-                </p>
-              </div>
-              <Link
-                href="/assessments"
-                className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-[#012153] dark:bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-blue-900 dark:hover:bg-amber-500 active-press hover-lift"
-              >
-                Browse Assessments →
-              </Link>
-            </article>
+            
 
-            <article className="group relative overflow-hidden flex min-h-[265px] flex-col justify-between rounded-[2rem] border border-rose-200/80 dark:border-rose-900/40 bg-gradient-to-br from-rose-50/60 via-white to-amber-50/30 dark:from-slate-900 dark:to-[#0c1527] p-5 transition duration-200 hover:border-rose-300 dark:hover:border-rose-500/50 hover:shadow-md hover-lift">
-              <div>
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-sm shadow-rose-600/30">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="text-white" aria-hidden="true">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                  </svg>
-                </span>
-                <div className="flex items-center gap-2 mt-3">
-                  <h3 className="text-base font-black text-slate-950 dark:text-white">Competition Arena</h3>
-                  <span className="rounded-full bg-amber-100 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-800 px-2 py-0.5 text-[9px] font-black text-amber-900 dark:text-amber-300 uppercase tracking-wider">
-                    2× XP
-                  </span>
-                </div>
-                <p className="mt-1.5 text-xs leading-5 text-slate-600 dark:text-slate-400">
-                  Live head-to-head sprint duels, speed tournament matches, and national leaderboard challenges.
-                </p>
-              </div>
-              <Link
-                href="/challenge-arena"
-                className="mt-4 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-600 via-orange-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition active-press hover-lift"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" className="text-amber-200" aria-hidden="true">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                </svg>
-                <span>Enter Arena →</span>
-              </Link>
-            </article>
+            
 
             <article className="group relative overflow-hidden flex min-h-[265px] flex-col justify-between rounded-[2rem] border border-blue-200/80 dark:border-blue-900/40 bg-gradient-to-br from-blue-50/70 via-white to-blue-50/30 dark:from-slate-900 dark:to-[#0c1527] p-5 transition duration-200 hover:border-blue-300 dark:hover:border-blue-500/50 hover:shadow-md hover-lift">
               <div>
