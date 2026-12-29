@@ -9,6 +9,8 @@ import ArenaThemeToggle from "../components/arena/ArenaThemeToggle";
 import { normalizeQuestionOptions, normalizeClientQuestion, type ClientCompetitionQuestion } from "../lib/competitionEngine";
 import { toast } from "../lib/toast";
 import { awardStudentXp } from "../lib/gamification";
+import { arenaApiFetch } from "../lib/arenaApiClient";
+
 
 function ArenaTabIcon({ id, className = "w-4 h-4" }: { id: string; className?: string }) {
   switch (id) {
@@ -260,7 +262,7 @@ export default function ChallengeArenaPage() {
         : {};
 
       // 2. Fetch emergency status
-      fetch("/api/competition/emergency-controls")
+      arenaApiFetch("/api/competition/emergency-controls")
         .then((r) => r.json())
         .then((data) => {
           if (data.controls && (data.controls.is_paused || data.controls.announcement)) {
@@ -270,7 +272,7 @@ export default function ChallengeArenaPage() {
         .catch(() => {});
 
       // 3. Fetch Competitions with auth token to reflect candidate registration
-      const compRes = await fetch("/api/competition/competitions", { headers: authHeaders, cache: "no-store" });
+      const compRes = await arenaApiFetch("/api/competition/competitions", { headers: authHeaders, cache: "no-store" });
       if (compRes.ok) {
         const compJson = await compRes.json();
         setCompetitions(Array.isArray(compJson.competitions) ? compJson.competitions : []);
@@ -283,8 +285,8 @@ export default function ChallengeArenaPage() {
 
       // 4. Fetch Challenges
       const [chalRes, openChallengeRes] = await Promise.all([
-        fetch("/api/competition/challenges?filter=all", { headers: authHeaders }),
-        fetch("/api/competition/challenges?filter=open", { headers: authHeaders }),
+        arenaApiFetch("/api/competition/challenges?filter=all", { headers: authHeaders }),
+        arenaApiFetch("/api/competition/challenges?filter=open", { headers: authHeaders }),
       ]);
       const ownChallengeJson = chalRes.ok ? await chalRes.json() : { challenges: [] };
       const openChallengeJson = openChallengeRes.ok ? await openChallengeRes.json() : { challenges: [] };
@@ -292,7 +294,7 @@ export default function ChallengeArenaPage() {
       setChallenges(Array.from(new Map(challengeRows.map((challenge) => [challenge.id, challenge])).values()));
 
       // 5. Fetch Teams
-      const teamRes = await fetch("/api/competition/teams", { headers: authHeaders });
+      const teamRes = await arenaApiFetch("/api/competition/teams", { headers: authHeaders });
       if (teamRes.ok) {
         const teamJson = await teamRes.json();
         setTeams(teamJson.teams || []);
@@ -301,7 +303,7 @@ export default function ChallengeArenaPage() {
       }
 
       // 6. Fetch Leaderboard & User Rating
-      const leadRes = await fetch("/api/competition/leaderboards?type=all", { headers: authHeaders });
+      const leadRes = await arenaApiFetch("/api/competition/leaderboards?type=all", { headers: authHeaders });
       if (leadRes.ok) {
         const leadJson = await leadRes.json();
         setLeaderboard(leadJson.individuals || []);
@@ -311,7 +313,7 @@ export default function ChallengeArenaPage() {
       }
 
       // 7. Fetch Spectator Matches
-      const specRes = await fetch("/api/competition/spectators", { headers: authHeaders });
+      const specRes = await arenaApiFetch("/api/competition/spectators", { headers: authHeaders });
       if (specRes.ok) {
         const specJson = await specRes.json();
         setSpectatorMatches(specJson.matches || []);
@@ -339,7 +341,7 @@ export default function ChallengeArenaPage() {
 
     try {
       setSubmittingChallenge(true);
-      const res = await fetch("/api/competition/challenges", {
+      const res = await arenaApiFetch("/api/competition/challenges", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -377,7 +379,7 @@ export default function ChallengeArenaPage() {
     }
     try {
       setSubmittingTeamChallenge(true);
-      const response = await fetch("/api/competition/challenges", {
+      const response = await arenaApiFetch("/api/competition/challenges", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -415,7 +417,7 @@ export default function ChallengeArenaPage() {
     }
 
     try {
-      const res = await fetch("/api/competition/challenges", {
+      const res = await arenaApiFetch("/api/competition/challenges", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -443,7 +445,7 @@ export default function ChallengeArenaPage() {
     if (founderSearch.trim().length < 2) return;
     setFounderSearchLoading(true);
     try {
-      const response = await fetch(`/api/competition/profiles/search?q=${encodeURIComponent(founderSearch.trim())}`);
+      const response = await arenaApiFetch(`/api/competition/profiles/search?q=${encodeURIComponent(founderSearch.trim())}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to search players.");
       setFounderSearchResults(data.players || []);
@@ -477,7 +479,7 @@ export default function ChallengeArenaPage() {
 
     try {
       setSubmittingSquad(true);
-      const res = await fetch("/api/competition/teams", {
+      const res = await arenaApiFetch("/api/competition/teams", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -532,7 +534,7 @@ export default function ChallengeArenaPage() {
         headers["Authorization"] = `Bearer ${session.access_token}`;
       }
 
-      const res = await fetch(`/api/competition/competitions/${competitionId}/register`, {
+      const res = await arenaApiFetch(`/api/competition/competitions/${competitionId}/register`, {
         method: "POST",
         headers,
         body: JSON.stringify({ accessCode }),
@@ -573,7 +575,7 @@ export default function ChallengeArenaPage() {
         headers["Authorization"] = `Bearer ${session.access_token}`;
       }
 
-      const res = await fetch(`/api/competition/competitions/${comp.id}/start-attempt`, {
+      const res = await arenaApiFetch(`/api/competition/competitions/${comp.id}/start-attempt`, {
         method: "POST",
         headers,
         body: JSON.stringify({ displayName: currentUser?.email?.split("@")[0] || "Contender" }),
@@ -634,7 +636,7 @@ export default function ChallengeArenaPage() {
 
       const durationSpent = (activeExamComp.rules?.duration_seconds || 300) - activeExamTimeRemaining;
 
-      const res = await fetch(`/api/competition/competitions/${activeExamComp.id}/submit-attempt`, {
+      const res = await arenaApiFetch(`/api/competition/competitions/${activeExamComp.id}/submit-attempt`, {
         method: "POST",
         headers,
         body: JSON.stringify({

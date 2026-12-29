@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLearnerTheme } from "@/app/components/LearnerThemeProvider";
 import ArenaThemeToggle from "@/app/components/arena/ArenaThemeToggle";
+import { arenaApiFetch } from "@/app/lib/arenaApiClient";
 
 interface Member {
   public_member_id: string;
@@ -87,7 +88,7 @@ export default function TeamDetailPage({ params }: { params: Promise<{ teamId: s
 
   const fetchTeam = useCallback(async () => {
     try {
-      const res = await fetch(`/api/competition/teams?teamId=${teamId}`);
+      const res = await arenaApiFetch(`/api/competition/teams?teamId=${teamId}`);
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
         throw new Error(errJson.error || "Failed to load team");
@@ -116,7 +117,7 @@ export default function TeamDetailPage({ params }: { params: Promise<{ teamId: s
     e.preventDefault();
     try {
       setSubmittingAction(true);
-      const res = await fetch("/api/competition/teams", {
+      const res = await arenaApiFetch("/api/competition/teams", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "apply", team_id: teamId, message: applyMessage }),
@@ -138,7 +139,7 @@ export default function TeamDetailPage({ params }: { params: Promise<{ teamId: s
   const handleReviewApp = async (applicationId: string, decision: "approved" | "rejected") => {
     try {
       setSubmittingAction(true);
-      const res = await fetch("/api/competition/teams", {
+      const res = await arenaApiFetch("/api/competition/teams", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "review_application", application_id: applicationId, decision }),
@@ -158,7 +159,7 @@ export default function TeamDetailPage({ params }: { params: Promise<{ teamId: s
     if (!confirm("Are you sure you want to leave this team?")) return;
     try {
       setSubmittingAction(true);
-      const res = await fetch("/api/competition/teams", {
+      const res = await arenaApiFetch("/api/competition/teams", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "leave", team_id: teamId }),
@@ -177,7 +178,7 @@ export default function TeamDetailPage({ params }: { params: Promise<{ teamId: s
   const handleStartElection = async () => {
     try {
       setSubmittingAction(true);
-      const res = await fetch("/api/competition/teams", {
+      const res = await arenaApiFetch("/api/competition/teams", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -205,7 +206,7 @@ export default function TeamDetailPage({ params }: { params: Promise<{ teamId: s
     if (!candidateMemberId) return;
     try {
       setSubmittingAction(true);
-      const res = await fetch("/api/competition/teams", {
+      const res = await arenaApiFetch("/api/competition/teams", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -231,7 +232,7 @@ export default function TeamDetailPage({ params }: { params: Promise<{ teamId: s
     if (!activeElection) return;
     try {
       setSubmittingAction(true);
-      const response = await fetch("/api/competition/teams", {
+      const response = await arenaApiFetch("/api/competition/teams", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "finalize_election", election_id: activeElection.id }),

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { arenaApiFetch } from "@/app/lib/arenaApiClient";
 
 type ArenaProfile = {
   slug: string;
@@ -28,7 +29,7 @@ export default function ArenaProfilePage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/competition/profile").then(async response => {
+    arenaApiFetch("/api/competition/profile").then(async response => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load profile.");
       if (!active) return;
@@ -54,7 +55,7 @@ export default function ArenaProfilePage() {
     setError("");
     setMessage("");
     try {
-      const response = await fetch("/api/competition/profile", {
+      const response = await arenaApiFetch("/api/competition/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

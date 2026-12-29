@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { arenaApiFetch } from "@/app/lib/arenaApiClient";
 
 type ProfileResponse = {
   profile: { display_name: string; avatar_url: string | null; bio: string | null; slug: string; is_available: boolean };
@@ -28,7 +29,7 @@ export default function PublicArenaPlayerPage() {
 
   useEffect(() => {
     let active = true;
-    fetch(`/api/competition/profiles/${encodeURIComponent(params.slug)}`)
+    arenaApiFetch(`/api/competition/profiles/${encodeURIComponent(params.slug)}`)
       .then(async response => {
         if (!response.ok) throw new Error("Profile unavailable");
         return response.json();
@@ -47,7 +48,7 @@ export default function PublicArenaPlayerPage() {
     setConnectionBusy(true);
     setConnectionMessage("");
     try {
-      const response = await fetch("/api/competition/connections", {
+      const response = await arenaApiFetch("/api/competition/connections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target_slug: profile.slug }),
@@ -66,7 +67,7 @@ export default function PublicArenaPlayerPage() {
     setChallengeBusy(true);
     setConnectionMessage("");
     try {
-      const response = await fetch("/api/competition/challenges", {
+      const response = await arenaApiFetch("/api/competition/challenges", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

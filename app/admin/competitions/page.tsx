@@ -308,7 +308,7 @@ export default function CompetitionArenaAdminPage() {
 
   const loadLiveMatches = useCallback(async () => {
     try {
-      const res = await fetch("/api/competition/spectators");
+      const res = await authFetch("/api/competition/spectators");
       if (res.ok) {
         const d = await res.json();
         setLiveMatches(d.matches || []);
@@ -318,7 +318,7 @@ export default function CompetitionArenaAdminPage() {
 
   const loadAdminSquads = useCallback(async () => {
     try {
-      const res = await fetch("/api/competition/teams");
+      const res = await authFetch("/api/competition/teams");
       if (res.ok) {
         const d = await res.json();
         setAdminSquads(d.teams || []);
@@ -338,7 +338,7 @@ export default function CompetitionArenaAdminPage() {
 
   const loadEmergencyControls = useCallback(async () => {
     try {
-      const res = await fetch("/api/competition/emergency-controls");
+      const res = await authFetch("/api/competition/emergency-controls");
       if (res.ok) {
         const d = await res.json();
         if (d.controls) setEmergencyControls(d.controls);
