@@ -48,8 +48,10 @@ begin
 
   if exists (
     select 1 from public.competition_emergency_controls
-    where (scope = 'global' and target_id = 'all')
-       or (scope = 'registration' and target_id in ('all', p_competition_id::text))
+    where (
+        (scope = 'global' and target_id = 'all')
+        or (scope = 'registration' and target_id in ('all', p_competition_id::text))
+      )
       and (is_paused = true or maintenance_mode = true)
   ) then
     raise exception 'Competition registration is temporarily paused by Arena administration';
