@@ -245,7 +245,8 @@ export async function POST(
       );
     }
     const isAdmin = user ? await isCurrentUserAdmin(user.id) : false;
-    const requiresRegistration = accessMode !== "free" || comp.approval_mode === "manual";
+    const requiresRegistration =
+      comp.visibility === "private" || accessMode !== "free" || comp.approval_mode === "manual";
     if (requiresRegistration && !isAdmin) {
       const eligibleParticipant = (existingAttempts || []).some(
         (participant) =>
