@@ -699,6 +699,43 @@ export default function LearnerDashboardPage() {
           </div>
         </section>
 
+        {/* High-visibility student destinations: competition and formal assessments */}
+        <section aria-labelledby="compete-assess-heading" className="grid gap-4 sm:grid-cols-2">
+          <div className="group relative isolate overflow-hidden rounded-[1.75rem] border border-amber-300/70 dark:border-amber-700/50 bg-gradient-to-br from-[#fff8e8] via-white to-rose-50 dark:from-[#24170b] dark:via-[#101827] dark:to-[#1b1020] p-5 sm:p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-amber-400/15 blur-2xl" />
+            <div className="relative">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-amber-100/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-300">
+                  <span aria-hidden="true">⚡</span> Compete &amp; climb
+                </span>
+                <span className="text-2xl" aria-hidden="true">🏆</span>
+              </div>
+              <h2 id="compete-assess-heading" className="mt-3 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">Competition Arena</h2>
+              <p className="mt-1.5 max-w-md text-sm leading-6 text-slate-700 dark:text-slate-300">Challenge other learners, take part in competitive matches, and work your way up the leaderboard.</p>
+              <Link href="/challenge-arena" className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:from-rose-500 hover:to-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2">
+                Enter Competition Arena <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="group relative isolate overflow-hidden rounded-[1.75rem] border border-blue-300/70 dark:border-blue-700/50 bg-gradient-to-br from-blue-50 via-white to-cyan-50 dark:from-[#0b1d3b] dark:via-[#101827] dark:to-[#09252c] p-5 sm:p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-cyan-400/15 blur-2xl" />
+            <div className="relative">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-300/70 bg-blue-100/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-blue-900 dark:border-blue-700/60 dark:bg-blue-950/60 dark:text-cyan-300">
+                  <span aria-hidden="true">✓</span> Test your knowledge
+                </span>
+                <span className="text-2xl" aria-hidden="true">📝</span>
+              </div>
+              <h2 className="mt-3 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">Learning Assessments</h2>
+              <p className="mt-1.5 max-w-md text-sm leading-6 text-slate-700 dark:text-slate-300">Find published assessments, school tests, and curriculum-based quizzes assigned for learners.</p>
+              <Link href="/assessments" className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1356E8] px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                Explore Assessments <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+
         {adminRole === "teacher" && (
           <section className="flex flex-col gap-4 rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50 to-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
