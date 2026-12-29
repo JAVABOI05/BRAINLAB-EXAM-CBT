@@ -35,7 +35,7 @@ begin
     raise exception 'Competition entry payment transaction not found';
   end if;
 
-  if v_tx.metadata->>'payment_type' <> 'tournament_entry_fee'
+  if coalesce(v_tx.metadata->>'payment_type', '') <> 'tournament_entry_fee'
      or nullif(v_tx.metadata->>'competition_id', '') is null then
     raise exception 'Payment transaction is not a Competition Arena entry';
   end if;
