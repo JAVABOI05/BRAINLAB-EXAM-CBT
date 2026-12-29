@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
     }
 
     const liveMatches = visibleMatches.map((match) => {
-      const competition = competitionMap.get(match.competition_id);
+      const competition = match.competition_id ? competitionMap.get(match.competition_id) : undefined;
       const canShowScores = isAdmin || (
         competition?.spectator_scoreboard_visible === true &&
         competition.results_visibility === "public"
