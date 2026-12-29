@@ -67,7 +67,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const access = await resolveAuthorizedCompetition(req, id);
-    if (access.response) return access.response;
+    if (access.ok === false) return access.response;
 
     const body = await req.json().catch(() => ({}));
     const participantId = typeof body.participantId === "string" ? body.participantId : "";
