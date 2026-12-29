@@ -121,10 +121,6 @@ begin
       updated_at = now()
   where id = v_tx.id;
 
-  select count(*) into v_participant_count
-  from public.competition_participants
-  where competition_id = v_comp.id and status <> 'disqualified';
-
   return jsonb_build_object(
     'ok', true,
     'competition_id', v_comp.id,
