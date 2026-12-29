@@ -779,6 +779,10 @@ export default function AdminStemStudioPage() {
                   {versionResource.slug === "cell-ultrastructure-guide" && <option value="vector_cell">Cell structure illustration (2D)</option>}
                   {versionResource.slug === "genetics-punnett-square-lab" && <option value="canvas_genetics">Genetics / Punnett square</option>}
                   {versionResource.slug === "logic-gates-circuits" && <option value="canvas_logic">Logic gates</option>}
+                  {versionResource.slug === "molecular-3d-explorer" && <option value="molecular_3d">Molecular 3D viewer</option>}
+                  {versionResource.slug === "molecular-explorer" && <option value="molecular_3d">Molecular 3D viewer</option>}
+                  {versionResource.slug === "electronic-circuit-bench" && <option value="circuit_workbench">Electronic circuit workbench</option>}
+                  {["phet-circuit-dc", "phet-molecule-shapes", "phet-ph-scale", "phet-gravity-orbits", "phet-wave-on-a-string"].includes(versionResource.slug) && <option value="phet_embed">PhET interactive embed</option>}
                 </select>
                 <p className="text-[10px] text-slate-500">Only select a renderer that matches the content and is supported by the student player.</p>
               </div>
