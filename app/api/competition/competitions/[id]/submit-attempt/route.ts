@@ -45,7 +45,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       if (snapshot.user_id !== user.id || snapshot.guest_session_id) {
         return NextResponse.json({ error: "Unauthorized attempt snapshot." }, { status: 403 });
       }
-    } else if (!guestSessionId || snapshot.user_id || snapshot.guest_session_id !== guestSessionId) {
+    } else if (
+      snapshot.user_id ||
+      !snapshot.guest_session_id ||
+      (guestSessionId && snapshot.guest_session_id !== guestSessionId)
+    ) {
+      // Existing guest clients submit the opaque sessionId only. The server-generated
+      // guest_session_id is validated as part of the stored snapshot, while an optional
+      // client value is checked when supplied.
       return NextResponse.json({ error: "Unauthorized guest attempt snapshot." }, { status: 403 });
     }
 
