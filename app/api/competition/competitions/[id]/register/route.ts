@@ -51,30 +51,6 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Registration is closed." }, { status: 400 });
     }
 
-    if (Number.isInteger(comp.max_participants) && comp.max_participants > 0) {
-      const { count, error: countError } = await supabase
-        .from("competition_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("competition_id", competitionId)
-        .in("status", ["registered", "approved", "pending_approval"]);
-      if (countError) throw countError;
-      if ((count || 0) >= comp.max_participants) {
-        return NextResponse.json({ error: "This competition has reached its participant limit." }, { status: 409 });
-      }
-    }
-
-    // 2. Check if already registered
-    const { data: existingParticipant } = await supabase
-      .from("competition_participants")
-      .select("id")
-      .eq("competition_id", competitionId)
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (existingParticipant) {
-      return NextResponse.json({ error: "You are already registered for this competition." }, { status: 400 });
-    }
-
     // 3. Resolve configured access mode and the canonical fee in kobo.
     const isAdmin = await isCurrentUserAdmin(user.id);
     const accessMode = comp.access_mode || "free";
@@ -200,69 +176,44 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       });
     }
 
-    // Request-based access and manual approval create a pending participant record.
-    const requiresApproval = !isAdmin && (accessMode === "request" || comp.approval_mode === "manual");
-    let codeClaimed = false;
-
-    if (validatedAccessCode) {
-      const { data: claimedCode, error: claimError } = await supabase
-        .from("competition_access_codes")
-        .update({ used_count: validatedAccessCode.used_count + 1 })
-        .eq("id", validatedAccessCode.id)
-        .eq("used_count", validatedAccessCode.used_count)
-        .select("id")
-        .maybeSingle();
-      if (claimError) throw claimError;
-      if (!claimedCode) {
-        return NextResponse.json({ error: "This access code was just redeemed or is no longer available." }, { status: 409 });
+    // Free, code and request-based registration is one database transaction.
+    // Competition capacity and code usage are locked and checked inside the RPC.
+    const { data: registrationResult, error: registrationError } = await supabase.rpc(
+      "register_competition_participant_atomic",
+      {
+        p_competition_id: competitionId,
+        p_user_id: user.id,
+        p_display_name: displayName,
+        p_access_code_id: validatedAccessCode?.id || null,
+        p_is_admin: isAdmin,
       }
-      codeClaimed = true;
-    }
+    );
 
-    const { data: newParticipant, error: partErr } = await supabase
-      .from("competition_participants")
-      .insert({
-        competition_id: competitionId,
-        user_id: user.id,
-        display_name: displayName,
-        status: requiresApproval ? "pending_approval" : "registered",
-        score: 0,
-        raw_score: 0,
-      })
-      .select()
-      .single();
-
-    if (partErr) {
-      if (codeClaimed && validatedAccessCode) {
-        await supabase.from("competition_access_codes")
-          .update({ used_count: validatedAccessCode.used_count })
-          .eq("id", validatedAccessCode.id)
-          .eq("used_count", validatedAccessCode.used_count + 1);
+    if (registrationError) {
+      const message = registrationError.message || "Unable to register for competition.";
+      if (/already registered|participant limit|capacity/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 409 });
       }
-      throw partErr;
+      if (/access code/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 403 });
+      }
+      if (/temporarily paused/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 423 });
+      }
+      if (/not accepting registrations|not opened|registration is closed|unsupported competition access/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
+      throw registrationError;
     }
 
-    // Increment current_participants count on competition
-    try {
-      const { error: rpcErr } = await supabase.rpc("increment_competition_participants", { comp_id: competitionId });
-      if (rpcErr) throw rpcErr;
-    } catch {
-      // Fallback manual count update
-      const { count } = await supabase
-        .from("competition_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("competition_id", competitionId);
-
-      await supabase
-        .from("competitions")
-        .update({ current_participants: count || 1 })
-        .eq("id", competitionId);
-    }
+    const participant = registrationResult?.participant;
+    if (!participant) throw new Error("Registration did not return a participant record.");
+    const requiresApproval = registrationResult.requires_approval === true;
 
     return NextResponse.json({
       ok: true,
       requiresPayment: false,
-      participant: newParticipant,
+      participant,
       message: requiresApproval
         ? "Your registration request has been submitted for organiser approval."
         : "Successfully registered for competition!",
