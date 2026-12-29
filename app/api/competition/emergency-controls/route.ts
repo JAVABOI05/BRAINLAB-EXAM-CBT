@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getUserFromRequest, resolveAdminRole } from "@/app/lib/supabaseServer";
 import { verifyAdminPin } from "@/app/lib/adminPinServer";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const user = await getUserFromRequest(req);
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const adminRole = await resolveAdminRole(user.id);
+    if (adminRole !== "super_admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
     const supabase = getSupabaseServerClient();
     const { data: allControls, error } = await supabase
       .from("competition_emergency_controls")
