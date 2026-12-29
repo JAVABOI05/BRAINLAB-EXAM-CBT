@@ -185,7 +185,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           .update({ provider_reference: paymentResult.sessionId, updated_at: new Date().toISOString() })
           .eq("reference", reference)
           .eq("status", "pending");
-        if (providerReferenceError) throw providerReferenceError;
+        if (providerReferenceError) {
+          // The transaction is still recoverable by the unique merchant reference
+          // sent in the checkout metadata and webhook payload.
+          console.error("[Competition Arena] Could not persist Bachs checkout ID:", providerReferenceError);
+        }
       }
 
       return NextResponse.json({
