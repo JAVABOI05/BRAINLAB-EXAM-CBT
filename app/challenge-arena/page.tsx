@@ -10,6 +10,18 @@ import { normalizeQuestionOptions, normalizeClientQuestion, type ClientCompetiti
 import { toast } from "../lib/toast";
 import { awardStudentXp } from "../lib/gamification";
 
+// Arena API routes authenticate with the Supabase access token. The browser
+// Supabase client stores sessions locally, so same-origin fetch does not
+// automatically include the Bearer token expected by getUserFromRequest().
+async function arenaFetch(input: RequestInfo | URL, init: RequestInit = {}) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const headers = new Headers(init.headers);
+  if (session?.access_token) {
+    headers.set("Authorization", `Bearer ${session.access_token}`);
+  }
+  return fetch(input, { ...init, headers });
+}
+
 function ArenaTabIcon({ id, className = "w-4 h-4" }: { id: string; className?: string }) {
   switch (id) {
     case "tournaments":
@@ -339,7 +351,7 @@ export default function ChallengeArenaPage() {
 
     try {
       setSubmittingChallenge(true);
-      const res = await fetch("/api/competition/challenges", {
+      const res = await arenaFetch("/api/competition/challenges", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -377,7 +389,7 @@ export default function ChallengeArenaPage() {
     }
     try {
       setSubmittingTeamChallenge(true);
-      const response = await fetch("/api/competition/challenges", {
+      const response = await arenaFetch("/api/competition/challenges", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -443,7 +455,7 @@ export default function ChallengeArenaPage() {
     if (founderSearch.trim().length < 2) return;
     setFounderSearchLoading(true);
     try {
-      const response = await fetch(`/api/competition/profiles/search?q=${encodeURIComponent(founderSearch.trim())}`);
+      const response = await arenaFetch(`/api/competition/profiles/search?q=${encodeURIComponent(founderSearch.trim())}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to search players.");
       setFounderSearchResults(data.players || []);
@@ -477,7 +489,7 @@ export default function ChallengeArenaPage() {
 
     try {
       setSubmittingSquad(true);
-      const res = await fetch("/api/competition/teams", {
+      const res = await arenaFetch("/api/competition/teams", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
