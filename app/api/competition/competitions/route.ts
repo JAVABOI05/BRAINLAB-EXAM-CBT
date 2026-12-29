@@ -196,7 +196,7 @@ export async function POST(req: NextRequest) {
         start_time: start_time || null,
         end_time: end_time || null,
         access_mode,
-        entry_fee_kobo: access_mode === "paid" ? normalizedEntryFee : 0,
+        entry_fee_kobo: 0,
         approval_mode,
         registration_opens_at: registrationOpen?.toISOString() || null,
         registration_closes_at: registrationClose?.toISOString() || null,
