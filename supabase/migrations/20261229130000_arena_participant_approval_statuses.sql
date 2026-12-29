@@ -15,6 +15,7 @@ alter table public.competition_participants
     'registered',
     'pending_approval',
     'approved',
+    'rejected',
     'active',
     'submitted',
     'disqualified'
