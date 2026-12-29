@@ -1,15 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/app/lib/supabaseServer";
-import { getCompetitionActor, hasPermissionInScope, logCompetitionAuditEvent } from "@/app/lib/competitionRbac";
+import { CompetitionActor, getCompetitionActor, hasPermissionInScope, logCompetitionAuditEvent } from "@/app/lib/competitionRbac";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-async function resolveAuthorizedCompetition(req: NextRequest, competitionId: string) {
+type AuthorizedCompetition =
+  | { ok: true; actor: CompetitionActor; competition: { id: string; title: string; creator_id: string }; supabase: ReturnType<typeof getSupabaseServerClient> }
+  | { ok: false; response: NextResponse };
+
+async function resolveAuthorizedCompetition(req: NextRequest, competitionId: string): Promise<AuthorizedCompetition> {
   const actor = await getCompetitionActor(req);
   if (!actor) {
-    return { response: NextResponse.json({ error: "Unauthorized." }, { status: 401 }) };
+    return { ok: false, response: NextResponse.json({ error: "Unauthorized." }, { status: 401 }) };
   }
 
   const supabase = getSupabaseServerClient();
@@ -20,10 +24,10 @@ async function resolveAuthorizedCompetition(req: NextRequest, competitionId: str
     .maybeSingle();
 
   if (error) {
-    return { response: NextResponse.json({ error: "Unable to load competition." }, { status: 500 }) };
+    return { ok: false, response: NextResponse.json({ error: "Unable to load competition." }, { status: 500 }) };
   }
   if (!competition) {
-    return { response: NextResponse.json({ error: "Competition not found." }, { status: 404 }) };
+    return { ok: false, response: NextResponse.json({ error: "Competition not found." }, { status: 404 }) };
   }
 
   const permission = hasPermissionInScope(actor, "competition.manage_participants", {
@@ -32,17 +36,17 @@ async function resolveAuthorizedCompetition(req: NextRequest, competitionId: str
     ownerId: competition.creator_id,
   });
   if (!permission.allowed) {
-    return { response: NextResponse.json({ error: permission.reason || "Forbidden." }, { status: 403 }) };
+    return { ok: false, response: NextResponse.json({ error: permission.reason || "Forbidden." }, { status: 403 }) };
   }
 
-  return { actor, competition, supabase };
+  return { ok: true, actor, competition, supabase };
 }
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
     const access = await resolveAuthorizedCompetition(req, id);
-    if (access.response) return access.response;
+    if (!access.ok) return access.response;
 
     const { data, error } = await access.supabase
       .from("competition_participants")
