@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     const compIds = (competitions || []).map((c) => c.id);
 
     // Aggregate dynamic participant counts
-    let countsMap: Record<string, number> = {};
+    const countsMap: Record<string, number> = {};
     if (compIds.length > 0) {
       const { data: counts } = await supabase
         .from("competition_participants")
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Lookup current user's registration and completion status
-    let userParticipantsMap: Record<string, { status: string; score: number | null }> = {};
+    const userParticipantsMap: Record<string, { status: string; score: number | null }> = {};
     if (actor?.id && compIds.length > 0) {
       const { data: userParts } = await supabase
         .from("competition_participants")
@@ -126,9 +126,8 @@ export async function POST(req: NextRequest) {
     if (!["free", "code", "request", "paid"].includes(access_mode)) {
       return NextResponse.json({ error: "Invalid competition access mode." }, { status: 400 });
     }
-    const normalizedEntryFee = Math.max(0, Math.round(Number(entry_fee_kobo) || 0));
-    if (access_mode === "paid" && normalizedEntryFee < 1) {
-      return NextResponse.json({ error: "Paid competitions require an entry fee greater than zero." }, { status: 400 });
+    if (access_mode === "paid") {
+      return NextResponse.json({ error: "Paid competition entry is planned for a future release and is not available yet." }, { status: 503 });
     }
     if (!["automatic", "manual"].includes(approval_mode)) {
       return NextResponse.json({ error: "Invalid participant approval mode." }, { status: 400 });

@@ -92,17 +92,14 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
     if (userIds.length > 0) {
       let profileQuery = supabase
         .from("competition_public_profiles")
-        .select("user_id, display_name, avatar_url, visibility")
-        .in("user_id", userIds)
-        .eq("visibility", "public");
-      if (user) profileQuery = profileQuery.or(`visibility.eq.public,user_id.eq.${user.id}`);
+        .select("user_id, display_name")
+        .in("user_id", userIds);
       const { data: profiles } = await profileQuery;
 
       if (profiles) {
         profilesMap = Object.fromEntries(profiles.map((profile) => [profile.user_id, {
           full_name: profile.display_name,
           username: profile.display_name,
-          avatar_url: profile.avatar_url || undefined,
         }]));
       }
     }

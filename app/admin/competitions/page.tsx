@@ -17,7 +17,16 @@ import {
   DuplicateDetectionResult,
 } from "@/app/lib/competitionQuestionBank";
 
-type TabKey = "competitions" | "banks" | "builder" | "csv_import" | "moderation" | "rewards" | "audit" | "live_matches" | "squads" | "disputes" | "emergency";
+type TabKey = "competitions" | "approvals" | "banks" | "builder" | "csv_import" | "moderation" | "rewards" | "audit" | "live_matches" | "squads" | "disputes" | "emergency";
+
+interface PendingRegistration {
+  id: string;
+  user_id: string | null;
+  display_name: string;
+  joined_at: string;
+  competition_id: string;
+  competition_title: string;
+}
 
 interface CompetitionBank {
   id: string;
@@ -106,6 +115,8 @@ export default function CompetitionArenaAdminPage() {
   const [moderationCases, setModerationCases] = useState<ModerationCase[]>([]);
   const [rewardProposals, setRewardProposals] = useState<RewardProposal[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [pendingRegistrations, setPendingRegistrations] = useState<PendingRegistration[]>([]);
+  const [processingParticipantId, setProcessingParticipantId] = useState<string | null>(null);
 
   // CSV Import states
   const [csvText, setCsvText] = useState("");
@@ -237,6 +248,45 @@ export default function CompetitionArenaAdminPage() {
       }
     } catch (err) {
       console.warn("Error loading competitions:", err);
+    }
+  };
+
+  const loadPendingRegistrations = async () => {
+    try {
+      const results = await Promise.all(competitions.map(async (competition) => {
+        const res = await authFetch(`/api/competition/competitions/${competition.id}/participants`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return (data.participants || []).map((participant: Omit<PendingRegistration, "competition_id" | "competition_title">) => ({
+          ...participant,
+          competition_id: competition.id,
+          competition_title: competition.title,
+        }));
+      }));
+      setPendingRegistrations(results.flat());
+    } catch (err) {
+      console.warn("Error loading pending registrations:", err);
+      setError("Unable to load pending participant registrations.");
+    }
+  };
+
+  const handleParticipantDecision = async (participant: PendingRegistration, decision: "approve" | "reject") => {
+    setProcessingParticipantId(participant.id);
+    setError(null);
+    try {
+      const res = await authFetch(`/api/competition/competitions/${participant.competition_id}/participants`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ participantId: participant.id, decision }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Unable to update registration.");
+      setMessage(data.message || "Registration updated.");
+      await loadPendingRegistrations();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update registration.");
+    } finally {
+      setProcessingParticipantId(null);
     }
   };
 
@@ -398,6 +448,7 @@ export default function CompetitionArenaAdminPage() {
     if (tab === "disputes") loadAdminDisputes();
     if (tab === "emergency") loadEmergencyControls();
     if (tab === "audit") loadAuditLogs();
+    if (tab === "approvals") loadPendingRegistrations();
     if (tab === "banks" && selectedBankId) loadBankQuestions(selectedBankId);
   };
 
@@ -773,6 +824,14 @@ export default function CompetitionArenaAdminPage() {
           ⚔️ Competitions ({competitions.length})
         </button>
         <button
+          onClick={() => handleTabChange("approvals")}
+          className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
+            activeTab === "approvals" ? "bg-amber-600 text-white shadow-md" : "text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+          }`}
+        >
+          📝 Participant Approvals ({pendingRegistrations.length})
+        </button>
+        <button
           onClick={() => handleTabChange("banks")}
           className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
             activeTab === "banks" ? "bg-blue-600 text-white shadow-md" : "text-gray-600 hover:bg-gray-100"
@@ -853,6 +912,37 @@ export default function CompetitionArenaAdminPage() {
           🚨 Emergency Controls
         </button>
       </div>
+
+      {activeTab === "approvals" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <div>
+              <h2 className="text-lg font-bold text-amber-950">Participant Registration Requests</h2>
+              <p className="text-xs text-amber-800">Approve eligible candidates before they can launch a manually controlled competition.</p>
+            </div>
+            <button onClick={loadPendingRegistrations} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-900">Refresh</button>
+          </div>
+          {pendingRegistrations.length === 0 ? (
+            <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">There are no pending participant registrations.</div>
+          ) : (
+            <div className="space-y-3">
+              {pendingRegistrations.map((participant) => (
+                <div key={participant.id} className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="font-semibold text-gray-900">{participant.display_name}</p>
+                    <p className="text-xs text-gray-500">{participant.competition_title}</p>
+                    <p className="mt-1 text-[11px] text-gray-400">Requested {new Date(participant.joined_at).toLocaleString()}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button disabled={processingParticipantId === participant.id} onClick={() => handleParticipantDecision(participant, "approve")} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Approve</button>
+                    <button disabled={processingParticipantId === participant.id} onClick={() => handleParticipantDecision(participant, "reject")} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Reject</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* TAB 1: COMPETITIONS */}
@@ -1771,7 +1861,7 @@ export default function CompetitionArenaAdminPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-gray-700">Access Mode
                     <select value={newCompAccessMode} onChange={e => setNewCompAccessMode(e.target.value as typeof newCompAccessMode)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl">
-                      <option value="free">Free entry</option><option value="code">Access code</option><option value="request">Request approval</option><option value="paid">Paid (BACHS)</option>
+                      <option value="free">Free entry</option><option value="code">Access code</option><option value="request">Request approval</option><option value="paid" disabled>Paid entry (coming soon)</option>
                     </select>
                   </label>
                   <label className="block text-xs font-semibold text-gray-700">Approval
@@ -1780,9 +1870,7 @@ export default function CompetitionArenaAdminPage() {
                     </select>
                   </label>
                 </div>
-                {newCompAccessMode === "paid" && <label className="block text-xs font-semibold text-gray-700">Entry fee (₦)
-                  <input type="number" min="1" step="1" required value={newCompEntryFeeNaira} onChange={e => setNewCompEntryFeeNaira(e.target.value)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl" />
-                </label>}
+                {newCompAccessMode === "paid" && <p className="text-xs text-amber-700">Paid entry is planned for a future release and is not available yet.</p>}
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-gray-700">Registration opens
                     <input type="datetime-local" value={newCompRegistrationOpen} onChange={e => setNewCompRegistrationOpen(e.target.value)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl" />

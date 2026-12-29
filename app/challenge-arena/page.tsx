@@ -326,6 +326,8 @@ export default function ChallengeArenaPage() {
   }, []);
 
   useEffect(() => {
+    const inviteId = new URLSearchParams(window.location.search).get("invite");
+    if (inviteId) setActiveTab("challenges");
     loadArenaData();
     const refreshInterval = setInterval(loadArenaData, 15000); // 15s auto-refresh
     return () => clearInterval(refreshInterval);
@@ -359,7 +361,11 @@ export default function ChallengeArenaPage() {
 
       setShowCreateChallengeModal(false);
       loadArenaData();
-      toast.success("1v1 Challenge created and posted to the Arena!");
+      if (data.challenge?.id) {
+        const inviteUrl = window.location.origin + "/challenge-arena?invite=" + encodeURIComponent(data.challenge.id);
+        try { await navigator.clipboard.writeText(inviteUrl); toast.success("Invite link copied — send it to your opponent."); }
+        catch { toast.success("Challenge created. Copy its invite link from your challenge card."); }
+      } else { toast.success("1v1 Challenge created and posted to the Arena!"); }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Error creating challenge");
     } finally {
@@ -1130,11 +1136,23 @@ export default function ChallengeArenaPage() {
                         </div>
                       </div>
 
-                      {comp.participant_status === "submitted" ? (
+                      {comp.participant_status === "pending_approval" ? (
+                        <div className="w-full py-3 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 text-center font-black text-xs uppercase tracking-wider">
+                          Registration Pending Organiser Approval
+                        </div>
+                      ) : comp.participant_status === "rejected" ? (
+                        <div className="w-full py-3 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30 text-center font-black text-xs uppercase tracking-wider">
+                          Registration Not Approved — Contact Organiser
+                        </div>
+                      ) : comp.participant_status === "submitted" ? (
                         <div className="w-full py-3 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-center font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5">
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
                           <span>Exam Completed {comp.my_score !== null && `(Score: ${comp.my_score}%)`}</span>
                         </div>
+                      ) : comp.access_mode === "paid" ? (
+                        <button disabled className="w-full py-3 rounded-xl bg-slate-700 text-slate-300 font-black text-xs uppercase tracking-wider cursor-not-allowed">
+                          Paid Entry — Coming Soon
+                        </button>
                       ) : comp.is_registered || comp.participant_status === "registered" || comp.participant_status === "active" ? (
                         <button
                           onClick={() => handleStartAttempt(comp)}
@@ -1314,7 +1332,16 @@ export default function ChallengeArenaPage() {
                         </div>
 
                         {chal.is_outgoing ? (
-                          <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
+                          <div className="space-y-2">
+                            <span className="block text-xs text-slate-400 italic text-center py-1">Your challenge is awaiting acceptance</span>
+                            {chal.challenge_type !== "team" && !chal.challenged && (
+                              <button type="button" onClick={async () => {
+                                const inviteUrl = window.location.origin + "/challenge-arena?invite=" + encodeURIComponent(chal.id);
+                                try { await navigator.clipboard.writeText(inviteUrl); toast.success("Invite link copied. Send it to your opponent."); }
+                                catch { toast.error("Unable to copy the invite link. Please try again."); }
+                              }} className="w-full rounded-xl border border-blue-500/40 bg-blue-500/10 px-3 py-2.5 text-xs font-bold text-blue-400 hover:bg-blue-500/20">Copy 1v1 Invite Link</button>
+                            )}
+                          </div>
                         ) : chal.challenge_type === "team" ? (
                           <button
                             disabled={!myTeamId || (myTeamRole !== "captain" && myTeamRole !== "co_captain") || submittingTeamChallenge}
