@@ -1130,11 +1130,23 @@ export default function ChallengeArenaPage() {
                         </div>
                       </div>
 
-                      {comp.participant_status === "submitted" ? (
+                      {comp.participant_status === "pending_approval" ? (
+                        <div className="w-full py-3 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 text-center font-black text-xs uppercase tracking-wider">
+                          Registration Pending Organiser Approval
+                        </div>
+                      ) : comp.participant_status === "rejected" ? (
+                        <div className="w-full py-3 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30 text-center font-black text-xs uppercase tracking-wider">
+                          Registration Not Approved — Contact Organiser
+                        </div>
+                      ) : comp.participant_status === "submitted" ? (
                         <div className="w-full py-3 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-center font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5">
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
                           <span>Exam Completed {comp.my_score !== null && `(Score: ${comp.my_score}%)`}</span>
                         </div>
+                      ) : comp.access_mode === "paid" ? (
+                        <button disabled className="w-full py-3 rounded-xl bg-slate-700 text-slate-300 font-black text-xs uppercase tracking-wider cursor-not-allowed">
+                          Paid Entry — Coming Soon
+                        </button>
                       ) : comp.is_registered || comp.participant_status === "registered" || comp.participant_status === "active" ? (
                         <button
                           onClick={() => handleStartAttempt(comp)}
