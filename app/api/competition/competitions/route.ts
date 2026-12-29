@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     const compIds = (competitions || []).map((c) => c.id);
 
     // Aggregate dynamic participant counts
-    let countsMap: Record<string, number> = {};
+    const countsMap: Record<string, number> = {};
     if (compIds.length > 0) {
       const { data: counts } = await supabase
         .from("competition_participants")
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Lookup current user's registration and completion status
-    let userParticipantsMap: Record<string, { status: string; score: number | null }> = {};
+    const userParticipantsMap: Record<string, { status: string; score: number | null }> = {};
     if (actor?.id && compIds.length > 0) {
       const { data: userParts } = await supabase
         .from("competition_participants")
