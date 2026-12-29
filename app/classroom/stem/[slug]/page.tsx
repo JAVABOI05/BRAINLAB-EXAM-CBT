@@ -160,6 +160,10 @@ export default function StemPlayerPage({
       const adapter = new GeneticsPunnettAdapter();
       adapter.init(genState, false);
       adapter.renderToCanvas(ctx, canvas.width, canvas.height, "dark");
+    } else if (slug === "logic-gates-circuits") {
+      const adapter = new LogicGatesAdapter();
+      adapter.init(logicState, false);
+      adapter.renderToCanvas(ctx, canvas.width, canvas.height, "dark");
     }
   }, [slug, quadState, projState, circState, titrState, genState, logicState]);
 
