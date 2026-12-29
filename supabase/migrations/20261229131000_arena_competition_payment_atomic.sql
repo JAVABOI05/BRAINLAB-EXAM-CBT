@@ -125,11 +125,6 @@ begin
   from public.competition_participants
   where competition_id = v_comp.id and status <> 'disqualified';
 
-  update public.competitions
-  set current_participants = v_participant_count,
-      updated_at = now()
-  where id = v_comp.id;
-
   return jsonb_build_object(
     'ok', true,
     'competition_id', v_comp.id,
