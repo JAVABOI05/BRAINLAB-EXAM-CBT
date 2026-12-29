@@ -192,6 +192,7 @@ export default function ChallengeArenaPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [competitionLoadError, setCompetitionLoadError] = useState<string | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const [inviteChallengeId, setInviteChallengeId] = useState<string | null>(null);
   const [teams, setTeams] = useState<Team[]>([]);
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
   const [myTeamRole, setMyTeamRole] = useState<string | null>(null);
@@ -326,6 +327,8 @@ export default function ChallengeArenaPage() {
   }, []);
 
   useEffect(() => {
+    const inviteId = new URLSearchParams(window.location.search).get("invite");
+    if (inviteId) { setInviteChallengeId(inviteId); setActiveTab("challenges"); }
     loadArenaData();
     const refreshInterval = setInterval(loadArenaData, 15000); // 15s auto-refresh
     return () => clearInterval(refreshInterval);
@@ -359,7 +362,11 @@ export default function ChallengeArenaPage() {
 
       setShowCreateChallengeModal(false);
       loadArenaData();
-      toast.success("1v1 Challenge created and posted to the Arena!");
+      if (data.challenge?.id) {
+        const inviteUrl = window.location.origin + "/challenge-arena?invite=" + encodeURIComponent(data.challenge.id);
+        try { await navigator.clipboard.writeText(inviteUrl); toast.success("Invite link copied — send it to your opponent."); }
+        catch { toast.success("Challenge created. Copy its invite link from your challenge card."); }
+      } else { toast.success("1v1 Challenge created and posted to the Arena!"); }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Error creating challenge");
     } finally {
@@ -1326,7 +1333,16 @@ export default function ChallengeArenaPage() {
                         </div>
 
                         {chal.is_outgoing ? (
-                          <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
+                          <div className="space-y-2">
+                            <span className="block text-xs text-slate-400 italic text-center py-1">Your challenge is awaiting acceptance</span>
+                            {chal.challenge_type !== "team" && !chal.challenged && (
+                              <button type="button" onClick={async () => {
+                                const inviteUrl = window.location.origin + "/challenge-arena?invite=" + encodeURIComponent(chal.id);
+                                try { await navigator.clipboard.writeText(inviteUrl); toast.success("Invite link copied. Send it to your opponent."); }
+                                catch { toast.error("Unable to copy the invite link. Please try again."); }
+                              }} className="w-full rounded-xl border border-blue-500/40 bg-blue-500/10 px-3 py-2.5 text-xs font-bold text-blue-400 hover:bg-blue-500/20">Copy 1v1 Invite Link</button>
+                            )}
+                          </div>
                         ) : chal.challenge_type === "team" ? (
                           <button
                             disabled={!myTeamId || (myTeamRole !== "captain" && myTeamRole !== "co_captain") || submittingTeamChallenge}
