@@ -127,8 +127,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       participantUpdate = participantUpdate.eq("guest_session_id", guestSessionId);
     }
 
-    participantUpdate = participantUpdate.eq("status", "active").select("id");
-    const { data: updatedParticipants, error: updateErr } = await participantUpdate;
+    participantUpdate = participantUpdate.eq("status", "active");
+    const { data: updatedParticipants, error: updateErr } = await participantUpdate.select("id");
     if (updateErr) {
       return NextResponse.json(
         { error: `Failed to persist final examination score: ${updateErr.message}` },
