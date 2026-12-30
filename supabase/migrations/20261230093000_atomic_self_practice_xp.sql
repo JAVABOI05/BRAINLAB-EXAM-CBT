@@ -57,7 +57,7 @@ BEGIN
     auth.uid(),
     v_xp,
     'practice_complete',
-    'self-practice:' || p_attempt_id::text,
+    'xp_' || auth.uid()::text || '_practice_complete_' || p_attempt_id::text,
     format('Self-Practice - Score %s/%s', v_score, v_total),
     jsonb_build_object('attempt_id', p_attempt_id, 'score', v_score, 'total', v_total, 'percentage', v_percentage)
   );
