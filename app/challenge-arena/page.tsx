@@ -442,10 +442,9 @@ export default function ChallengeArenaPage() {
   };
 
   const searchFoundingMembers = async () => {
-    if (founderSearch.trim().length < 2) return;
     setFounderSearchLoading(true);
     try {
-      const response = await arenaApiFetch(`/api/competition/profiles/search?q=${encodeURIComponent(founderSearch.trim())}`);
+      const response = await arenaApiFetch(`/api/competition/profiles/search?q=${encodeURIComponent(founderSearch.trim())}`, { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to search players.");
       setFounderSearchResults(data.players || []);
@@ -455,6 +454,11 @@ export default function ChallengeArenaPage() {
       setFounderSearchLoading(false);
     }
   };
+
+  // Populate the squad picker as soon as it opens, then allow targeted search.
+  useEffect(() => {
+    if (showCreateSquadModal) void searchFoundingMembers();
+  }, [showCreateSquadModal]);
 
   const addFoundingMember = (player: FounderSearchResult) => {
     setSelectedFounders(current => {
@@ -2009,20 +2013,25 @@ export default function ChallengeArenaPage() {
                         void searchFoundingMembers();
                       }
                     }}
-                    placeholder="Search public Arena players"
+                    placeholder="Browse or search registered BrainLab members"
                     className={`min-w-0 flex-1 p-3 rounded-xl border text-sm ${isDark ? "bg-[#0B1536] border-slate-700 text-white" : "bg-slate-50 border-slate-200 text-slate-900"}`}
                   />
                   <button
                     type="button"
                     onClick={() => void searchFoundingMembers()}
-                    disabled={founderSearchLoading || founderSearch.trim().length < 2}
+                    disabled={founderSearchLoading}
                     className="rounded-xl bg-blue-600 px-4 text-xs font-bold text-white disabled:opacity-50"
                   >
                     {founderSearchLoading ? "Searching…" : "Search"}
                   </button>
                 </div>
+                {founderSearchResults.length === 0 && !founderSearchLoading && (
+                  <p className="mt-2 rounded-xl border border-dashed border-slate-300 p-3 text-center text-xs text-slate-500">
+                    {founderSearch.trim() ? "No matching BrainLab accounts found." : "No eligible BrainLab accounts are currently available."}
+                  </p>
+                )}
                 {founderSearchResults.length > 0 && (
-                  <div className={`mt-2 max-h-36 overflow-y-auto rounded-xl border p-2 space-y-1 ${isDark ? "border-slate-700" : "border-slate-200"}`}>
+                  <div className={`mt-2 max-h-52 overflow-y-auto rounded-xl border p-2 space-y-1 ${isDark ? "border-slate-700" : "border-slate-200"}`}>
                     {founderSearchResults.map((player) => (
                       <button
                         key={player.slug}
