@@ -48,6 +48,8 @@ DECLARE
   v_percentage numeric;
   v_award jsonb;
   v_xp_earned integer;
+  v_idempotency_key text;
+  v_legacy_duplicate boolean := false;
 BEGIN
   IF p_user_id IS NULL
      OR (
@@ -107,13 +109,34 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'attempt_closed');
   END IF;
 
+  -- Older diagnostic awards used a timestamp idempotency key. Avoid
+  -- crediting a second diagnostic on the same day when one of those legacy
+  -- ledger entries already exists.
+  v_idempotency_key := 'diagnostic:' || p_attempt_id::text;
+  IF v_attempt.status = 'in_progress' THEN
+    SELECT idempotency_key
+    INTO v_idempotency_key
+    FROM public.user_xp_ledger
+    WHERE user_id = p_user_id
+      AND activity_type = 'diagnostic_complete'
+      AND created_at >= date_trunc('day', now())
+    ORDER BY created_at ASC
+    LIMIT 1;
+
+    IF FOUND THEN
+      v_legacy_duplicate := true;
+    ELSE
+      v_idempotency_key := 'diagnostic:' || p_attempt_id::text;
+    END IF;
+  END IF;
+
   -- The diagnostic completion reward is fixed at 60 XP, as before. The score
   -- is server-verified and recorded, but does not change the reward amount.
   v_award := public.award_user_xp(
     p_user_id,
     60,
     'diagnostic_complete',
-    'diagnostic:' || p_attempt_id::text,
+    v_idempotency_key,
     format('Baseline Diagnostic Assessment (%s/%s Correct)', v_score, v_total),
     jsonb_build_object(
       'attempt_id', p_attempt_id,
@@ -141,6 +164,7 @@ BEGIN
   END IF;
 
   v_xp_earned := CASE
+    WHEN v_legacy_duplicate THEN 0
     WHEN coalesce((v_award ->> 'idempotent_skip')::boolean, false)
       THEN coalesce((v_award ->> 'existing_awarded_xp')::integer, 60)
     ELSE coalesce((v_award ->> 'awarded_xp')::integer, 60)
