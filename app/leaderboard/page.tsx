@@ -36,6 +36,8 @@ export default function GlobalLeaderboardPage() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLeaderboardError(null);
     void getPublicSettings().then((settings) => {
       if (active && settings && settings.leaderboard_enabled === false) {
         setLeaderboardEnabled(false);
