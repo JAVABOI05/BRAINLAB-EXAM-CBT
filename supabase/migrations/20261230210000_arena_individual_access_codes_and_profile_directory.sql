@@ -67,8 +67,7 @@ begin
     new.id, v_slug, v_display_name, v_avatar_url, 'private', now()
   )
   on conflict (user_id) do update
-    set display_name = excluded.display_name,
-        avatar_url = coalesce(excluded.avatar_url, public.competition_public_profiles.avatar_url),
+    set avatar_url = coalesce(excluded.avatar_url, public.competition_public_profiles.avatar_url),
         updated_at = now();
 
   return new;
