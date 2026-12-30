@@ -164,7 +164,6 @@ export default function BaselineDiagnosticPage() {
 
   async function handleFinish() {
     setSubmitting(true);
-    setDiagnosticAwardError(null);
 
     try {
       let correctCount = 0;
@@ -213,6 +212,7 @@ export default function BaselineDiagnosticPage() {
         }
 
         xpAwarded = Number(data.xp_earned) || 0;
+        setDiagnosticAwardError(null);
         const { data: currentUser } = await supabase.auth.getUser();
         if (currentUser.user) {
           await getUserGamificationProfile(currentUser.user.id);
@@ -319,6 +319,12 @@ export default function BaselineDiagnosticPage() {
           )}
         </div>
 
+        {diagnosticAwardError && (
+          <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            {diagnosticAwardError}
+          </div>
+        )}
+
         {finished && resultsData ? (
           /* Diagnostic Summary Screen */
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 shadow-xl space-y-8 animate-fade-in">
@@ -333,6 +339,11 @@ export default function BaselineDiagnosticPage() {
               <p className="mt-1 text-xs text-blue-600 dark:text-cyan-400 font-bold">
                 You scored {resultsData.score} of {resultsData.total} ({Math.round((resultsData.score / resultsData.total) * 100)}%).
               </p>
+              {resultsData.xpAwarded ? (
+                <p className="mt-2 text-xs font-black text-emerald-700 dark:text-emerald-300">
+                  +{resultsData.xpAwarded} XP credited to your BrainLab profile.
+                </p>
+              ) : null}
             </div>
 
             {/* Score & Prediction Tiles */}
