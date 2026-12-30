@@ -80,6 +80,8 @@ jobs:
 
       - name: TypeScript type check
         run: npx tsc --noEmit
+      - name: Unified XP and leaderboard regression tests
+        run: npm run test:xp
 
       - name: Build Next.js application
         run: npm run build
