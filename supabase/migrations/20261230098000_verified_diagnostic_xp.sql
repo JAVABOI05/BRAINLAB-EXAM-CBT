@@ -44,6 +44,7 @@ DECLARE
   v_attempt public.diagnostic_attempts%rowtype;
   v_score integer;
   v_total integer;
+  v_answer_count integer := 0;
   v_percentage numeric;
   v_award jsonb;
   v_xp_earned integer;
@@ -86,6 +87,20 @@ BEGIN
     v_score := coalesce(v_attempt.score, 0);
     v_percentage := round((v_score::numeric / v_total::numeric) * 100, 2);
   ELSIF v_attempt.status = 'in_progress' THEN
+    IF v_attempt.started_at > now() - interval '30 seconds' THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'attempt_too_fast', 'message', 'Complete the diagnostic before submitting it.');
+    END IF;
+
+    SELECT count(*)::integer
+    INTO v_answer_count
+    FROM jsonb_each(coalesce(p_answers, '{}'::jsonb)) AS submitted(question_id, choice)
+    WHERE v_attempt.answer_key ? submitted.question_id
+      AND upper(submitted.choice #>> '{}') IN ('A', 'B', 'C', 'D');
+
+    IF v_answer_count < v_total THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'incomplete_attempt', 'message', 'Answer all 10 diagnostic questions before submitting for XP.');
+    END IF;
+
     SELECT count(*)::integer
     INTO v_score
     FROM jsonb_each(v_attempt.answer_key) AS answer(question_id, correct_choice)
