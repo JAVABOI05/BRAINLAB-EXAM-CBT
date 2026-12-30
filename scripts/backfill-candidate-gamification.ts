@@ -144,7 +144,7 @@ async function backfill() {
         quizzes_completed_count: totalQuizzes,
         perfect_scores_count: perfectScores,
         updated_at: new Date().toISOString(),
-      }, { onConflict: "user_id" });
+      }, { onConflict: "user_id", ignoreDuplicates: true });
 
     if (upsertErr) {
       console.error(`Failed to update ${u.email}:`, upsertErr.message);
@@ -153,7 +153,7 @@ async function backfill() {
     }
   }
 
-  console.log(`Successfully reconciled and updated ${updatedCount} candidate gamification profiles!`);
+  console.log(`Successfully created missing ${updatedCount} candidate gamification profiles!`);
 }
 
 backfill().catch(console.error);
