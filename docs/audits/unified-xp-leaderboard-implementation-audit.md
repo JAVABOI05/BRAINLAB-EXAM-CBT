@@ -134,3 +134,10 @@ Implemented in branch source (not applied to Supabase or production):
 - Full test/typecheck/build execution has not yet been confirmed. GitHub source edits are branch-only; a local clone attempt could not resolve GitHub from the execution environment.
 - No Supabase migration has been executed, no production data has been changed, and no merge or deployment has occurred.
 - Before merge: run CI/typecheck/build, inspect every SQL migration against the live schema, perform read-only pre/post XP reconciliation, and review migration order/rollback implications.
+
+
+### Final accounting refinements
+- The canonical award primitive now updates lifetime XP, level, streak, longest streak, quiz count, perfect-score count and competition wins atomically with the ledger insert. Source wrappers no longer repeat those profile metric updates.
+- CBT, self-practice and competition use their former stable client idempotency key formats where possible, preventing a retry after cutover from re-awarding an activity that already has a legacy ledger row. Competition also recognizes the old timestamp-key server rows by their stored competition metadata.
+- Diagnostic submission checks for an existing legacy diagnostic ledger award on the same day before issuing the new server-owned attempt reward.
+- The legacy backfill script is now read-only unless explicitly passed `--apply`, uses the agreed ten levels, removes its arbitrary 25 XP starter award, and inserts only missing profiles rather than overwriting existing balances.
