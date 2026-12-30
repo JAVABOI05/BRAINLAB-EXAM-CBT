@@ -56,3 +56,39 @@ Status: implementation branch opened; no application or database code changed ye
 - Add/adjust SQL migrations and tests in source control only after full call-site and schema review.
 - Do not execute migrations against the production database, merge, or deploy without explicit review/approval.
 - Shadow-check new weekly/monthly calculations against existing data before switching the UI.
+
+
+## Expanded award-source inventory (verified on implementation branch)
+
+| Source | Current path | Current behavior / risk |
+|---|---|---|
+| CBT result page | `app/result/page.tsx` | Client calculates 50–125 XP and calls `awardStudentXp`; result ID may fall back to a timestamp. |
+| CBT exam submission | `app/api/exam/submit/route.ts` | Separately matches a user by candidate name/phone and directly increments `lifetime_xp`; no XP ledger insert or stable idempotency. The submitted-session retry path invokes this helper again. |
+| Self-practice | `app/self-practice/page.tsx` | Client calculates 20–40 XP and calls `awardStudentXp` after receiving the result. |
+| Diagnostic | `app/cbt/diagnostic/page.tsx` | Client awards fixed 60 XP using a timestamp reference, so retries can create new references. |
+| Challenge Arena competition | `app/challenge-arena/page.tsx` + `app/api/competition/competitions/[id]/submit-attempt/route.ts` | The client calls `awardStudentXp` after submit, while the server route already increments profile XP and inserts a separate ledger row. This is a potential double-award path; the server key includes `Date.now()`. |
+| Verified assessment RPC | `record_verified_assessment_activity` in `20261029160000_verified_gamification_awards.sql` | Authenticated user-owned submitted attempt is verified and event-deduplicated before calling the generic activity function. This is the strongest existing verified path and should be retained/adapted. |
+| Lesson/topic/quiz generic RPC | `record_learning_activity` | The privileged function computes fixed XP rules and calls atomic `award_user_xp`; however it is generic and accepts a caller-supplied reference/score. The later migration revokes authenticated direct execution, leaving service-role execution and the verified wrapper. |
+| Daily quest reward | `claim_quest_reward` in `20261118190000_atomic_claim_quest_reward.sql` | Atomic quest-progress lock, ledger insert, profile increment and level recalculation exist. App service falls back to separate client-side writes when the RPC errors; remove that fallback as an award authority. |
+| Arena individual/team matches | `20261107132000_arena_atomic_individual_match_finalization.sql`, `20261107115000_arena_atomic_team_match_finalization.sql`, and later policy migrations | Match-finalization SQL writes XP ledger entries with stable match-based keys. Must verify whether those SQL paths also update lifetime profile totals; ledger-only awards currently risk weekly/monthly inclusion without all-time lifetime inclusion. |
+| Admin/backfill | `app/admin/gamification/page.tsx`, `scripts/backfill-candidate-gamification.ts` | Admin page reads ledger. Backfill script writes profile totals; it is not a live award path and must remain separate from routine awarding. |
+
+### Additional confirmed findings
+- `app/api/gamification/award/route.ts` uses service-role access, trusts `body.userId` when no authenticated user is present, trusts `body.amount`, and separately upserts profile and ledger. It uses a different 10-level ladder (150–5,000 XP).
+- `app/api/exam/submit/route.ts` independently calculates XP and writes profile totals without writing the XP ledger. Its user matching by name/phone is not sufficient to establish authenticated ownership of the exam session.
+- CBT result page and exam submission route both award XP for a CBT completion through separate mechanisms; the same completion may therefore be credited twice.
+- Challenge Arena submit route already awards XP server-side, then the page calls the generic client award helper again. The two award paths use different idempotency schemes.
+- The initial database migration's `award_user_xp` is transactionally useful (ledger + profile update) but performs a pre-check followed by a plain insert. The unique key prevents duplicate ledger rows, but concurrent retries can surface a uniqueness error rather than return the original award result.
+- The initial leaderboard RPC uses rolling `now() - interval '7 days'` and `30 days'` for weekly/monthly totals. The inner query orders by score, but the outer `jsonb_agg` has no explicit `ORDER BY`; result order is therefore not guaranteed. Ties have no deterministic secondary sort.
+- All-time leaderboard reads `user_gamification_profiles.lifetime_xp`, while weekly/monthly read `user_xp_ledger`. Any direct profile-only award is missing from weekly/monthly; any ledger-only Arena award is missing from all-time unless its match function also increments the profile.
+- The leaderboard UI still contains obsolete prize-pool and “Play Arena (+2x XP)” claims. Both must be removed; no prize programme or 2x multiplier is currently approved.
+- `getUserGamificationProfile` fabricates a 100 XP starter profile when no server profile/cache is found and asynchronously upserts it. This can introduce unearned XP and must be corrected without overwriting existing records.
+- Current `user_profiles.xp` backward-compatibility consumers and any other profile-field dependencies must be mapped before removing or changing that mirror.
+
+## Revised implementation sequence
+1. Finish the award-source and read-consumer inventory, including match-finalization SQL and `user_profiles.xp` consumers.
+2. Define one trusted atomic award contract that preserves existing profile lifetime XP and supports source-specific verification, stable idempotency, counters/streaks, and level recalculation.
+3. Migrate CBT, self-practice, diagnostic, competition and quest flows to the trusted contract; remove duplicate client awards and fail-open fallback writes.
+4. Align Arena match-finalization functions with the same lifetime aggregate and ledger accounting without re-awarding existing matches.
+5. Update the agreed ten-level thresholds and leaderboard RPC ordering/window definitions; remove fabricated leaderboard data and obsolete UI claims.
+6. Add unit, route and database tests; compare existing balances and period totals read-only before proposing any production migration.
