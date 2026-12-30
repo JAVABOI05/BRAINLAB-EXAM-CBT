@@ -21,33 +21,33 @@ SET name = EXCLUDED.name,
 -- Recalculate only level metadata from each learner's existing lifetime XP.
 -- No XP balance, ledger row, streak, or activity count is changed.
 UPDATE public.user_gamification_profiles AS profile
-SET current_level = (
+SET current_level = coalesce((
       SELECT level.level
       FROM public.gamification_levels AS level
-      WHERE level.min_xp <= profile.lifetime_xp
+      WHERE level.min_xp <= coalesce(profile.lifetime_xp, 0)
       ORDER BY level.min_xp DESC
       LIMIT 1
-    ),
-    level_name = (
+    ), 1),
+    level_name = coalesce((
       SELECT level.name
       FROM public.gamification_levels AS level
-      WHERE level.min_xp <= profile.lifetime_xp
+      WHERE level.min_xp <= coalesce(profile.lifetime_xp, 0)
       ORDER BY level.min_xp DESC
       LIMIT 1
-    )
-WHERE profile.current_level IS DISTINCT FROM (
+    ), 'Beginner')
+WHERE profile.current_level IS DISTINCT FROM coalesce((
         SELECT level.level
         FROM public.gamification_levels AS level
-        WHERE level.min_xp <= profile.lifetime_xp
+        WHERE level.min_xp <= coalesce(profile.lifetime_xp, 0)
         ORDER BY level.min_xp DESC
         LIMIT 1
-      )
-   OR profile.level_name IS DISTINCT FROM (
+      ), 1)
+   OR profile.level_name IS DISTINCT FROM coalesce((
         SELECT level.name
         FROM public.gamification_levels AS level
-        WHERE level.min_xp <= profile.lifetime_xp
+        WHERE level.min_xp <= coalesce(profile.lifetime_xp, 0)
         ORDER BY level.min_xp DESC
         LIMIT 1
-      );
+      ), 'Beginner');
 
 COMMIT;
