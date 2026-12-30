@@ -53,6 +53,12 @@ begin
     raise exception 'This registration was reviewed by another administrator';
   end if;
 
+  if p_decision = 'rejected' then
+    update public.competitions
+    set current_participants = greatest(0, coalesce(current_participants, 0) - 1)
+    where id = v_participant.competition_id;
+  end if;
+
   return to_jsonb(v_participant);
 end;
 $$;
