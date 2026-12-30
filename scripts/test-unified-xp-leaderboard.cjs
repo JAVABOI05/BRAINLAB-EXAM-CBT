@@ -33,6 +33,8 @@ const arenaTeam = read("supabase/migrations/20261230096000_unify_arena_team_matc
 const arenaIndividual = read("supabase/migrations/20261230097000_unify_arena_individual_match_xp.sql");
 const leaderboardMigration = read("supabase/migrations/20261230100000_deterministic_xp_leaderboards.sql");
 const leaderboard = read("app/leaderboard/page.tsx");
+const backfill = read("scripts/backfill-candidate-gamification.ts");
+const profileAchievements = read("app/profile/achievements/page.tsx");
 
 for (const [level, name, xp] of levels) {
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -72,5 +74,8 @@ assert.doesNotMatch(gamification, /Chidinma O\.|Amina Y\.|Tobi B\.|peer-1/);
 assert.doesNotMatch(leaderboard, /Prize Pool|prize pool|\+2x XP|1-Month Premium CBT Access/);
 assert.doesNotMatch(gamification, /fetch\("\/api\/gamification\/award"/);
 assert.match(gamification, /lifetime_xp: 0/);
+assert.match(backfill, /BrainLab Luminary/);
+assert.match(backfill, /process\.argv\.includes\("--apply"\)/);
+assert.match(profileAchievements, /BrainLab Luminary/);
 
 console.log("Unified XP/leaderboard static checks passed.");
