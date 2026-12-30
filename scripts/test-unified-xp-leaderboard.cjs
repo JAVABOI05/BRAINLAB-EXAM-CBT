@@ -85,6 +85,8 @@ assert.match(leaderboard, /leaderboardError/);
 assert.doesNotMatch(gamification, /Chidinma O\.|Amina Y\.|Tobi B\.|peer-1/);
 assert.doesNotMatch(leaderboard, /Prize Pool|prize pool|\+2x XP|1-Month Premium CBT Access/);
 assert.doesNotMatch(gamification, /fetch\("\/api\/gamification\/award"/);
+assert.match(gamification, /verified_activity_required/);
+assert.doesNotMatch(gamification, /rpc\("record_learning_activity"/);
 assert.match(gamification, /lifetime_xp: 0/);
 assert.match(backfill, /BrainLab Luminary/);
 assert.match(backfill, /process\.argv\.includes\("--apply"\)/);
