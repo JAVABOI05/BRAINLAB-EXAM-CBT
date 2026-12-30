@@ -1,0 +1,187 @@
+-- Persist authenticated baseline diagnostic attempts and award XP only from
+-- the server-owned answer key and one-time attempt token.
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.diagnostic_attempts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  attempt_token uuid NOT NULL DEFAULT gen_random_uuid(),
+  attempt_date date NOT NULL DEFAULT current_date,
+  selected_subjects text[] NOT NULL,
+  answer_key jsonb NOT NULL,
+  answers jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'completed')),
+  score integer,
+  total integer NOT NULL DEFAULT 10,
+  started_at timestamptz NOT NULL DEFAULT now(),
+  completed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT diagnostic_attempts_answer_key_object CHECK (jsonb_typeof(answer_key) = 'object'),
+  CONSTRAINT diagnostic_attempts_answers_object CHECK (jsonb_typeof(answers) = 'object'),
+  CONSTRAINT diagnostic_attempts_score_valid CHECK (score IS NULL OR (score >= 0 AND score <= total))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_diagnostic_attempt_user_day
+  ON public.diagnostic_attempts(user_id, attempt_date);
+
+ALTER TABLE public.diagnostic_attempts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.diagnostic_attempts FROM public, anon, authenticated;
+GRANT ALL ON public.diagnostic_attempts TO service_role;
+
+CREATE OR REPLACE FUNCTION public.submit_diagnostic_attempt(
+  p_attempt_id uuid,
+  p_attempt_token uuid,
+  p_user_id uuid,
+  p_answers jsonb DEFAULT '{}'::jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_attempt public.diagnostic_attempts%rowtype;
+  v_score integer;
+  v_total integer;
+  v_percentage numeric;
+  v_award jsonb;
+  v_xp_earned integer;
+  v_profile public.user_gamification_profiles%rowtype;
+  v_today date := current_date;
+  v_streak integer := 1;
+  v_longest integer := 1;
+BEGIN
+  IF p_user_id IS NULL
+     OR (
+       auth.uid() IS DISTINCT FROM p_user_id
+       AND coalesce(auth.jwt() ->> 'role', '') <> 'service_role'
+     ) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'unauthorized');
+  END IF;
+
+  IF jsonb_typeof(coalesce(p_answers, '{}'::jsonb)) <> 'object' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'invalid_answers');
+  END IF;
+
+  SELECT *
+  INTO v_attempt
+  FROM public.diagnostic_attempts
+  WHERE id = p_attempt_id
+    AND user_id = p_user_id
+    AND attempt_token = p_attempt_token
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'invalid_attempt');
+  END IF;
+
+  v_total := jsonb_object_length(v_attempt.answer_key);
+
+  IF v_total <> 10 THEN
+    RAISE EXCEPTION 'Diagnostic attempt has an invalid server-side question set.';
+  END IF;
+
+  IF v_attempt.status = 'completed' THEN
+    v_score := coalesce(v_attempt.score, 0);
+    v_percentage := round((v_score::numeric / v_total::numeric) * 100, 2);
+  ELSIF v_attempt.status = 'in_progress' THEN
+    SELECT count(*)::integer
+    INTO v_score
+    FROM jsonb_each(v_attempt.answer_key) AS answer(question_id, correct_choice)
+    WHERE upper(coalesce(p_answers ->> answer.question_id, '')) = upper(answer.correct_choice #>> '{}');
+
+    v_percentage := round((v_score::numeric / v_total::numeric) * 100, 2);
+  ELSE
+    RETURN jsonb_build_object('ok', false, 'error', 'attempt_closed');
+  END IF;
+
+  -- The diagnostic completion reward is fixed at 60 XP, as before. The score
+  -- is server-verified and recorded, but does not change the reward amount.
+  v_award := public.award_user_xp(
+    p_user_id,
+    60,
+    'diagnostic_complete',
+    'diagnostic:' || p_attempt_id::text,
+    format('Baseline Diagnostic Assessment (%s/%s Correct)', v_score, v_total),
+    jsonb_build_object(
+      'attempt_id', p_attempt_id,
+      'score', v_score,
+      'total', v_total,
+      'percentage', v_percentage
+    )
+  );
+
+  IF coalesce((v_award ->> 'ok')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Diagnostic XP award failed: %', coalesce(v_award ->> 'error', 'unknown_error');
+  END IF;
+
+  IF v_attempt.status = 'in_progress' THEN
+    UPDATE public.diagnostic_attempts
+    SET status = 'completed',
+        answers = coalesce(p_answers, '{}'::jsonb),
+        score = v_score,
+        total = v_total,
+        completed_at = now(),
+        updated_at = now()
+    WHERE id = p_attempt_id;
+
+    SELECT *
+    INTO v_profile
+    FROM public.user_gamification_profiles
+    WHERE user_id = p_user_id
+    FOR UPDATE;
+
+    IF v_profile.last_activity_date IS NULL THEN
+      v_streak := 1;
+    ELSIF v_profile.last_activity_date = v_today THEN
+      v_streak := v_profile.current_streak_days;
+    ELSIF v_profile.last_activity_date = v_today - 1 THEN
+      v_streak := v_profile.current_streak_days + 1;
+    ELSE
+      v_streak := 1;
+    END IF;
+
+    v_longest := greatest(v_streak, v_profile.longest_streak_days);
+
+    UPDATE public.user_gamification_profiles
+    SET current_streak_days = v_streak,
+        longest_streak_days = v_longest,
+        last_activity_date = v_today,
+        quizzes_completed_count = quizzes_completed_count + 1,
+        perfect_scores_count = CASE
+          WHEN v_percentage >= 100 THEN perfect_scores_count + 1
+          ELSE perfect_scores_count
+        END,
+        updated_at = now()
+    WHERE user_id = p_user_id;
+  END IF;
+
+  v_xp_earned := CASE
+    WHEN coalesce((v_award ->> 'idempotent_skip')::boolean, false)
+      THEN coalesce((v_award ->> 'existing_awarded_xp')::integer, 60)
+    ELSE coalesce((v_award ->> 'awarded_xp')::integer, 60)
+  END;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'attempt_id', p_attempt_id,
+    'score', v_score,
+    'total', v_total,
+    'percentage', v_percentage,
+    'xp_earned', v_xp_earned,
+    'lifetime_xp', (v_award ->> 'lifetime_xp')::integer,
+    'current_level', (v_award ->> 'current_level')::integer,
+    'level_name', v_award ->> 'level_name',
+    'leveled_up', coalesce((v_award ->> 'leveled_up')::boolean, false),
+    'already_completed', v_attempt.status = 'completed'
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.submit_diagnostic_attempt(uuid, uuid, uuid, jsonb)
+  FROM public, anon;
+GRANT EXECUTE ON FUNCTION public.submit_diagnostic_attempt(uuid, uuid, uuid, jsonb)
+  TO service_role, authenticated;
+
+COMMIT;
