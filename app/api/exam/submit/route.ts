@@ -54,7 +54,7 @@ async function recordExamSubmissionGamification(sessionId: string) {
     p_user_id: session.user_id,
     p_amount: earnedXp,
     p_activity_type: "exam_complete",
-    p_idempotency_key: `cbt-mock:${sessionId}`,
+    p_idempotency_key: `xp_${session.user_id}_exam_complete_${sessionId}`,
     p_description: `CBT Mock Exam - Score ${score}/${total} (${percentage}%)`,
     p_metadata: { session_id: sessionId, score, total, percentage },
   });
