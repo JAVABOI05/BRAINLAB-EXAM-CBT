@@ -51,7 +51,10 @@ export default function GlobalLeaderboardPage() {
         }
       })
       .catch(() => {
-        if (active) setLeaderboardError("The official standings could not be loaded. Please try again.");
+        if (active) {
+          setEntries([]);
+          setLeaderboardError("The official standings could not be loaded. Please try again.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
