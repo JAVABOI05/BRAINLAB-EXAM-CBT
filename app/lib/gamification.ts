@@ -226,47 +226,47 @@ export async function getUserGamificationProfile(
       saveStoredLocalGamification(dbProfile);
       return dbProfile;
     }
+
+    if (!error && !data) {
+      // A genuinely new profile starts at zero. Do not provision a row here:
+      // profile reads must never overwrite existing balances after a transient read failure.
+      const initialProfile: UserGamificationProfile = {
+        user_id: userId,
+        lifetime_xp: 0,
+        current_level: 1,
+        level_name: "Beginner",
+        current_streak_days: 0,
+        longest_streak_days: 0,
+        last_activity_date: null,
+        quizzes_completed_count: 0,
+        perfect_scores_count: 0,
+        competitions_won_count: 0,
+        updated_at: new Date().toISOString(),
+      };
+      saveStoredLocalGamification(initialProfile);
+      return initialProfile;
+    }
   } catch {}
 
   if (localCached && localCached.user_id === userId) {
     return localCached;
   }
 
-  // Construct initial starter profile
-  const todayStr = new Date().toISOString().split("T")[0];
-  const initialProfile: UserGamificationProfile = {
+  // If the profile read failed and no matching cache exists, return a non-persisted
+  // zero profile. A successful trusted award will create the database row.
+  return {
     user_id: userId,
-    lifetime_xp: localCached?.lifetime_xp || 100,
-    current_level: localCached?.current_level || 1,
-    level_name: localCached?.level_name || "Beginner",
-    current_streak_days: localCached?.current_streak_days || 1,
-    longest_streak_days: localCached?.longest_streak_days || 1,
-    last_activity_date: todayStr,
-    quizzes_completed_count: localCached?.quizzes_completed_count || 1,
+    lifetime_xp: 0,
+    current_level: 1,
+    level_name: "Beginner",
+    current_streak_days: 0,
+    longest_streak_days: 0,
+    last_activity_date: null,
+    quizzes_completed_count: 0,
     perfect_scores_count: 0,
     competitions_won_count: 0,
     updated_at: new Date().toISOString(),
   };
-
-  saveStoredLocalGamification(initialProfile);
-
-  // Asynchronously provision user_gamification_profiles in DB if possible
-  void Promise.resolve(
-    supabase
-      .from("user_gamification_profiles")
-      .upsert({
-        user_id: userId,
-        lifetime_xp: initialProfile.lifetime_xp,
-        current_level: initialProfile.current_level,
-        level_name: initialProfile.level_name,
-        current_streak_days: initialProfile.current_streak_days,
-        longest_streak_days: initialProfile.longest_streak_days,
-        last_activity_date: todayStr,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "user_id" })
-  ).catch(() => {});
-
-  return initialProfile;
 }
 
 /**
