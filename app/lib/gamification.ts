@@ -333,31 +333,18 @@ export async function awardStudentXp(_params: AwardXpParams): Promise<AwardXpRes
   };
 }
 
+/**
+ * Deprecated client-side activity recorder.
+ *
+ * Learning activity must be verified by its owning server endpoint or
+ * token-validated database wrapper before it can generate XP.
+ */
 export async function recordLearningActivity(
-  activityType: "lesson_complete" | "quiz_complete" | "topic_mcq" | "competition",
-  referenceId: string,
-  scorePercent?: number
+  _activityType: "lesson_complete" | "quiz_complete" | "topic_mcq" | "competition",
+  _referenceId: string,
+  _scorePercent?: number
 ): Promise<{ ok: boolean; streak_days?: number; xp_awarded?: number; new_badges?: string[]; error?: string }> {
-  try {
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) {
-      return { ok: false, error: "not_signed_in" };
-    }
-
-    const { data, error } = await supabase.rpc("record_learning_activity", {
-      p_user_id: auth.user.id,
-      p_activity_type: activityType,
-      p_reference_id: referenceId,
-      p_score_percent: scorePercent ?? null,
-    });
-
-    if (error) {
-      return { ok: false, error: error.message };
-    }
-    return data as { ok: boolean; streak_days?: number; xp_awarded?: number; new_badges?: string[] };
-  } catch (err: unknown) {
-    return { ok: false, error: err instanceof Error ? err.message : "unknown_error" };
-  }
+  return { ok: false, error: "verified_activity_required" };
 }
 
 /**
