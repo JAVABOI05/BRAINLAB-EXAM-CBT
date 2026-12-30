@@ -75,7 +75,7 @@ async function recordExamSubmissionGamification(sessionId: string, score: number
         { level: 9, name: "Apex Scholar", min_xp: 7500 },
         { level: 10, name: "BrainLab Luminary", min_xp: 10000 },
       ];
-      const reachedLevel = levelRows.filter((row) => newLifetimeXp >= row.min_xp).at(-1) || levelRows[0];
+      const reachedLevel = levelRows.filter((row) => newLifetimeXp >= row.min_xp).slice(-1)[0] || levelRows[0];
       const level = reachedLevel.level;
       const levelName = reachedLevel.name;
 
