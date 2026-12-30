@@ -590,7 +590,7 @@ export default function AchievementsPage() {
                 <p className="mt-1 text-xs text-blue-100/80">
                   {nextLevelObj
                     ? `${(nextThreshold - currentXp).toLocaleString()} XP to Level ${nextLevelObj.level} (${nextLevelObj.name})`
-                    : "You have reached the maximum level! You are a BrainLab Legend."}
+                    : "You have reached the maximum level! You are a BrainLab Luminary."}
                 </p>
 
                 {/* Progress bar */}
