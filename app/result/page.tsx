@@ -37,6 +37,7 @@ type Summary = {
   subject_scores: Record<string, number>;
   show_results: boolean;
   status: string;
+  xp_awarded?: number;
 };
 
 function getGradeInfo(scoreOutOf100: number) {
