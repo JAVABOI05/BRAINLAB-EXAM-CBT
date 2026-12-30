@@ -195,7 +195,7 @@ BEGIN
   IF v_profile.last_activity_date IS NULL THEN
     v_streak := 1;
   ELSIF v_profile.last_activity_date = v_today THEN
-    v_streak := coalesce(v_profile.current_streak_days, 1);
+    v_streak := greatest(1, coalesce(v_profile.current_streak_days, 1));
   ELSIF v_profile.last_activity_date = v_today - 1 THEN
     v_streak := coalesce(v_profile.current_streak_days, 0) + 1;
   ELSE
