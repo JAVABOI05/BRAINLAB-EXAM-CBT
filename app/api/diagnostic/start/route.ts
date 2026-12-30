@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
       // A concurrent tab may have created today's unique attempt first.
       const { data: raced } = await supabase
         .from("diagnostic_attempts")
-.select("id, attempt_token, status, selected_subjects")
+        .select("id, attempt_token, status, selected_subjects")
         .eq("user_id", user.id)
         .eq("attempt_date", today)
         .maybeSingle();
