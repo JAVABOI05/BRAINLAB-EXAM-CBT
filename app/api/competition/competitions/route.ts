@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     ].join(", ");
     let query = supabase
       .from("competitions")
-      .select(isArenaAdmin ? "*" : publicCompetitionFields)
+      .select("*")
       .order("created_at", { ascending: false });
 
     if (status && status !== "all") query = query.eq("status", status);
@@ -44,7 +44,38 @@ export async function GET(req: NextRequest) {
     const { data: competitions, error } = await query;
     if (error) throw error;
 
-    const compIds = (competitions || []).map((c) => c.id);
+    const visibleCompetitions = isArenaAdmin
+      ? (competitions || [])
+      : (competitions || []).map((c) => ({
+          id: c.id,
+          title: c.title,
+          description: c.description,
+          code: c.code,
+          competition_type: c.competition_type,
+          question_source_mode: c.question_source_mode,
+          status: c.status,
+          visibility: c.visibility,
+          start_time: c.start_time,
+          end_time: c.end_time,
+          registration_opens_at: c.registration_opens_at,
+          registration_closes_at: c.registration_closes_at,
+          max_participants: c.max_participants,
+          access_mode: c.access_mode,
+          approval_mode: c.approval_mode,
+          allow_spectators: c.allow_spectators,
+          spectator_mode: c.spectator_mode,
+          spectator_questions_visible: c.spectator_questions_visible,
+          spectator_scoreboard_visible: c.spectator_scoreboard_visible,
+          results_visibility: c.results_visibility,
+          answer_reveal_mode: c.answer_reveal_mode,
+          scoring_config: c.scoring_config,
+          rules: c.rules,
+          combined_config: c.combined_config,
+          main_bank_filters: c.main_bank_filters,
+          created_at: c.created_at,
+          updated_at: c.updated_at,
+        }));
+    const compIds = visibleCompetitions.map((c) => c.id);
 
     // Aggregate dynamic participant counts
     const countsMap: Record<string, number> = {};
@@ -81,7 +112,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const enrichedCompetitions = (competitions || []).map((c) => {
+    const enrichedCompetitions = visibleCompetitions.map((c) => {
       const myPart = userParticipantsMap[c.id];
       return {
         ...c,
