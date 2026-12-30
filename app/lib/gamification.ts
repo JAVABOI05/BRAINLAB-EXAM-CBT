@@ -315,142 +315,30 @@ export async function getGamificationLeaderboard(
  * Supports online, offline, authenticated, and guest modes.
  * Immediately updates local state & caches, then persists to Supabase.
  */
-export async function awardStudentXp(params: AwardXpParams): Promise<AwardXpResult> {
-  const { activityType, referenceId, amount, description, scorePercent } = params;
-  const todayStr = new Date().toISOString().split("T")[0];
-
-  // 1. Get or initialize local cache
-  const cached = getStoredLocalGamification() || {
-    user_id: params.userId || "candidate-guest",
-    lifetime_xp: 0,
-    current_level: 1,
-    level_name: "Beginner",
-    current_streak_days: 1,
-    longest_streak_days: 1,
-    last_activity_date: todayStr,
-    quizzes_completed_count: 0,
-    perfect_scores_count: 0,
-    competitions_won_count: 0,
-    updated_at: new Date().toISOString(),
-  };
-
-  const oldLevel = cached.current_level;
-  const newLifetimeXp = Math.max(0, cached.lifetime_xp + amount);
-  const { level: newLevel, name: newLevelName } = calculateLevelFromXp(newLifetimeXp);
-
-  // Calculate streak update
-  let newStreak = cached.current_streak_days || 1;
-  if (cached.last_activity_date && cached.last_activity_date !== todayStr) {
-    const lastDate = new Date(cached.last_activity_date);
-    const today = new Date(todayStr);
-    const diffDays = Math.round((today.getTime() - lastDate.getTime()) / (1000 * 3600 * 24));
-    if (diffDays === 1) {
-      newStreak += 1;
-    } else if (diffDays > 1) {
-      newStreak = 1;
-    }
-  }
-  const newLongestStreak = Math.max(cached.longest_streak_days || 1, newStreak);
-
-  const updatedProfile: UserGamificationProfile = {
-    ...cached,
-    user_id: params.userId || cached.user_id,
-    lifetime_xp: newLifetimeXp,
-    current_level: newLevel,
-    level_name: newLevelName,
-    current_streak_days: newStreak,
-    longest_streak_days: newLongestStreak,
-    last_activity_date: todayStr,
-    quizzes_completed_count: (cached.quizzes_completed_count || 0) + 1,
-    perfect_scores_count:
-      (scorePercent ?? 0) >= 100
-        ? (cached.perfect_scores_count || 0) + 1
-        : cached.perfect_scores_count || 0,
-    updated_at: new Date().toISOString(),
-  };
-
-  saveStoredLocalGamification(updatedProfile);
-
-  // 2. Persist to server if authenticated
-  let resolvedUserId = params.userId;
-  if (!resolvedUserId) {
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      resolvedUserId = auth.user?.id;
-    } catch {}
-  }
-
-  if (resolvedUserId && resolvedUserId !== "candidate-guest") {
-    // Reliably persist to server via /api/gamification/award endpoint (runs with service_role, immune to browser RLS blocks)
-    void Promise.resolve(
-      fetch("/api/gamification/award", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          activityType,
-          referenceId,
-          amount,
-          description,
-          scorePercent,
-          userId: resolvedUserId,
-        }),
-      })
-    ).catch(() => {});
-
-    // Try record_learning_activity RPC as complementary backup
-    void Promise.resolve(
-      supabase.rpc("record_learning_activity", {
-        p_user_id: resolvedUserId,
-        p_activity_type: activityType === "competition" ? "competition" : "quiz_complete",
-        p_reference_id: referenceId,
-        p_score_percent: scorePercent ?? null,
-      })
-    ).catch(() => {});
-
-    // Always ensure user_gamification_profiles is directly up-to-date
-    void Promise.resolve(
-      supabase
-        .from("user_gamification_profiles")
-        .upsert(
-          {
-            user_id: resolvedUserId,
-            lifetime_xp: newLifetimeXp,
-            current_level: newLevel,
-            level_name: newLevelName,
-            current_streak_days: newStreak,
-            longest_streak_days: newLongestStreak,
-            last_activity_date: todayStr,
-            quizzes_completed_count: updatedProfile.quizzes_completed_count,
-            perfect_scores_count: updatedProfile.perfect_scores_count,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "user_id" }
-        )
-    ).catch(() => {});
-
-    // Backwards-compat update for user_profiles.xp
-    void Promise.resolve(
-      supabase
-        .from("user_profiles")
-        .update({ xp: newLifetimeXp })
-        .eq("id", resolvedUserId)
-    ).catch(() => {});
-  }
+/**
+ * Deprecated client-side award entry point.
+ *
+ * XP must be granted by a trusted server/database function that verifies the
+ * completed activity. This compatibility stub intentionally never awards XP.
+ */
+export async function awardStudentXp(_params: AwardXpParams): Promise<AwardXpResult> {
+  let profile: UserGamificationProfile | null = null;
+  try {
+    const { data: auth } = await supabase.auth.getUser();
+    if (auth.user) profile = await getUserGamificationProfile(auth.user.id);
+  } catch {}
 
   return {
-    ok: true,
-    awarded_xp: amount,
-    lifetime_xp: newLifetimeXp,
-    current_level: newLevel,
-    level_name: newLevelName,
-    streak_days: newStreak,
-    leveled_up: newLevel > oldLevel,
+    ok: false,
+    awarded_xp: 0,
+    lifetime_xp: profile?.lifetime_xp ?? 0,
+    current_level: profile?.current_level ?? 1,
+    level_name: profile?.level_name ?? "Beginner",
+    streak_days: profile?.current_streak_days ?? 0,
+    leveled_up: false,
   };
 }
 
-/**
- * Substantive activity logger: updates streaks, calculates XP, awards badges.
- */
 export async function recordLearningActivity(
   activityType: "lesson_complete" | "quiz_complete" | "topic_mcq" | "competition",
   referenceId: string,
