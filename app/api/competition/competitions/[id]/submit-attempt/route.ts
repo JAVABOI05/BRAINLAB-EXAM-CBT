@@ -174,6 +174,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const baseParticipationXp = Number(comp?.rewards_config?.xp_participation) || 25;
     const performanceBonus = percentage >= 80 ? 25 : percentage >= 50 ? 10 : 0;
     const totalXpEarned = baseParticipationXp + performanceBonus;
+    let xpEarned = 0;
 
     if (user?.id) {
       const attemptId = updatedParticipants[0].id;
@@ -192,6 +193,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           { status: 503 }
         );
       }
+      xpEarned = awardResult.idempotent_skip
+        ? Number(awardResult.existing_awarded_xp) || 0
+        : Number(awardResult.awarded_xp) || 0;
     }
 
     // 8. Audit log submission
@@ -218,7 +222,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       correctCount,
       totalQuestions: questions.length,
       durationSpentSeconds,
-      xpEarned: totalXpEarned,
+      xpEarned,
       message: "Competition attempt submitted and graded successfully!",
     });
   } catch (err: unknown) {
