@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
 import { getAdminSession, type AdminUser } from "@/app/lib/adminAuth";
-import type { StemResource, StemResourceType } from "@/app/lib/stem/stemService";
+import type { StemExperimentAttempt, StemResource, StemResourceType } from "@/app/lib/stem/stemService";
 
 export default function AdminStemStudioPage() {
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
@@ -46,9 +46,10 @@ export default function AdminStemStudioPage() {
 
   // Tab State & Grading Workflow (Phase 4)
   const [mainTab, setMainTab] = useState<"catalog" | "grading">("catalog");
-  const [attempts, setAttempts] = useState<any[]>([]);
+  type AdminStemAttempt = StemExperimentAttempt & { resource_version?: { resource?: { title?: string } | null } | null };
+  const [attempts, setAttempts] = useState<AdminStemAttempt[]>([]);
   const [attemptsLoading, setAttemptsLoading] = useState(false);
-  const [selectedAttemptForGrading, setSelectedAttemptForGrading] = useState<any | null>(null);
+  const [selectedAttemptForGrading, setSelectedAttemptForGrading] = useState<AdminStemAttempt | null>(null);
   const [gradeScore, setGradeScore] = useState<number>(85);
   const [gradeFeedback, setGradeFeedback] = useState<string>("");
   const [gradingBusy, setGradingBusy] = useState(false);
@@ -310,8 +311,8 @@ export default function AdminStemStudioPage() {
         setSelectedAttemptForGrading(null);
         setGradeSuccessMessage("");
       }, 1500);
-    } catch (err: any) {
-      alert(err.message || "Failed to grade attempt");
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to grade attempt");
     } finally {
       setGradingBusy(false);
     }
@@ -547,7 +548,7 @@ export default function AdminStemStudioPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                    {attempts.map((att: any) => (
+                    {attempts.map((att) => (
                       <tr key={att.id} className="hover:bg-slate-50/50 dark:hover:bg-white/5 transition">
                         <td className="p-4">
                           <div className="font-bold text-slate-900 dark:text-white">
@@ -584,7 +585,7 @@ export default function AdminStemStudioPage() {
                             type="button"
                             onClick={() => {
                               setSelectedAttemptForGrading(att);
-                              setGradeScore(att.tutor_score !== null ? att.tutor_score : 85);
+                              setGradeScore(att.tutor_score ?? 85);
                               setGradeFeedback(att.tutor_feedback || "");
                             }}
                             className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow transition"
@@ -779,6 +780,10 @@ export default function AdminStemStudioPage() {
                   {versionResource.slug === "cell-ultrastructure-guide" && <option value="vector_cell">Cell structure illustration (2D)</option>}
                   {versionResource.slug === "genetics-punnett-square-lab" && <option value="canvas_genetics">Genetics / Punnett square</option>}
                   {versionResource.slug === "logic-gates-circuits" && <option value="canvas_logic">Logic gates</option>}
+                  {versionResource.slug === "molecular-3d-explorer" && <option value="molecular_3d">Molecular 3D viewer</option>}
+                  {versionResource.slug === "molecular-explorer" && <option value="molecular_3d">Molecular 3D viewer</option>}
+                  {versionResource.slug === "electronic-circuit-bench" && <option value="circuit_workbench">Electronic circuit workbench</option>}
+                  {["phet-circuit-dc", "phet-molecule-shapes", "phet-ph-scale", "phet-gravity-orbits", "phet-wave-on-a-string"].includes(versionResource.slug) && <option value="phet_embed">PhET interactive embed</option>}
                 </select>
                 <p className="text-[10px] text-slate-500">Only select a renderer that matches the content and is supported by the student player.</p>
               </div>

@@ -116,7 +116,7 @@ export default function StemPlayerPage({
                 created_by: null,
                 changelog: "Curated WAEC/JAMB 12-model collection"
               }
-            } as any);
+            } as unknown as StemResource);
             return;
           }
           setLoadError(data.error || "This STEM resource is unavailable. Please return to the STEM catalogue.");
@@ -160,6 +160,10 @@ export default function StemPlayerPage({
       const adapter = new GeneticsPunnettAdapter();
       adapter.init(genState, false);
       adapter.renderToCanvas(ctx, canvas.width, canvas.height, "dark");
+    } else if (slug === "logic-gates-circuits") {
+      const adapter = new LogicGatesAdapter();
+      adapter.init(logicState, false);
+      adapter.renderToCanvas(ctx, canvas.width, canvas.height, "dark");
     }
   }, [slug, quadState, projState, circState, titrState, genState, logicState]);
 
@@ -182,6 +186,8 @@ export default function StemPlayerPage({
         ? titrState
         : slug === "genetics-punnett-square-lab"
         ? genState
+        : slug === "logic-gates-circuits"
+        ? logicState
         : { selectedOrganelle };
 
     try {
@@ -260,6 +266,14 @@ export default function StemPlayerPage({
   }
 
   const version = resource.current_version;
+  const contentPayload = version?.content_payload ?? {};
+  const initialState = version?.initial_state ?? {};
+  const phetEmbedUrl = typeof contentPayload.embedUrl === "string"
+    ? contentPayload.embedUrl
+    : typeof initialState.embedUrl === "string" ? initialState.embedUrl : "";
+  const phetInstructions = Array.isArray(contentPayload.instructions)
+    ? contentPayload.instructions.filter((item): item is string => typeof item === "string")
+    : undefined;
 
   return (
     <div className="min-h-screen bg-[#070d1e] text-slate-100 flex flex-col font-sans">
@@ -308,12 +322,9 @@ export default function StemPlayerPage({
           <div className="lg:col-span-2 space-y-6">
             {version?.adapter_type === "phet_embed" ? (
               <PhetEmbedPlayer
-                embedUrl={
-                  ((version.content_payload as any)?.embedUrl ||
-                    (version.initial_state as any)?.embedUrl) as string
-                }
+                embedUrl={phetEmbedUrl}
                 title={resource.title}
-                instructions={(version.content_payload as any)?.instructions as string[]}
+                instructions={phetInstructions}
                 learningObjectives={version.learning_objectives}
               />
             ) : version?.adapter_type === "molecular_3d" ? (
@@ -545,7 +556,7 @@ export default function StemPlayerPage({
                           <button
                             key={g}
                             type="button"
-                            onClick={() => setLogicState((p: any) => ({ ...p, gateType: g }))}
+                            onClick={() => setLogicState((p) => ({ ...p, gateType: g }))}
                             className={`px-3 py-1 rounded text-xs font-mono font-bold transition ${
                               logicState.gateType === g ? "bg-blue-600 text-white shadow-md shadow-blue-500/20" : "bg-white/10 text-slate-400 hover:text-white"
                             }`}
@@ -559,7 +570,7 @@ export default function StemPlayerPage({
                           <span className="text-xs font-mono text-slate-300">Input A:</span>
                           <button
                             type="button"
-                            onClick={() => setLogicState((p: any) => ({ ...p, inputA: p.inputA === 1 ? 0 : 1 }))}
+                            onClick={() => setLogicState((p) => ({ ...p, inputA: p.inputA === 1 ? 0 : 1 }))}
                             className={`w-14 py-1.5 rounded text-xs font-mono font-bold transition ${
                               logicState.inputA === 1 ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-400"
                             }`}
@@ -572,7 +583,7 @@ export default function StemPlayerPage({
                             <span className="text-xs font-mono text-slate-300">Input B:</span>
                             <button
                               type="button"
-                              onClick={() => setLogicState((p: any) => ({ ...p, inputB: p.inputB === 1 ? 0 : 1 }))}
+                              onClick={() => setLogicState((p) => ({ ...p, inputB: p.inputB === 1 ? 0 : 1 }))}
                               className={`w-14 py-1.5 rounded text-xs font-mono font-bold transition ${
                                 logicState.inputB === 1 ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-400"
                               }`}
@@ -709,13 +720,6 @@ export default function StemPlayerPage({
               </ul>
       </div>
 
-            <StemWorksheetDrawer
-              resourceVersionId={version?.id || resource.id}
-              resourceTitle={resource.title}
-              onSubmitted={() => {
-                setSavedStatus("Lab report submitted for grading!");
-              }}
-            />
             <div className="rounded-2xl border border-white/10 bg-[#0B1536] p-5 shadow space-y-3">
               <h3 className="text-sm font-bold text-white border-b border-white/10 pb-2 flex items-center gap-2">
                 <span>📚</span>
