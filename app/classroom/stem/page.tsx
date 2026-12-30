@@ -14,6 +14,7 @@ export default function StemStudioHubPage() {
   const [activeHubTab, setActiveHubTab] = useState<"catalog" | "workspace">("catalog");
   const [resources, setResources] = useState<StemResource[]>([]);
   const [selectedSubject, setSelectedSubject] = useState("all");
+  const [selectedTopic, setSelectedTopic] = useState("all");
   const [selectedTier, setSelectedTier] = useState<number | "all">("all");
   const [selectedType, setSelectedType] = useState<StemResourceType | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -84,6 +85,7 @@ export default function StemStudioHubPage() {
       ) {
         return false;
       }
+      if (selectedTopic !== "all" && res.topic_id !== selectedTopic) return false;
       if (selectedTier !== "all" && res.tier !== selectedTier) {
         return false;
       }
@@ -99,7 +101,7 @@ export default function StemStudioHubPage() {
       }
       return true;
     });
-  }, [resources, selectedSubject, selectedTier, selectedType, searchQuery]);
+  }, [resources, selectedSubject, selectedTopic, selectedTier, selectedType, searchQuery]);
 
   const featured = useMemo(() => {
     return resources.find((r) => r.is_featured && !r.stem_access?.locked) || resources.find((r) => !r.stem_access?.locked) || null;
@@ -116,6 +118,14 @@ export default function StemStudioHubPage() {
       subjects.set(id, { id, label, icon });
     });
     return [{ id: "all", label: "All Subjects", icon: "🌐" }, ...Array.from(subjects.values())];
+  }, [resources]);
+
+  const topicOptions = useMemo(() => {
+    const topics = new Map<string, string>();
+    resources.forEach((resource) => {
+      if (resource.topic_id && resource.topic?.title) topics.set(resource.topic_id, resource.topic.title);
+    });
+    return Array.from(topics, ([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label));
   }, [resources]);
 
   return (
@@ -441,6 +451,14 @@ export default function StemStudioHubPage() {
                   );
                 })}
               </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label htmlFor="stem-topic-filter" className="text-xs font-bold uppercase tracking-wider text-slate-400">Syllabus topic</label>
+                <select id="stem-topic-filter" value={selectedTopic} onChange={(event) => setSelectedTopic(event.target.value)} className="w-full sm:max-w-sm rounded-xl border border-white/10 bg-[#0B1536] px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
+                  <option value="all">All topics with published resources</option>
+                  {topicOptions.map((topic) => <option key={topic.id} value={topic.id}>{topic.label}</option>)}
+                </select>
+                {topicOptions.length === 0 && <span className="text-xs text-amber-300">Published resources do not yet have linked syllabus topics.</span>}
+              </div>
             </div>
 
             {/* Resources Grid */}
@@ -466,6 +484,7 @@ export default function StemStudioHubPage() {
                     type="button"
                     onClick={() => {
                       setSelectedSubject("all");
+                      setSelectedTopic("all");
                       setSelectedTier("all");
                       setSelectedType("all");
                       setSearchQuery("");
