@@ -107,6 +107,14 @@ export default function StemStudioHubPage() {
     return resources.find((r) => r.is_featured && !r.stem_access?.locked) || resources.find((r) => !r.stem_access?.locked) || null;
   }, [resources]);
 
+  // Featured experiences must be backed by a published, accessible catalogue resource.
+  const atlasResource = resources.find(
+    (resource) => resource.slug === "cell-ultrastructure-guide" && !resource.stem_access?.locked
+  ) || null;
+  const molecularResource = resources.find(
+    (resource) => resource.slug === "molecular-3d-explorer" && !resource.stem_access?.locked
+  ) || null;
+
   const subjectTabs = useMemo(() => {
     const subjects = new Map<string, { id: string; label: string; icon: string }>();
     resources.forEach((resource) => {
@@ -180,70 +188,32 @@ export default function StemStudioHubPage() {
           </div>
         </div>
 
-        {/* Interactive 3D Atlas entry point */}
-        <section className="relative overflow-hidden rounded-2xl border border-cyan-400/25 bg-gradient-to-r from-[#10264f] via-[#0b1838] to-[#101a3a] p-5 sm:p-6">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="max-w-2xl"><p className="text-[10px] font-black uppercase tracking-[.22em] text-cyan-300">New · 3D Atlas</p><h2 className="mt-2 text-xl font-black text-white">Explore science beyond the diagram.</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">Rotate an interactive animal-cell model, inspect its organelles and connect each structure to its function.</p></div>
-            <Link href="/classroom/stem/atlas" className="shrink-0 rounded-xl bg-cyan-500 px-5 py-3 text-xs font-black text-[#06132c] shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-300">Launch 3D Atlas →</Link>
-          </div>
-        </section>
-
-        {/* Interactive pathway explorer */}
-        <section className="relative overflow-hidden rounded-2xl border border-emerald-400/25 bg-gradient-to-r from-[#103a39] via-[#0b1838] to-[#101a3a] p-5 sm:p-6">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="max-w-2xl"><p className="text-[10px] font-black uppercase tracking-[.22em] text-emerald-300">Pathway explorer · Biology</p><h2 className="mt-2 text-xl font-black text-white">Follow the Krebs cycle, reaction by reaction.</h2><p className="mt-1 text-sm leading-relaxed text-slate-300">Explore all eight enzyme-catalysed stages, track carbon atoms and understand where NADH, FADH₂, GTP and CO₂ are produced.</p></div>
-            <Link href="/classroom/stem/pathways/krebs-cycle" className="shrink-0 rounded-xl bg-emerald-400 px-5 py-3 text-xs font-black text-[#062321] shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-300">Explore Krebs cycle →</Link>
-          </div>
-        </section>
-
-        {/* Interactive 3D Molecular Explorer */}
-        <section className="relative overflow-hidden rounded-2xl border border-indigo-400/25 bg-gradient-to-r from-[#171a4f] via-[#0b1838] to-[#101a3a] p-5 sm:p-6">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="max-w-2xl">
-              <p className="text-[10px] font-black uppercase tracking-[.22em] text-indigo-300">
-                Molecular Explorer · Chemistry &amp; Biology
-              </p>
-              <h2 className="mt-2 text-xl font-black text-white">
-                Visualize crystal structures and VSEPR geometries in 3D.
-              </h2>
-              <p className="mt-1 text-sm leading-relaxed text-slate-300">
-                Rotate 12 curated syllabus models including DNA, Normal HbA (1A3N), Sickle Cell HbS (2HBS), and Lysozyme (1LYZ). Inspect catalytic clefts, point mutations, and bond angles.
-              </p>
-            </div>
-            <Link
-              href="/classroom/stem/molecular-3d-explorer"
-              className="shrink-0 rounded-xl bg-indigo-500 px-5 py-3 text-xs font-black text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400"
-            >
-              Launch 3D Explorer →
-            </Link>
-          </div>
-        </section>
-
-        {/* STEM Arena Callout Card */}
-        <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-950/40 via-[#0B1536] to-[#070d1e] p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-2xl shrink-0">
-              🏆
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-black text-white">STEM Battle Arena Challenges</h2>
-                <span className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 uppercase">
-                  Live Competitions
-                </span>
+        {/* Catalogue-backed featured experiences */}
+        {atlasResource && (
+          <section className="relative overflow-hidden rounded-2xl border border-cyan-400/25 bg-gradient-to-r from-[#10264f] via-[#0b1838] to-[#101a3a] p-5 sm:p-6">
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="max-w-2xl">
+                <p className="text-[10px] font-black uppercase tracking-[.22em] text-cyan-300">Interactive cell atlas</p>
+                <h2 className="mt-2 text-xl font-black text-white">{atlasResource.title}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-slate-300">{atlasResource.summary}</p>
               </div>
-              <p className="text-xs text-slate-300 mt-1 max-w-xl leading-relaxed">
-                Compete head-to-head in timed STEM speed drills, circuit analysis, and formula derivations against top students nationwide.
-              </p>
+              <Link href={`/classroom/stem/${atlasResource.slug}`} className="shrink-0 rounded-xl bg-cyan-500 px-5 py-3 text-xs font-black text-[#06132c] shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-300">Open resource →</Link>
             </div>
-          </div>
-          <Link
-            href="/competitions"
-            className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-lg shadow-amber-600/20 transition whitespace-nowrap self-stretch sm:self-auto text-center"
-          >
-            Enter Competition Arena →
-          </Link>
-        </div>
+          </section>
+        )}
+
+        {molecularResource && (
+          <section className="relative overflow-hidden rounded-2xl border border-indigo-400/25 bg-gradient-to-r from-[#171a4f] via-[#0b1838] to-[#101a3a] p-5 sm:p-6">
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="max-w-2xl">
+                <p className="text-[10px] font-black uppercase tracking-[.22em] text-indigo-300">Molecular structure · Chemistry &amp; Biology</p>
+                <h2 className="mt-2 text-xl font-black text-white">{molecularResource.title}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-slate-300">{molecularResource.summary}</p>
+              </div>
+              <Link href={`/classroom/stem/${molecularResource.slug}`} className="shrink-0 rounded-xl bg-indigo-500 px-5 py-3 text-xs font-black text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400">Open resource →</Link>
+            </div>
+          </section>
+        )}
 
         {/* Hub Tabs: Catalog vs Workspace */}
         <div className="flex items-center gap-3 border-b border-white/10 pb-3">
