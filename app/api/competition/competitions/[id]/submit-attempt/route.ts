@@ -184,7 +184,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         p_user_id: user.id,
         p_amount: totalXpEarned,
         p_activity_type: "competition",
-        p_idempotency_key: `competition-attempt:${attemptId}`,
+        p_idempotency_key: `xp_${user.id}_competition_${competitionId}`,
         p_description: `Challenge Arena attempt for ${comp?.title || "competition"}`,
         p_metadata: { competitionId, score: percentage },
       });
