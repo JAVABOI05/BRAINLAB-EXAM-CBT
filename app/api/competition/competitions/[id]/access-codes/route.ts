@@ -81,6 +81,9 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (assignedUserIds.length > 200) {
         return NextResponse.json({ error: "Generate no more than 200 individual codes per batch." }, { status: 400 });
       }
+      if (roundId) {
+        return NextResponse.json({ error: "Individual participant codes are issued for the whole competition, not a single round." }, { status: 400 });
+      }
       if (expiresAt && Number.isNaN(expiresAt.getTime())) {
         return NextResponse.json({ error: "Invalid expiry date." }, { status: 400 });
       }
