@@ -262,7 +262,7 @@ export default function ChallengeArenaPage() {
         : {};
 
       // 2. Fetch emergency status
-      arenaApiFetch("/api/competition/emergency-controls")
+      arenaApiFetch("/api/competition/status", { cache: "no-store" })
         .then((r) => r.json())
         .then((data) => {
           if (data.controls && (data.controls.is_paused || data.controls.announcement)) {
