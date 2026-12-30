@@ -120,6 +120,8 @@ BEGIN
       v_attempt.award_idempotency_key,
       'diagnostic:' || p_attempt_id::text
     );
+    v_legacy_duplicate := v_attempt.award_idempotency_key IS NOT NULL
+      AND v_attempt.award_idempotency_key NOT LIKE 'diagnostic:%';
   ELSE
     v_idempotency_key := 'diagnostic:' || p_attempt_id::text;
     SELECT idempotency_key
