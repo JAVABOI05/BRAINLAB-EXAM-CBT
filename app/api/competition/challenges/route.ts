@@ -189,18 +189,20 @@ export async function POST(req: NextRequest) {
     }
 
     // Check emergency controls
-    const { data: emergency } = await supabase
+    const { data: emergency, error: emergencyError } = await supabase
       .from("competition_emergency_controls")
       .select("is_paused, maintenance_mode")
       .eq("scope", "global")
       .eq("target_id", "all")
       .maybeSingle();
-    const { data: challengeEmergency } = await supabase
+    if (emergencyError) throw emergencyError;
+    const { data: challengeEmergency, error: challengeEmergencyError } = await supabase
       .from("competition_emergency_controls")
       .select("is_paused, maintenance_mode")
       .eq("scope", "challenge")
       .eq("target_id", "all")
       .maybeSingle();
+    if (challengeEmergencyError) throw challengeEmergencyError;
 
     if (emergency?.is_paused || emergency?.maintenance_mode || challengeEmergency?.is_paused || challengeEmergency?.maintenance_mode) {
       return NextResponse.json({ error: "Competition Arena is temporarily paused for maintenance." }, { status: 503 });
@@ -430,24 +432,27 @@ export async function PATCH(req: NextRequest) {
 
       const acceptingUserId = user.id;
 
-      const { data: globalEmergency } = await supabase
+      const { data: globalEmergency, error: globalEmergencyError } = await supabase
         .from("competition_emergency_controls")
         .select("is_paused, maintenance_mode")
         .eq("scope", "global")
         .eq("target_id", "all")
         .maybeSingle();
-      const { data: challengeEmergency } = await supabase
+      if (globalEmergencyError) throw globalEmergencyError;
+      const { data: challengeEmergency, error: challengeEmergencyError } = await supabase
         .from("competition_emergency_controls")
         .select("is_paused, maintenance_mode")
         .eq("scope", "challenge")
         .eq("target_id", "all")
         .maybeSingle();
-      const { data: matchEmergency } = await supabase
+      if (challengeEmergencyError) throw challengeEmergencyError;
+      const { data: matchEmergency, error: matchEmergencyError } = await supabase
         .from("competition_emergency_controls")
         .select("is_paused, maintenance_mode")
         .eq("scope", "match")
         .eq("target_id", "all")
         .maybeSingle();
+      if (matchEmergencyError) throw matchEmergencyError;
       if ([globalEmergency, challengeEmergency, matchEmergency].some(control => control?.is_paused || control?.maintenance_mode)) {
         return NextResponse.json({ error: "Challenge acceptance and match creation are temporarily paused." }, { status: 503 });
       }

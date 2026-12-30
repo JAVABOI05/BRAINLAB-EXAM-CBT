@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { BookOpen, Clock3, Target, Repeat2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import FloatingCalculator from "../../components/FloatingCalculator";
 
 interface AssessmentInfo {
   id: string;
@@ -85,6 +86,7 @@ export default function AssessmentRunnerPage() {
   const [showCorrections, setShowCorrections] = useState(false);
   const [reviewStatusMessage, setReviewStatusMessage] = useState("");
   const [bannerImageFailed, setBannerImageFailed] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
 
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const answersRef = useRef<Record<string, string>>({});
@@ -680,17 +682,27 @@ export default function AssessmentRunnerPage() {
                   </span>
                 </div>
 
-                {timeLeftSec !== null && (
-                  <div
-                    className={`rounded-xl px-3 py-1.5 font-mono text-sm font-black ${
-                      timeLeftSec < 120
-                        ? "bg-rose-100 text-rose-700 animate-pulse"
-                        : "bg-slate-100 text-slate-800"
-                    }`}
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowCalculator(true)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-[var(--assessment-border)] bg-[var(--assessment-muted-surface)] px-3 py-2 text-xs font-extrabold text-[var(--assessment-text)] transition hover:border-[var(--assessment-accent)]"
+                    aria-label="Open exam calculator"
                   >
-                    ⏱ {formatTime(timeLeftSec)}
-                  </div>
-                )}
+                    <span aria-hidden="true">▦</span> Calculator
+                  </button>
+                  {timeLeftSec !== null && (
+                    <div
+                      className={`rounded-xl px-3 py-1.5 font-mono text-sm font-black ${
+                        timeLeftSec < 120
+                          ? "bg-rose-100 text-rose-700 animate-pulse"
+                          : "bg-slate-100 text-slate-800"
+                      }`}
+                    >
+                      ⏱ {formatTime(timeLeftSec)}
+                    </div>
+                  )}
+                </div>
                 </div>
                 <div className="h-1.5 w-full bg-slate-100">
                   <div className="h-full rounded-r-full bg-[var(--assessment-accent)] transition-all duration-300" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }} />
@@ -955,6 +967,7 @@ export default function AssessmentRunnerPage() {
           )}
         </div>
       </main>
+      <FloatingCalculator isOpen={showCalculator} onClose={() => setShowCalculator(false)} />
     </div>
   );
 }

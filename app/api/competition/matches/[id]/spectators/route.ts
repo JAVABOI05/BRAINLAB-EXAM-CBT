@@ -14,14 +14,16 @@ async function getMatchAccess(matchId: string, userId: string | null, supabase: 
   if (error) throw error;
   if (!match) return { match: null, competition: null, isParticipant: false };
 
-  const { data: participant } = userId
+  const { data: participant, error: participantError } = userId
     ? await supabase.from("competition_match_participants").select("id").eq("match_id", matchId).eq("user_id", userId).maybeSingle()
-    : { data: null };
+    : { data: null, error: null };
+  if (participantError) throw participantError;
   let competition: Record<string, unknown> | null = null;
   if (match.competition_id) {
-    const { data } = await supabase.from("competitions")
+    const { data, error: competitionError } = await supabase.from("competitions")
       .select("id, visibility, allow_spectators, spectator_mode")
       .eq("id", match.competition_id).maybeSingle();
+    if (competitionError) throw competitionError;
     competition = data;
   }
   return { match, competition, isParticipant: Boolean(participant) };

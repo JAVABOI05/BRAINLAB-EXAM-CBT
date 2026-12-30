@@ -4,6 +4,7 @@ import {
   CompetitionActor,
   getCompetitionActor,
   canApproveRewardProposal,
+  hasPermissionInScope,
   logCompetitionAuditEvent,
 } from "@/app/lib/competitionRbac";
 
@@ -11,6 +12,9 @@ export async function GET(req: NextRequest) {
   try {
     const actor = await getCompetitionActor(req);
     if (!actor) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!hasPermissionInScope(actor, "competition.manage_rewards").allowed) {
+      return NextResponse.json({ error: "Reward-management permission is required." }, { status: 403 });
+    }
 
     const supabase = getSupabaseServerClient();
     const { data: proposals, error } = await supabase
@@ -37,10 +41,22 @@ export async function POST(req: NextRequest) {
     const supabase = getSupabaseServerClient();
 
     if (action === "propose") {
+      if (!hasPermissionInScope(actor, "competition.manage_rewards").allowed) {
+        return NextResponse.json({ error: "Reward-management permission is required." }, { status: 403 });
+      }
       const { competitionId, recipientId, rewardType, amountOrDetails, notes } = body;
 
       if (!competitionId || !recipientId || !rewardType) {
         return NextResponse.json({ error: "competitionId, recipientId, and rewardType are required" }, { status: 400 });
+      }
+      if (!["xp", "badge", "title", "subscription", "prize"].includes(rewardType)) {
+        return NextResponse.json({ error: "Unsupported reward type." }, { status: 400 });
+      }
+      if (rewardType === "xp") {
+        const xp = Number(amountOrDetails?.xp);
+        if (!Number.isSafeInteger(xp) || xp < 1) {
+          return NextResponse.json({ error: "XP rewards must specify a positive whole-number amount." }, { status: 400 });
+        }
       }
 
       const { data: proposal, error: insertErr } = await supabase
@@ -75,13 +91,19 @@ export async function POST(req: NextRequest) {
       const { proposalId, decision = "approved", notes } = body; // 'approved' | 'rejected'
       if (!proposalId) return NextResponse.json({ error: "proposalId is required" }, { status: 400 });
 
-      const { data: proposal } = await supabase
+      const { data: proposal, error: proposalReadError } = await supabase
         .from("competition_reward_proposals")
         .select("*")
         .eq("id", proposalId)
         .maybeSingle();
-
+      if (proposalReadError) throw proposalReadError;
       if (!proposal) return NextResponse.json({ error: "Reward proposal not found" }, { status: 404 });
+      if (proposal.status !== "proposed") {
+        return NextResponse.json({ error: "Only proposed rewards can be approved or rejected." }, { status: 409 });
+      }
+      if (decision !== "approved" && decision !== "rejected") {
+        return NextResponse.json({ error: "Decision must be approved or rejected." }, { status: 400 });
+      }
 
       // Enforce separation of duties: proposer cannot self-approve!
       const xpAmount = typeof proposal.amount_or_details?.xp === "number" ? proposal.amount_or_details.xp : undefined;
@@ -103,10 +125,12 @@ export async function POST(req: NextRequest) {
           updated_at: new Date().toISOString(),
         })
         .eq("id", proposalId)
+        .eq("status", "proposed")
         .select()
-        .single();
+        .maybeSingle();
 
       if (updateErr) throw updateErr;
+      if (!updatedProposal) return NextResponse.json({ error: "This reward proposal was already processed by another administrator." }, { status: 409 });
 
       await logCompetitionAuditEvent({
         action: `reward_${decision}`,

@@ -5,6 +5,7 @@ import {
   getCompetitionActor,
   canApproveResultCorrection,
   canApprovePublication,
+  hasPermissionInScope,
   logCompetitionAuditEvent,
 } from "@/app/lib/competitionRbac";
 
@@ -19,10 +20,11 @@ export async function GET(req: NextRequest) {
       .select("*, competitions(title)")
       .order("created_at", { ascending: false });
 
-    // Students only see cases they reported
-    if (actor.role === "student" || actor.role === "guest") {
-      query = query.eq("reporter_id", actor.id);
-    }
+    // Only reviewers may see the moderation queue. Other signed-in users
+    // may see reports they personally submitted, never the global case list.
+    const canReview = hasPermissionInScope(actor, "question_bank.moderate").allowed ||
+      ["super_admin", "platform_admin", "competition_admin"].includes(actor.role);
+    if (!canReview) query = query.eq("reporter_id", actor.id);
 
     const { data: cases, error } = await query;
     if (error) throw error;
@@ -86,20 +88,41 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "caseId and resolution are required" }, { status: 400 });
       }
 
-      const { data: modCase } = await supabase
+      if (!["approved_by_admin", "rejected_by_admin", "resolved"].includes(resolution)) {
+        return NextResponse.json({ error: "Unsupported moderation resolution." }, { status: 400 });
+      }
+
+      const { data: modCase, error: caseReadError } = await supabase
         .from("competition_moderation_cases")
         .select("*")
         .eq("id", caseId)
         .maybeSingle();
-
+      if (caseReadError) throw caseReadError;
       if (!modCase) return NextResponse.json({ error: "Moderation case not found" }, { status: 404 });
+      if (!["pending", "under_review"].includes(modCase.status)) {
+        return NextResponse.json({ error: "This moderation case has already reached a final state." }, { status: 409 });
+      }
 
-      // Separation of duties enforcement:
+      // Apply case-specific authority and separation-of-duties rules.
       if (modCase.case_type === "score_dispute" || modCase.case_type === "cheating_misconduct") {
         const canApprove = canApproveResultCorrection(actor, modCase.reporter_id);
-        if (!canApprove.allowed) {
-          return NextResponse.json({ error: canApprove.reason || "Forbidden" }, { status: 403 });
+        if (!canApprove.allowed) return NextResponse.json({ error: canApprove.reason || "Forbidden" }, { status: 403 });
+      } else if (modCase.case_type === "publication_request") {
+        const { data: competition, error: competitionError } = await supabase
+          .from("competitions")
+          .select("creator_id")
+          .eq("id", modCase.competition_id)
+          .maybeSingle();
+        if (competitionError) throw competitionError;
+        if (!competition) return NextResponse.json({ error: "The competition linked to this case no longer exists." }, { status: 404 });
+        const canApprove = canApprovePublication(actor, competition.creator_id);
+        if (!canApprove.allowed) return NextResponse.json({ error: canApprove.reason || "Forbidden" }, { status: 403 });
+      } else if (modCase.case_type === "flagged_question") {
+        if (!hasPermissionInScope(actor, "question_bank.moderate").allowed) {
+          return NextResponse.json({ error: "Question-bank moderation permission is required." }, { status: 403 });
         }
+      } else {
+        return NextResponse.json({ error: "Unsupported moderation case type." }, { status: 400 });
       }
 
       const { data: updatedCase, error: updateErr } = await supabase
@@ -107,14 +130,16 @@ export async function POST(req: NextRequest) {
         .update({
           status: resolution,
           resolved_by_admin_id: actor.id,
-          resolution_notes: notes || null,
+          resolution_notes: typeof notes === "string" ? notes.trim() : null,
           updated_at: new Date().toISOString(),
         })
         .eq("id", caseId)
+        .eq("status", modCase.status)
         .select()
-        .single();
+        .maybeSingle();
 
       if (updateErr) throw updateErr;
+      if (!updatedCase) return NextResponse.json({ error: "This moderation case was changed by another reviewer. Refresh and try again." }, { status: 409 });
 
       await logCompetitionAuditEvent({
         action: "moderation_case_resolved",
