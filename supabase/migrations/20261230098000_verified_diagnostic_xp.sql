@@ -75,7 +75,9 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'error', 'invalid_attempt');
   END IF;
 
-  v_total := jsonb_object_length(v_attempt.answer_key);
+  SELECT count(*)::integer
+  INTO v_total
+  FROM jsonb_each(v_attempt.answer_key);
 
   IF v_total <> 10 THEN
     RAISE EXCEPTION 'Diagnostic attempt has an invalid server-side question set.';
