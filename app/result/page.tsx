@@ -92,8 +92,8 @@ export default function ResultPage() {
         setSummary(parsedSummary);
 
         // XP is awarded server-side from the account-bound, verified exam session.
-        if (typeof parsedSummary.xp_awarded === "number") {
-          setXpAwarded(Math.max(0, Math.round(parsedSummary.xp_awarded)));
+        if (typeof parsedSummary.xp_awarded === "number" && parsedSummary.xp_awarded > 0) {
+          setXpAwarded(Math.round(parsedSummary.xp_awarded));
         }
         let activeCandidate: Candidate = {
           name: "Verified Candidate",
