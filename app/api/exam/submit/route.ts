@@ -63,17 +63,21 @@ async function recordExamSubmissionGamification(sessionId: string, score: number
 
       const newLifetimeXp = (currentProfile?.lifetime_xp || 0) + earnedXp;
       
-      let level = 1;
-      let levelName = "Beginner";
-      if (newLifetimeXp >= 5000) { level = 10; levelName = "Grandmaster"; }
-      else if (newLifetimeXp >= 3500) { level = 9; levelName = "Scholar Supreme"; }
-      else if (newLifetimeXp >= 2500) { level = 8; levelName = "Master"; }
-      else if (newLifetimeXp >= 1750) { level = 7; levelName = "Expert"; }
-      else if (newLifetimeXp >= 1200) { level = 6; levelName = "Adept"; }
-      else if (newLifetimeXp >= 800) { level = 5; levelName = "Senior Scholar"; }
-      else if (newLifetimeXp >= 500) { level = 4; levelName = "Intermediate"; }
-      else if (newLifetimeXp >= 300) { level = 3; levelName = "Junior Scholar"; }
-      else if (newLifetimeXp >= 150) { level = 2; levelName = "Apprentice"; }
+      const levelRows = [
+        { level: 1, name: "Beginner", min_xp: 0 },
+        { level: 2, name: "Learner", min_xp: 100 },
+        { level: 3, name: "Achiever", min_xp: 300 },
+        { level: 4, name: "Scholar", min_xp: 700 },
+        { level: 5, name: "Elite Scholar", min_xp: 1500 },
+        { level: 6, name: "BrainLab Legend", min_xp: 3000 },
+        { level: 7, name: "Master Scholar", min_xp: 4000 },
+        { level: 8, name: "Grand Scholar", min_xp: 5500 },
+        { level: 9, name: "Apex Scholar", min_xp: 7500 },
+        { level: 10, name: "BrainLab Luminary", min_xp: 10000 },
+      ];
+      const reachedLevel = levelRows.filter((row) => newLifetimeXp >= row.min_xp).at(-1) || levelRows[0];
+      const level = reachedLevel.level;
+      const levelName = reachedLevel.name;
 
       let currentStreak = currentProfile?.current_streak_days || 1;
       if (currentProfile?.last_activity_date && currentProfile.last_activity_date !== todayStr) {
