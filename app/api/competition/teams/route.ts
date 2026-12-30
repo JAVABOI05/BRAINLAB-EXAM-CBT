@@ -209,7 +209,7 @@ export async function POST(req: NextRequest) {
       .from("competition_public_profiles")
       .select("user_id, slug")
       .in("slug", founderSlugs)
-      .eq("visibility", "public");
+      .eq("is_available", true);
     if (invitedProfilesError) throw invitedProfilesError;
     if (!invitedProfiles || invitedProfiles.length !== founderSlugs.length) {
       return NextResponse.json({ error: "One or more selected founding players are unavailable or have private profiles." }, { status: 400 });
@@ -260,41 +260,53 @@ export async function POST(req: NextRequest) {
     }
 
     const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const { data: requestRecord, error: requestError } = await supabase
-      .from("competition_team_requests")
-      .insert({
-        requested_by: user.id,
-        proposed_name: name.trim(),
-        proposed_slug: `${slug}-${Date.now().toString(36)}`,
-        motto: typeof motto === "string" ? motto.trim().slice(0, 120) : null,
-        avatar_url: typeof avatar_url === "string" ? avatar_url : null,
-        description: typeof description === "string" ? description.trim().slice(0, 1000) : null,
-        founding_member_ids: founderIds,
-        recruitment_mode: ["open", "invitation_only", "closed"].includes(body.recruitment_mode)
-          ? body.recruitment_mode
-          : "invitation_only",
-      })
-      .select()
-      .single();
-    if (requestError || !requestRecord) throw new Error(requestError?.message || "Unable to submit team request.");
+    const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const proposedSlug = `${slug}-${Date.now().toString(36)}`;
+    const recruitmentMode = ["open", "invitation_only", "closed"].includes(body.recruitment_mode)
+      ? body.recruitment_mode
+      : "invitation_only";
 
-    const memberRows = founderIds.map((userId) => ({
-      request_id: requestRecord.id,
-      user_id: userId,
-      status: userId === user.id ? "accepted" : "pending",
-      responded_at: userId === user.id ? new Date().toISOString() : null,
-    }));
-    const { error: memberError } = await supabase.from("competition_team_request_members").insert(memberRows);
-    if (memberError) throw memberError;
+    const { data: requestId, error: requestError } = await supabase.rpc(
+      "create_competition_team_request_atomic",
+      {
+        p_requested_by: user.id,
+        p_proposed_name: name.trim(),
+        p_proposed_slug: proposedSlug,
+        p_motto: typeof motto === "string" ? motto.trim().slice(0, 120) : null,
+        p_avatar_url: typeof avatar_url === "string" ? avatar_url : null,
+        p_description: typeof description === "string" ? description.trim().slice(0, 1000) : null,
+        p_founder_ids: founderIds,
+        p_recruitment_mode: recruitmentMode,
+      }
+    );
+    if (requestError || !requestId) {
+      const message = requestError?.message || "Unable to submit team request.";
+      if (/already belong|already have|already committed|already exists|awaiting approval|no longer available/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 409 });
+      }
+      throw new Error(message);
+    }
+
+    const { data: requestRecord, error: requestFetchError } = await supabase
+      .from("competition_team_requests")
+      .select("id, proposed_name, status, submitted_at")
+      .eq("id", requestId)
+      .single();
+    if (requestFetchError || !requestRecord) {
+      throw new Error(requestFetchError?.message || "Team request was created but could not be retrieved.");
+    }
 
     const inviteNotifications = founderIds.filter((id) => id !== user.id).map((id) => ({
       user_id: id,
       title: "Founding team invitation",
       message: `You have been invited to become a founding member of ${name.trim()}.`,
       type: "competition_team_founder_invite",
-      metadata: { team_request_id: requestRecord.id },
+      metadata: { team_request_id: requestId },
     }));
-    if (inviteNotifications.length) await supabase.from("notifications").insert(inviteNotifications);
+    if (inviteNotifications.length) {
+      const { error: notificationError } = await supabase.from("notifications").insert(inviteNotifications);
+      if (notificationError) console.warn("[Competition Arena] Founder invitation notifications failed:", notificationError);
+    }
 
     return NextResponse.json({
       ok: true,
