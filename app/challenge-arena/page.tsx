@@ -8,8 +8,8 @@ import { useLearnerTheme } from "../components/LearnerThemeProvider";
 import ArenaThemeToggle from "../components/arena/ArenaThemeToggle";
 import { normalizeQuestionOptions, normalizeClientQuestion, type ClientCompetitionQuestion } from "../lib/competitionEngine";
 import { toast } from "../lib/toast";
-import { awardStudentXp } from "../lib/gamification";
 import { arenaApiFetch } from "../lib/arenaApiClient";
+import { getUserGamificationProfile } from "../lib/gamification";
 
 
 function ArenaTabIcon({ id, className = "w-4 h-4" }: { id: string; className?: string }) {
@@ -650,13 +650,11 @@ export default function ChallengeArenaPage() {
       if (!res.ok) throw new Error(data.error || "Failed to submit attempt");
 
       setActiveExamResult(data);
-      void awardStudentXp({
-        activityType: "competition",
-        referenceId: activeExamComp.id,
-        amount: data.xpEarned || 25,
-        description: `Challenge Arena attempt for ${activeExamComp.title}`,
-        scorePercent: data.score,
-      });
+      // The server awards XP atomically from the verified submitted attempt.
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData.user) {
+        await getUserGamificationProfile(authData.user.id);
+      }
       loadArenaData();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Error submitting exam attempt");

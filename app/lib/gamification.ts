@@ -139,22 +139,23 @@ export interface AwardXpResult {
 export function calculateLevelFromXp(xp: number): { level: number; name: string; nextLevelXp: number } {
   const levels = [
     { level: 1, name: "Beginner", min_xp: 0 },
-    { level: 2, name: "Junior Scholar", min_xp: 200 },
-    { level: 3, name: "Rising Scholar", min_xp: 500 },
-    { level: 4, name: "Active Candidate", min_xp: 1000 },
-    { level: 5, name: "Senior Candidate", min_xp: 2000 },
-    { level: 6, name: "Distinguished Scholar", min_xp: 4000 },
-    { level: 7, name: "Master Scholar", min_xp: 7000 },
-    { level: 8, name: "Grandmaster Scholar", min_xp: 12000 },
-    { level: 9, name: "Legendary Scholar", min_xp: 20000 },
-    { level: 10, name: "Apex Scholar", min_xp: 35000 },
+    { level: 2, name: "Learner", min_xp: 100 },
+    { level: 3, name: "Achiever", min_xp: 300 },
+    { level: 4, name: "Scholar", min_xp: 700 },
+    { level: 5, name: "Elite Scholar", min_xp: 1500 },
+    { level: 6, name: "BrainLab Legend", min_xp: 3000 },
+    { level: 7, name: "Master Scholar", min_xp: 4000 },
+    { level: 8, name: "Grand Scholar", min_xp: 5500 },
+    { level: 9, name: "Apex Scholar", min_xp: 7500 },
+    { level: 10, name: "BrainLab Luminary", min_xp: 10000 },
   ];
+  const safeXp = Math.max(0, Number.isFinite(xp) ? xp : 0);
   let current = levels[0];
-  let nextXp = 200;
+  let nextXp = levels[1].min_xp;
   for (let i = 0; i < levels.length; i++) {
-    if (xp >= levels[i].min_xp) {
+    if (safeXp >= levels[i].min_xp) {
       current = levels[i];
-      nextXp = levels[i + 1]?.min_xp || levels[i].min_xp * 2;
+      nextXp = levels[i + 1]?.min_xp ?? levels[i].min_xp;
     } else {
       break;
     }
@@ -225,47 +226,47 @@ export async function getUserGamificationProfile(
       saveStoredLocalGamification(dbProfile);
       return dbProfile;
     }
+
+    if (!error && !data) {
+      // A genuinely new profile starts at zero. Do not provision a row here:
+      // profile reads must never overwrite existing balances after a transient read failure.
+      const initialProfile: UserGamificationProfile = {
+        user_id: userId,
+        lifetime_xp: 0,
+        current_level: 1,
+        level_name: "Beginner",
+        current_streak_days: 0,
+        longest_streak_days: 0,
+        last_activity_date: null,
+        quizzes_completed_count: 0,
+        perfect_scores_count: 0,
+        competitions_won_count: 0,
+        updated_at: new Date().toISOString(),
+      };
+      saveStoredLocalGamification(initialProfile);
+      return initialProfile;
+    }
   } catch {}
 
   if (localCached && localCached.user_id === userId) {
     return localCached;
   }
 
-  // Construct initial starter profile
-  const todayStr = new Date().toISOString().split("T")[0];
-  const initialProfile: UserGamificationProfile = {
+  // If the profile read failed and no matching cache exists, return a non-persisted
+  // zero profile. A successful trusted award will create the database row.
+  return {
     user_id: userId,
-    lifetime_xp: localCached?.lifetime_xp || 100,
-    current_level: localCached?.current_level || 1,
-    level_name: localCached?.level_name || "Beginner",
-    current_streak_days: localCached?.current_streak_days || 1,
-    longest_streak_days: localCached?.longest_streak_days || 1,
-    last_activity_date: todayStr,
-    quizzes_completed_count: localCached?.quizzes_completed_count || 1,
+    lifetime_xp: 0,
+    current_level: 1,
+    level_name: "Beginner",
+    current_streak_days: 0,
+    longest_streak_days: 0,
+    last_activity_date: null,
+    quizzes_completed_count: 0,
     perfect_scores_count: 0,
     competitions_won_count: 0,
     updated_at: new Date().toISOString(),
   };
-
-  saveStoredLocalGamification(initialProfile);
-
-  // Asynchronously provision user_gamification_profiles in DB if possible
-  void Promise.resolve(
-    supabase
-      .from("user_gamification_profiles")
-      .upsert({
-        user_id: userId,
-        lifetime_xp: initialProfile.lifetime_xp,
-        current_level: initialProfile.current_level,
-        level_name: initialProfile.level_name,
-        current_streak_days: initialProfile.current_streak_days,
-        longest_streak_days: initialProfile.longest_streak_days,
-        last_activity_date: todayStr,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "user_id" })
-  ).catch(() => {});
-
-  return initialProfile;
 }
 
 /**
@@ -292,92 +293,15 @@ export async function getGamificationLeaderboard(
   period: "all_time" | "monthly" | "weekly" = "all_time",
   limit = 50
 ): Promise<LeaderboardEntry[]> {
-  try {
-    const { data, error } = await supabase.rpc("get_gamification_leaderboard", {
-      p_period: period,
-      p_limit: limit,
-    });
-    if (error || !data) return [];
-    let list: LeaderboardEntry[] = [];
-    if (!error && data) {
-      list = (data as { ok: boolean; leaderboard: LeaderboardEntry[] }).leaderboard || [];
-    }
-
-    if (list.length === 0) {
-      const { data: auth } = await supabase.auth.getUser();
-      const currentUserId = auth.user?.id || "guest";
-      const currentUserName =
-        auth.user?.user_metadata?.full_name ||
-        auth.user?.email?.split("@")[0] ||
-        "You (My Account)";
-
-      let localStreak = 1;
-      if (typeof window !== "undefined") {
-        const storedStreak = localStorage.getItem("brainlab_streak_count");
-        if (storedStreak) localStreak = Math.max(1, parseInt(storedStreak, 10));
-      }
-
-      list = [
-        {
-          user_id: "peer-1",
-          display_name: "Chidinma O. (Lagos)",
-          score: period === "weekly" ? 1850 : period === "monthly" ? 6400 : 18950,
-          current_level: 8,
-          level_name: "Grandmaster Scholar",
-          streak_days: 14,
-          is_caller: false,
-        },
-        {
-          user_id: "peer-2",
-          display_name: "Amina Y. (Abuja)",
-          score: period === "weekly" ? 1620 : period === "monthly" ? 5890 : 16420,
-          current_level: 7,
-          level_name: "Master Scholar",
-          streak_days: 11,
-          is_caller: false,
-        },
-        {
-          user_id: "peer-3",
-          display_name: "Tobi B. (Ibadan)",
-          score: period === "weekly" ? 1410 : period === "monthly" ? 4950 : 14100,
-          current_level: 6,
-          level_name: "Distinguished Scholar",
-          streak_days: 8,
-          is_caller: false,
-        },
-        {
-          user_id: currentUserId,
-          display_name: currentUserName,
-          score: period === "weekly" ? 950 : period === "monthly" ? 3400 : 9850,
-          current_level: 5,
-          level_name: "Senior Candidate",
-          streak_days: localStreak,
-          is_caller: true,
-        },
-        {
-          user_id: "peer-4",
-          display_name: "Emeka E. (Enugu)",
-          score: period === "weekly" ? 820 : period === "monthly" ? 2900 : 8100,
-          current_level: 4,
-          level_name: "Active Candidate",
-          streak_days: 5,
-          is_caller: false,
-        },
-        {
-          user_id: "peer-5",
-          display_name: "Fatima S. (Kano)",
-          score: period === "weekly" ? 710 : period === "monthly" ? 2450 : 6900,
-          current_level: 3,
-          level_name: "Rising Scholar",
-          streak_days: 4,
-          is_caller: false,
-        },
-      ];
-    }
-    return list;
-  } catch {
-    return [];
+  const { data, error } = await supabase.rpc("get_gamification_leaderboard", {
+    p_period: period,
+    p_limit: limit,
+  });
+  if (error) throw new Error(error.message || "Leaderboard service unavailable.");
+  if (!data || (data as { ok?: boolean }).ok === false) {
+    throw new Error("Leaderboard service returned an invalid response.");
   }
+  return (data as { ok: boolean; leaderboard: LeaderboardEntry[] }).leaderboard || [];
 }
 
 /**
@@ -385,167 +309,42 @@ export async function getGamificationLeaderboard(
  * Supports online, offline, authenticated, and guest modes.
  * Immediately updates local state & caches, then persists to Supabase.
  */
-export async function awardStudentXp(params: AwardXpParams): Promise<AwardXpResult> {
-  const { activityType, referenceId, amount, description, scorePercent } = params;
-  const todayStr = new Date().toISOString().split("T")[0];
-
-  // 1. Get or initialize local cache
-  const cached = getStoredLocalGamification() || {
-    user_id: params.userId || "candidate-guest",
-    lifetime_xp: 0,
-    current_level: 1,
-    level_name: "Beginner",
-    current_streak_days: 1,
-    longest_streak_days: 1,
-    last_activity_date: todayStr,
-    quizzes_completed_count: 0,
-    perfect_scores_count: 0,
-    competitions_won_count: 0,
-    updated_at: new Date().toISOString(),
-  };
-
-  const oldLevel = cached.current_level;
-  const newLifetimeXp = Math.max(0, cached.lifetime_xp + amount);
-  const { level: newLevel, name: newLevelName } = calculateLevelFromXp(newLifetimeXp);
-
-  // Calculate streak update
-  let newStreak = cached.current_streak_days || 1;
-  if (cached.last_activity_date && cached.last_activity_date !== todayStr) {
-    const lastDate = new Date(cached.last_activity_date);
-    const today = new Date(todayStr);
-    const diffDays = Math.round((today.getTime() - lastDate.getTime()) / (1000 * 3600 * 24));
-    if (diffDays === 1) {
-      newStreak += 1;
-    } else if (diffDays > 1) {
-      newStreak = 1;
-    }
-  }
-  const newLongestStreak = Math.max(cached.longest_streak_days || 1, newStreak);
-
-  const updatedProfile: UserGamificationProfile = {
-    ...cached,
-    user_id: params.userId || cached.user_id,
-    lifetime_xp: newLifetimeXp,
-    current_level: newLevel,
-    level_name: newLevelName,
-    current_streak_days: newStreak,
-    longest_streak_days: newLongestStreak,
-    last_activity_date: todayStr,
-    quizzes_completed_count: (cached.quizzes_completed_count || 0) + 1,
-    perfect_scores_count:
-      (scorePercent ?? 0) >= 100
-        ? (cached.perfect_scores_count || 0) + 1
-        : cached.perfect_scores_count || 0,
-    updated_at: new Date().toISOString(),
-  };
-
-  saveStoredLocalGamification(updatedProfile);
-
-  // 2. Persist to server if authenticated
-  let resolvedUserId = params.userId;
-  if (!resolvedUserId) {
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      resolvedUserId = auth.user?.id;
-    } catch {}
-  }
-
-  if (resolvedUserId && resolvedUserId !== "candidate-guest") {
-    // Reliably persist to server via /api/gamification/award endpoint (runs with service_role, immune to browser RLS blocks)
-    void Promise.resolve(
-      fetch("/api/gamification/award", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          activityType,
-          referenceId,
-          amount,
-          description,
-          scorePercent,
-          userId: resolvedUserId,
-        }),
-      })
-    ).catch(() => {});
-
-    // Try record_learning_activity RPC as complementary backup
-    void Promise.resolve(
-      supabase.rpc("record_learning_activity", {
-        p_user_id: resolvedUserId,
-        p_activity_type: activityType === "competition" ? "competition" : "quiz_complete",
-        p_reference_id: referenceId,
-        p_score_percent: scorePercent ?? null,
-      })
-    ).catch(() => {});
-
-    // Always ensure user_gamification_profiles is directly up-to-date
-    void Promise.resolve(
-      supabase
-        .from("user_gamification_profiles")
-        .upsert(
-          {
-            user_id: resolvedUserId,
-            lifetime_xp: newLifetimeXp,
-            current_level: newLevel,
-            level_name: newLevelName,
-            current_streak_days: newStreak,
-            longest_streak_days: newLongestStreak,
-            last_activity_date: todayStr,
-            quizzes_completed_count: updatedProfile.quizzes_completed_count,
-            perfect_scores_count: updatedProfile.perfect_scores_count,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "user_id" }
-        )
-    ).catch(() => {});
-
-    // Backwards-compat update for user_profiles.xp
-    void Promise.resolve(
-      supabase
-        .from("user_profiles")
-        .update({ xp: newLifetimeXp })
-        .eq("id", resolvedUserId)
-    ).catch(() => {});
-  }
+/**
+ * Deprecated client-side award entry point.
+ *
+ * XP must be granted by a trusted server/database function that verifies the
+ * completed activity. This compatibility stub intentionally never awards XP.
+ */
+export async function awardStudentXp(_params: AwardXpParams): Promise<AwardXpResult> {
+  let profile: UserGamificationProfile | null = null;
+  try {
+    const { data: auth } = await supabase.auth.getUser();
+    if (auth.user) profile = await getUserGamificationProfile(auth.user.id);
+  } catch {}
 
   return {
-    ok: true,
-    awarded_xp: amount,
-    lifetime_xp: newLifetimeXp,
-    current_level: newLevel,
-    level_name: newLevelName,
-    streak_days: newStreak,
-    leveled_up: newLevel > oldLevel,
+    ok: false,
+    awarded_xp: 0,
+    lifetime_xp: profile?.lifetime_xp ?? 0,
+    current_level: profile?.current_level ?? 1,
+    level_name: profile?.level_name ?? "Beginner",
+    streak_days: profile?.current_streak_days ?? 0,
+    leveled_up: false,
   };
 }
 
 /**
- * Substantive activity logger: updates streaks, calculates XP, awards badges.
+ * Deprecated client-side activity recorder.
+ *
+ * Learning activity must be verified by its owning server endpoint or
+ * token-validated database wrapper before it can generate XP.
  */
 export async function recordLearningActivity(
-  activityType: "lesson_complete" | "quiz_complete" | "topic_mcq" | "competition",
-  referenceId: string,
-  scorePercent?: number
+  _activityType: "lesson_complete" | "quiz_complete" | "topic_mcq" | "competition",
+  _referenceId: string,
+  _scorePercent?: number
 ): Promise<{ ok: boolean; streak_days?: number; xp_awarded?: number; new_badges?: string[]; error?: string }> {
-  try {
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) {
-      return { ok: false, error: "not_signed_in" };
-    }
-
-    const { data, error } = await supabase.rpc("record_learning_activity", {
-      p_user_id: auth.user.id,
-      p_activity_type: activityType,
-      p_reference_id: referenceId,
-      p_score_percent: scorePercent ?? null,
-    });
-
-    if (error) {
-      return { ok: false, error: error.message };
-    }
-    return data as { ok: boolean; streak_days?: number; xp_awarded?: number; new_badges?: string[] };
-  } catch (err: unknown) {
-    return { ok: false, error: err instanceof Error ? err.message : "unknown_error" };
-  }
+  return { ok: false, error: "verified_activity_required" };
 }
 
 /**

@@ -164,7 +164,7 @@ export default function DailyLearningFeedWidget() {
         // Update local feed state
         setFeed((prev) => {
           if (!prev) return null;
-          const updatedXp = newLifetimeXp !== undefined ? newLifetimeXp : prev.total_xp + earnedXp;
+          const updatedXp = newLifetimeXp !== undefined ? newLifetimeXp : prev.total_xp;
           return {
             ...prev,
             total_xp: updatedXp,
@@ -179,7 +179,7 @@ export default function DailyLearningFeedWidget() {
           try {
             const raw = localStorage.getItem("bl_student_xp_cache");
             const cached = raw ? JSON.parse(raw) : {};
-            const finalXp = newLifetimeXp !== undefined ? newLifetimeXp : ((cached.lifetime_xp || 0) + earnedXp);
+            const finalXp = newLifetimeXp !== undefined ? newLifetimeXp : (Number(cached.lifetime_xp) || 0);
             const updatedProfile = {
               ...cached,
               lifetime_xp: finalXp,

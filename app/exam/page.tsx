@@ -446,6 +446,7 @@ export default function ExamPage() {
     localStorage.setItem("exam_summary", JSON.stringify({
       result_id: res.result_id, score: res.score, total: res.total,
       subject_scores: res.subject_scores, show_results: res.show_results, status: res.status,
+      xp_awarded: res.xp_awarded ?? 0,
     }));
     clearAttemptStorage();
   }

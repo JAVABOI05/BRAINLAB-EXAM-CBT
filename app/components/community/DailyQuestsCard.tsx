@@ -83,7 +83,7 @@ export default function DailyQuestsCard({
       const json = await res.json().catch(() => null);
 
       if (res.ok && json?.ok) {
-        const earnedXp = Number(json.xp_earned) || 50;
+        const earnedXp = Number(json.xp_earned) || 0;
         setQuests((prev) =>
           prev.map((q) => (q.id === questId ? { ...q, is_claimed: true, is_completed: true } : q))
         );
@@ -97,7 +97,7 @@ export default function DailyQuestsCard({
           try {
             const raw = localStorage.getItem("bl_student_xp_cache");
             const cached = raw ? JSON.parse(raw) : {};
-            const finalXp = json.lifetime_xp != null ? Number(json.lifetime_xp) : ((cached.lifetime_xp || 0) + earnedXp);
+            const finalXp = json.lifetime_xp != null ? Number(json.lifetime_xp) : (Number(cached.lifetime_xp) || 0);
             const updatedProfile = {
               ...cached,
               lifetime_xp: finalXp,

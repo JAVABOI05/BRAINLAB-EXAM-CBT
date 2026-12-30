@@ -31,10 +31,13 @@ export default function GlobalLeaderboardPage() {
   const [period, setPeriod] = useState<"all_time" | "monthly" | "weekly">("all_time");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
   const [leaderboardEnabled, setLeaderboardEnabled] = useState(true);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLeaderboardError(null);
     void getPublicSettings().then((settings) => {
       if (active && settings && settings.leaderboard_enabled === false) {
         setLeaderboardEnabled(false);
@@ -42,12 +45,22 @@ export default function GlobalLeaderboardPage() {
     });
 
     // Keep the existing entries visible while the selected period refreshes.
-    void getGamificationLeaderboard(period, 50).then((data) => {
-      if (active) {
-        setEntries(data);
-        setLoading(false);
-      }
-    });
+    void getGamificationLeaderboard(period, 50)
+      .then((data) => {
+        if (active) {
+          setEntries(data);
+          setLeaderboardError(null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setEntries([]);
+          setLeaderboardError("The official standings could not be loaded. Please try again.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     return () => {
       active = false;
@@ -138,27 +151,6 @@ export default function GlobalLeaderboardPage() {
             ))}
           </div>
 
-          {/* Weekly Academic Prize Pool & Challenge Arena Trigger */}
-          <div className="mb-8 rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50 via-cyan-50 to-amber-50 p-5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-700 to-cyan-500 text-white shadow shrink-0"><svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg></span>
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-wider text-blue-900">
-                  Weekly Academic Prize Pool &amp; Streak Multipliers
-                </h3>
-                <p className="text-xs text-slate-600 mt-0.5 max-w-xl">
-                  Top 3 learners at Sunday midnight win 1-Month Premium CBT Access + Official UTME Champion Badges! Play the 10-Question Challenge Arena to boost your XP score.
-                </p>
-              </div>
-            </div>
-            <Link
-              href="/challenge-arena"
-              className="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-black text-white shadow-sm transition whitespace-nowrap flex items-center gap-1.5"
-            >
-              <span className="inline-flex items-center gap-1.5"><svg className="h-3.5 w-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>Play Arena (+2x XP) →</span>
-            </Link>
-          </div>
-
           {/* Podium for Top 3 */}
           {!loading && topThree.length >= 3 && (
             <div className="mb-10 grid grid-cols-3 gap-3 text-center sm:gap-6 items-end">
@@ -224,6 +216,10 @@ export default function GlobalLeaderboardPage() {
             {loading ? (
               <div className="py-12 text-center text-xs font-semibold text-slate-400 animate-pulse">
                 Loading official standings...
+              </div>
+            ) : leaderboardError && entries.length === 0 ? (
+              <div role="alert" className="py-12 text-center text-xs font-semibold text-rose-600 dark:text-rose-300">
+                {leaderboardError}
               </div>
             ) : entries.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-500">

@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { supabase } from "../lib/supabase";
+import { getUserGamificationProfile } from "../lib/gamification";
 import Image from "next/image";
 import Link from "next/link";
 import { getPublicSettings, isError, lookupResult as fetchLookup } from "../lib/examApi";
 import VerificationQRCode from "../components/VerificationQRCode";
 import { resolveCutoffScore, type UniversityCutoff } from "../lib/universityCutoffs";
 import { trackEvent } from "../lib/analytics";
-import { awardStudentXp } from "../lib/gamification";
 import { NigerianInstitutionSelect } from "../components/ui/NigerianInstitutionSelect";
 import { NigerianCourseSelect } from "../components/ui/NigerianCourseSelect";
 
@@ -38,6 +39,7 @@ type Summary = {
   subject_scores: Record<string, number>;
   show_results: boolean;
   status: string;
+  xp_awarded?: number;
 };
 
 function getGradeInfo(scoreOutOf100: number) {
@@ -91,31 +93,15 @@ export default function ResultPage() {
         const parsedSummary = JSON.parse(savedSummary) as Summary;
         setSummary(parsedSummary);
 
-        // Award and synchronize XP for CBT mock completion
-        try {
-          const resultId = parsedSummary.result_id || "mock_" + Date.now();
-          const sessionKey = `bl_xp_awarded_${resultId}`;
-          const existingAward = sessionStorage.getItem(sessionKey);
-          if (existingAward) {
-            setXpAwarded(parseInt(existingAward, 10));
-          } else {
-            const rawScore = parsedSummary.score ?? 0;
-            const maxScore = parsedSummary.total || 400;
-            const percentageVal = Math.min(100, Math.max(0, Math.round((rawScore / maxScore) * 100)));
-            const earnedXp = Math.round(50 + (percentageVal * 0.75)); // 50 to 125 XP
-
-            void awardStudentXp({
-              activityType: "exam_complete",
-              referenceId: resultId,
-              amount: earnedXp,
-              description: `CBT Mock Exam - Score ${rawScore}/${maxScore} (${percentageVal}%)`,
-              scorePercent: percentageVal,
-            }).then((res) => {
-              sessionStorage.setItem(sessionKey, String(res.awarded_xp));
-              setXpAwarded(res.awarded_xp);
-            });
+        // XP is awarded server-side from the account-bound, verified exam session.
+        if (typeof parsedSummary.xp_awarded === "number" && parsedSummary.xp_awarded > 0) {
+          setXpAwarded(Math.round(parsedSummary.xp_awarded));
+        }
+        void supabase.auth.getUser().then(({ data: authData }) => {
+          if (authData.user) {
+            void getUserGamificationProfile(authData.user.id);
           }
-        } catch {}
+        });
         let activeCandidate: Candidate = {
           name: "Verified Candidate",
           phone: "080-BrainLab",

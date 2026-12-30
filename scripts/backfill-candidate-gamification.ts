@@ -1,19 +1,28 @@
 import { getSupabaseServerClient } from "../app/lib/supabaseServer";
 
 function calculateLevelFromXp(xp: number): { level: number; name: string } {
-  if (xp >= 5000) return { level: 10, name: "Grandmaster" };
-  if (xp >= 3500) return { level: 9, name: "Scholar Supreme" };
-  if (xp >= 2500) return { level: 8, name: "Master" };
-  if (xp >= 1750) return { level: 7, name: "Expert" };
-  if (xp >= 1200) return { level: 6, name: "Adept" };
-  if (xp >= 800) return { level: 5, name: "Senior Scholar" };
-  if (xp >= 500) return { level: 4, name: "Intermediate" };
-  if (xp >= 300) return { level: 3, name: "Junior Scholar" };
-  if (xp >= 150) return { level: 2, name: "Apprentice" };
-  return { level: 1, name: "Beginner" };
+  const levels = [
+    { level: 1, name: "Beginner", minXp: 0 },
+    { level: 2, name: "Learner", minXp: 100 },
+    { level: 3, name: "Achiever", minXp: 300 },
+    { level: 4, name: "Scholar", minXp: 700 },
+    { level: 5, name: "Elite Scholar", minXp: 1500 },
+    { level: 6, name: "BrainLab Legend", minXp: 3000 },
+    { level: 7, name: "Master Scholar", minXp: 4000 },
+    { level: 8, name: "Grand Scholar", minXp: 5500 },
+    { level: 9, name: "Apex Scholar", minXp: 7500 },
+    { level: 10, name: "BrainLab Luminary", minXp: 10000 },
+  ];
+  const reached = levels.filter((level) => xp >= level.minXp).slice(-1)[0] || levels[0];
+  return { level: reached.level, name: reached.name };
 }
 
 async function backfill() {
+  if (!process.argv.includes("--apply")) {
+    console.log("Read-only mode. Pass --apply only after reviewing the candidate list and confirming the database target.");
+    return;
+  }
+
   const supabase = getSupabaseServerClient();
   const { data: authData } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
   const users = authData?.users || [];
@@ -117,7 +126,7 @@ async function backfill() {
     }
 
     // Default starter XP for registered candidates who haven't taken an exam yet
-    const finalXp = totalXp > 0 ? totalXp : (u.email_confirmed_at ? 25 : 0);
+    const finalXp = totalXp > 0 ? totalXp : 0;
     const { level, name: levelName } = calculateLevelFromXp(finalXp);
     const totalQuizzes = userResults.length + userAttempts.length;
 
@@ -135,7 +144,7 @@ async function backfill() {
         quizzes_completed_count: totalQuizzes,
         perfect_scores_count: perfectScores,
         updated_at: new Date().toISOString(),
-      }, { onConflict: "user_id" });
+      }, { onConflict: "user_id", ignoreDuplicates: true });
 
     if (upsertErr) {
       console.error(`Failed to update ${u.email}:`, upsertErr.message);
@@ -144,7 +153,7 @@ async function backfill() {
     }
   }
 
-  console.log(`Successfully reconciled and updated ${updatedCount} candidate gamification profiles!`);
+  console.log(`Successfully created missing ${updatedCount} candidate gamification profiles!`);
 }
 
 backfill().catch(console.error);

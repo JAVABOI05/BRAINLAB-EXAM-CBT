@@ -94,6 +94,7 @@ export type FinishedPayload = {
   total: number;
   subject_scores: Record<string, number>;
   show_results: boolean;
+  xp_awarded?: number;
   items?: ResultItem[];
 };
 export type CorrectionsPayload =
@@ -293,8 +294,13 @@ export async function submitExam(
     console.warn("[examApi] /api/exam/submit failed or timed out, falling back to direct RPC:", e);
   }
 
-  // 2. Direct Supabase RPC fallback
-  return call<FinishedPayload>("submit_exam", { p_session: sessionId, p_token: token, p_answers: answers, p_auto: auto, p_flagged: flagged });
+  // Do not bypass the server route: it binds the verified result to its learner
+  // and records XP atomically. A failed request can be retried safely by session ID.
+  return {
+    ok: false as const,
+    error: "submit_unavailable",
+    message: "Your submission could not be confirmed by the secure exam service. Please retry; your session and answers are preserved.",
+  };
 }
 
 export async function lookupResult(phone: string, code: string) {

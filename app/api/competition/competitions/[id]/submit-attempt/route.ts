@@ -70,25 +70,51 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const { data: existingParticipant } = await existingPartQuery.maybeSingle();
 
+    // Fetch competition configuration before the retry path so a previously
+    // submitted attempt can safely retry a pending XP award with the same key.
+    const { data: comp } = await supabase
+      .from("competitions")
+      .select("*, rewards_config")
+      .eq("id", competitionId)
+      .maybeSingle();
+
     if (existingParticipant && existingParticipant.status === "submitted") {
+      let xpEarned = 0;
+      if (user?.id) {
+        const savedPercentage = Number(existingParticipant.score) || 0;
+        const baseXp = Number(comp?.rewards_config?.xp_participation) || 25;
+        const performanceBonus = savedPercentage >= 80 ? 25 : savedPercentage >= 50 ? 10 : 0;
+        const awardAmount = baseXp + performanceBonus;
+        const { data: awardResult, error: awardError } = await supabase.rpc("award_user_xp", {
+          p_user_id: user.id,
+          p_amount: awardAmount,
+          p_activity_type: "competition",
+          p_idempotency_key: `xp_${user.id}_competition_${competitionId}`,
+          p_description: `Challenge Arena attempt for ${comp?.title || "competition"}`,
+          p_metadata: { competitionId, score: savedPercentage },
+        });
+        if (awardError || !awardResult?.ok) {
+          return NextResponse.json(
+            { error: "XP could not be confirmed yet. Your submitted attempt is saved; retry to sync the award." },
+            { status: 503 }
+          );
+        }
+        xpEarned = awardResult.idempotent_skip
+          ? Number(awardResult.existing_awarded_xp) || 0
+          : Number(awardResult.awarded_xp) || 0;
+      }
+
       return NextResponse.json({
         ok: true,
         score: Number(existingParticipant.score) || 0,
         rawScore: Number(existingParticipant.raw_score) || 0,
         maxScore: Number(existingParticipant.max_score) || 100,
         durationSpentSeconds: Number(existingParticipant.duration_spent_seconds) || 0,
+        xpEarned,
         alreadySubmitted: true,
         message: "This examination attempt was already submitted and verified.",
       });
     }
-
-
-    // 4. Fetch competition configuration
-    const { data: comp } = await supabase
-      .from("competitions")
-      .select("*, rewards_config")
-      .eq("id", competitionId)
-      .maybeSingle();
 
     // 5. Grade the attempt server-side against the immutable answer key snapshot
     const answerKey = (snapshot.answer_key_snapshot || {}) as Record<string, string>;
@@ -150,50 +176,28 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const baseParticipationXp = Number(comp?.rewards_config?.xp_participation) || 25;
     const performanceBonus = percentage >= 80 ? 25 : percentage >= 50 ? 10 : 0;
     const totalXpEarned = baseParticipationXp + performanceBonus;
+    let xpEarned = 0;
 
     if (user?.id) {
-      try {
-        // Direct update to user_gamification_profiles for guaranteed dashboard synchronization
-        const { data: gProfile } = await supabase
-          .from("user_gamification_profiles")
-          .select("lifetime_xp, current_level, current_streak_days, longest_streak_days")
-          .eq("user_id", user.id)
-          .maybeSingle();
+      const attemptId = updatedParticipants[0].id;
+      const { data: awardResult, error: awardError } = await supabase.rpc("award_user_xp", {
+        p_user_id: user.id,
+        p_amount: totalXpEarned,
+        p_activity_type: "competition",
+        p_idempotency_key: `xp_${user.id}_competition_${competitionId}`,
+        p_description: `Challenge Arena attempt for ${comp?.title || "competition"}`,
+        p_metadata: { competitionId, score: percentage },
+      });
 
-        const currentXp = Number(gProfile?.lifetime_xp) || 0;
-        const newLifetimeXp = currentXp + totalXpEarned;
-        const newLevel = Math.max(1, Math.floor(newLifetimeXp / 250) + 1);
-        const todayStr = new Date().toISOString().split("T")[0];
-
-        await supabase.from("user_gamification_profiles").upsert(
-          {
-            user_id: user.id,
-            lifetime_xp: newLifetimeXp,
-            current_level: newLevel,
-            last_activity_date: todayStr,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "user_id" }
+      if (awardError || !awardResult?.ok) {
+        return NextResponse.json(
+          { error: "Your submitted attempt is saved, but XP could not be confirmed yet. Retry the submission to sync the award." },
+          { status: 503 }
         );
-
-        // Record in ledger
-        await supabase.from("user_xp_ledger").insert({
-          user_id: user.id,
-          amount: totalXpEarned,
-          activity_type: "competition",
-          idempotency_key: `comp_${competitionId}_${user.id}_${Date.now()}`,
-          description: `Challenge Arena attempt for ${comp.title || "competition"}`,
-          metadata: { competitionId, score: percentage },
-        });
-
-        // Backward compatibility for user_profiles.xp
-        await supabase
-          .from("user_profiles")
-          .update({ xp: newLifetimeXp })
-          .eq("id", user.id);
-      } catch {
-        // Non-blocking fallback
       }
+      xpEarned = awardResult.idempotent_skip
+        ? Number(awardResult.existing_awarded_xp) || 0
+        : Number(awardResult.awarded_xp) || 0;
     }
 
     // 8. Audit log submission
@@ -220,7 +224,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       correctCount,
       totalQuestions: questions.length,
       durationSpentSeconds,
-      xpEarned: totalXpEarned,
+      xpEarned,
       message: "Competition attempt submitted and graded successfully!",
     });
   } catch (err: unknown) {

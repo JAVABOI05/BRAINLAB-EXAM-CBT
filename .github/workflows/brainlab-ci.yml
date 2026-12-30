@@ -59,6 +59,8 @@ jobs:
           fi
       - name: TypeScript
         run: npx tsc --noEmit
+      - name: Unified XP and leaderboard regression tests
+        run: npm run test:xp
       - name: Candidate session recovery regression tests
         run: npm run test:session-recovery
       - name: Offline exam sync and local recovery regression tests
