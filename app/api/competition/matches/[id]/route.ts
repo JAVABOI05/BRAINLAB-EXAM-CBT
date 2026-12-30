@@ -62,6 +62,46 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
       return NextResponse.json({ error: "You are not authorised to view this match. Spectator access is not enabled for this event." }, { status: 403 });
     }
 
+    // Recover completed individual matches whose final-answer request raced or
+    // failed after the answer transaction committed. The database finalizer is
+    // row-locked and idempotent, so polling can safely retry this transition.
+    const totalSnapshotQuestions = Array.isArray(match.questions_snapshot) ? match.questions_snapshot.length : 0;
+    if ((isParticipant || isAdmin) && match.status === "in_progress" &&
+        match.match_type !== "team_vs_team" && totalSnapshotQuestions > 0 &&
+        participants?.length === 2) {
+      const { data: persistedAnswers, error: persistedAnswersError } = await supabase
+        .from("competition_match_answers")
+        .select("participant_id")
+        .eq("match_id", matchId);
+      if (persistedAnswersError) throw persistedAnswersError;
+
+      const answerCounts = new Map<string, number>();
+      for (const answer of persistedAnswers || []) {
+        answerCounts.set(answer.participant_id, (answerCounts.get(answer.participant_id) || 0) + 1);
+      }
+      const everyPlayerFinished = participants.every(
+        (participant) => (answerCounts.get(participant.id) || 0) === totalSnapshotQuestions
+      );
+
+      if (everyPlayerFinished) {
+        await finalizeMatch(matchId, supabase);
+        const { data: refreshedMatch, error: refreshError } = await supabase
+          .from("competition_matches")
+          .select(`
+            id, competition_id, round_id, match_number, match_type, status,
+            participant_a_id, participant_b_id, team_a_id, team_b_id,
+            score_a, score_b, winner_id, winner_team_id,
+            duration_seconds, started_at, ended_at, paused_at,
+            remaining_seconds_at_pause, spectator_delay_seconds,
+            questions_snapshot, metadata, created_at
+          `)
+          .eq("id", matchId)
+          .single();
+        if (refreshError) throw refreshError;
+        match = refreshedMatch;
+      }
+    }
+
     // Only a match participant or authorised Arena administrator may trigger
     // expiry finalization. A public/anonymous spectator GET must remain read-only.
     if ((isParticipant || isAdmin) && match.status === "in_progress" && match.started_at &&
@@ -502,26 +542,56 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
       });
     }
 
-    // ACTION: FINISH EARLY (Player submitted all answers)
+    // ACTION: FINISH EARLY (only after the persisted answer rows prove completion)
     if (action === "finish") {
-      if (myParticipant) {
-        const totalQuestionsCount = Array.isArray(match.questions_snapshot) ? match.questions_snapshot.length : 10;
-        await supabase
-          .from("competition_match_participants")
-          .update({ current_question_index: totalQuestionsCount })
-          .eq("id", myParticipant.id);
-
-        const { data: allParts } = await supabase
-          .from("competition_match_participants")
-          .select("id, current_question_index")
-          .eq("match_id", matchId);
-
-        const allDone = allParts && allParts.every((p) => p.current_question_index >= totalQuestionsCount);
-        if (allDone) {
-          await finalizeMatch(matchId, supabase);
-        }
+      if (!myParticipant) {
+        return NextResponse.json({ error: "You are not a participant in this match." }, { status: 403 });
       }
-      return NextResponse.json({ ok: true, message: "Finished match submission" });
+      if (match.status !== "in_progress") {
+        return NextResponse.json({ error: "Only an active match can be finished." }, { status: 409 });
+      }
+
+      const totalQuestionsCount = Array.isArray(match.questions_snapshot) ? match.questions_snapshot.length : 0;
+      if (totalQuestionsCount < 1) {
+        return NextResponse.json({ error: "This match has no valid question snapshot." }, { status: 409 });
+      }
+
+      const { data: answerRows, error: answerCountError } = await supabase
+        .from("competition_match_answers")
+        .select("participant_id")
+        .eq("match_id", matchId);
+      if (answerCountError) throw answerCountError;
+
+      const answerCounts = new Map<string, number>();
+      for (const answer of answerRows || []) {
+        answerCounts.set(answer.participant_id, (answerCounts.get(answer.participant_id) || 0) + 1);
+      }
+      const myAnswerCount = answerCounts.get(myParticipant.id) || 0;
+      if (myAnswerCount !== totalQuestionsCount) {
+        return NextResponse.json({
+          error: "You must submit every question before finishing this match.",
+          answered: myAnswerCount,
+          total: totalQuestionsCount,
+        }, { status: 409 });
+      }
+
+      const { data: allParts, error: participantsError } = await supabase
+        .from("competition_match_participants")
+        .select("id")
+        .eq("match_id", matchId);
+      if (participantsError) throw participantsError;
+
+      const allDone = allParts?.length === 2 &&
+        allParts.every((participant) => (answerCounts.get(participant.id) || 0) === totalQuestionsCount);
+      if (allDone) {
+        await finalizeMatch(matchId, supabase);
+      }
+
+      return NextResponse.json({
+        ok: true,
+        message: allDone ? "All players have completed the match." : "Your answers are submitted. Waiting for the other player.",
+        completed: allDone,
+      });
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
