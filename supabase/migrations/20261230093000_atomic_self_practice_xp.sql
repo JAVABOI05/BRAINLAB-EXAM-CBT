@@ -20,10 +20,6 @@ DECLARE
   v_total numeric;
   v_percentage numeric;
   v_xp integer;
-  v_today date := current_date;
-  v_profile public.user_gamification_profiles%rowtype;
-  v_streak integer := 1;
-  v_longest integer := 1;
 BEGIN
   IF auth.uid() IS NULL THEN
     RETURN public._err('authentication_required', 'Sign in to submit practice.');
@@ -70,38 +66,6 @@ BEGIN
     RAISE EXCEPTION 'Self-practice XP award failed: %', coalesce(v_award ->> 'error', 'unknown_error');
   END IF;
 
-  SELECT *
-  INTO v_profile
-  FROM public.user_gamification_profiles
-  WHERE user_id = auth.uid()
-  FOR UPDATE;
-
-  IF v_profile.last_activity_date IS NULL THEN
-    v_streak := 1;
-  ELSIF v_profile.last_activity_date = v_today THEN
-    v_streak := v_profile.current_streak_days;
-  ELSIF v_profile.last_activity_date = v_today - 1 THEN
-    v_streak := v_profile.current_streak_days + 1;
-  ELSE
-    v_streak := 1;
-  END IF;
-
-  v_longest := greatest(v_streak, v_profile.longest_streak_days);
-
-  -- Update activity counters only on the first successful award for this attempt.
-  IF coalesce((v_award ->> 'idempotent_skip')::boolean, false) IS NOT TRUE THEN
-    UPDATE public.user_gamification_profiles
-    SET current_streak_days = v_streak,
-        longest_streak_days = v_longest,
-        last_activity_date = v_today,
-        quizzes_completed_count = quizzes_completed_count + 1,
-        perfect_scores_count = CASE
-          WHEN v_percentage >= 100 THEN perfect_scores_count + 1
-          ELSE perfect_scores_count
-        END,
-        updated_at = now()
-    WHERE user_id = auth.uid();
-  END IF;
 
   RETURN v_result || jsonb_build_object(
     'xp_earned', CASE
@@ -112,7 +76,9 @@ BEGIN
     'lifetime_xp', (v_award ->> 'lifetime_xp')::integer,
     'current_level', (v_award ->> 'current_level')::integer,
     'level_name', v_award ->> 'level_name',
-    'leveled_up', coalesce((v_award ->> 'leveled_up')::boolean, false)
+    'leveled_up', coalesce((v_award ->> 'leveled_up')::boolean, false),
+    'streak_days', (v_award ->> 'streak_days')::integer,
+    'longest_streak', (v_award ->> 'longest_streak')::integer
   );
 END;
 $function$;
