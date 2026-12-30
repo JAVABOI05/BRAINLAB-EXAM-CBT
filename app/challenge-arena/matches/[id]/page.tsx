@@ -31,6 +31,7 @@ interface QuestionSnapshot {
   option_d: string;
   option_e?: string | null;
   question_image_url?: string | null;
+  question_image_alt?: string | null;
   passage_id?: string | null;
   passage_title?: string | null;
   passage_text?: string | null;
@@ -523,6 +524,17 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
                     <span className="text-xs text-slate-400">• {currentQ.marks || 10} Points</span>
                   </div>
                   <h3 className="text-lg sm:text-xl font-bold leading-snug">{currentQ.question}</h3>
+                  {currentQ.question_image_url && (
+                    <figure className={`mt-4 overflow-hidden rounded-2xl border p-2 sm:p-3 ${isDark ? "border-slate-700 bg-[#0B1536]" : "border-slate-200 bg-slate-50"}`}>
+                      <img
+                        src={currentQ.question_image_url}
+                        alt={currentQ.question_image_alt || "Illustration for this match question"}
+                        loading="lazy"
+                        className="mx-auto block h-auto max-h-[min(65vh,34rem)] w-full object-contain"
+                      />
+                      {currentQ.question_image_alt && <figcaption className="mt-2 text-center text-xs text-slate-400">{currentQ.question_image_alt}</figcaption>}
+                    </figure>
+                  )}
                 </div>
 
                 {/* Options List */}
