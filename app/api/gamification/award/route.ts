@@ -4,16 +4,24 @@ import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseS
 export const dynamic = "force-dynamic";
 
 function calculateLevelFromXp(xp: number): { level: number; name: string } {
-  if (xp >= 5000) return { level: 10, name: "Grandmaster" };
-  if (xp >= 3500) return { level: 9, name: "Scholar Supreme" };
-  if (xp >= 2500) return { level: 8, name: "Master" };
-  if (xp >= 1750) return { level: 7, name: "Expert" };
-  if (xp >= 1200) return { level: 6, name: "Adept" };
-  if (xp >= 800) return { level: 5, name: "Senior Scholar" };
-  if (xp >= 500) return { level: 4, name: "Intermediate" };
-  if (xp >= 300) return { level: 3, name: "Junior Scholar" };
-  if (xp >= 150) return { level: 2, name: "Apprentice" };
-  return { level: 1, name: "Beginner" };
+  const levels = [
+    { level: 1, name: "Beginner", min_xp: 0 },
+    { level: 2, name: "Learner", min_xp: 100 },
+    { level: 3, name: "Achiever", min_xp: 300 },
+    { level: 4, name: "Scholar", min_xp: 700 },
+    { level: 5, name: "Elite Scholar", min_xp: 1500 },
+    { level: 6, name: "BrainLab Legend", min_xp: 3000 },
+    { level: 7, name: "Master Scholar", min_xp: 4000 },
+    { level: 8, name: "Grand Scholar", min_xp: 5500 },
+    { level: 9, name: "Apex Scholar", min_xp: 7500 },
+    { level: 10, name: "BrainLab Luminary", min_xp: 10000 },
+  ];
+  let current = levels[0];
+  for (const level of levels) {
+    if (xp >= level.min_xp) current = level;
+    else break;
+  }
+  return { level: current.level, name: current.name };
 }
 
 export async function POST(request: NextRequest) {
