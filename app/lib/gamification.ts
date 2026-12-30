@@ -293,21 +293,15 @@ export async function getGamificationLeaderboard(
   period: "all_time" | "monthly" | "weekly" = "all_time",
   limit = 50
 ): Promise<LeaderboardEntry[]> {
-  try {
-    const { data, error } = await supabase.rpc("get_gamification_leaderboard", {
-      p_period: period,
-      p_limit: limit,
-    });
-    if (error || !data) return [];
-    let list: LeaderboardEntry[] = [];
-    if (!error && data) {
-      list = (data as { ok: boolean; leaderboard: LeaderboardEntry[] }).leaderboard || [];
-    }
-
-    return list;
-  } catch {
-    return [];
+  const { data, error } = await supabase.rpc("get_gamification_leaderboard", {
+    p_period: period,
+    p_limit: limit,
+  });
+  if (error) throw new Error(error.message || "Leaderboard service unavailable.");
+  if (!data || (data as { ok?: boolean }).ok === false) {
+    throw new Error("Leaderboard service returned an invalid response.");
   }
+  return (data as { ok: boolean; leaderboard: LeaderboardEntry[] }).leaderboard || [];
 }
 
 /**
