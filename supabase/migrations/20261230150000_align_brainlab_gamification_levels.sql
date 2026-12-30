@@ -20,16 +20,27 @@ SET name = EXCLUDED.name,
 
 -- Reclassify profiles from their existing lifetime XP only. No XP ledger
 -- entries or lifetime_xp balances are changed by this migration.
+WITH classified_profiles AS (
+  SELECT
+    profile.user_id,
+    level_def.level,
+    level_def.name
+  FROM public.user_gamification_profiles AS profile
+  CROSS JOIN LATERAL (
+    SELECT levels.level, levels.name
+    FROM public.gamification_levels AS levels
+    WHERE levels.min_xp <= greatest(0, coalesce(profile.lifetime_xp, 0))
+    ORDER BY levels.min_xp DESC
+    LIMIT 1
+  ) AS level_def
+)
 UPDATE public.user_gamification_profiles AS profile
-SET current_level = level_def.level,
-    level_name = level_def.name,
+SET current_level = classified.level,
+    level_name = classified.name,
     updated_at = now()
-FROM LATERAL (
-  SELECT levels.level, levels.name
-  FROM public.gamification_levels AS levels
-  WHERE levels.min_xp <= greatest(0, coalesce(profile.lifetime_xp, 0))
-  ORDER BY levels.min_xp DESC
-  LIMIT 1
-) AS level_def
-WHERE profile.current_level IS DISTINCT FROM level_def.level
-   OR profile.level_name IS DISTINCT FROM level_def.name;
+FROM classified_profiles AS classified
+WHERE profile.user_id = classified.user_id
+  AND (
+    profile.current_level IS DISTINCT FROM classified.level
+    OR profile.level_name IS DISTINCT FROM classified.name
+  );
