@@ -92,3 +92,15 @@ Status: implementation branch opened; no application or database code changed ye
 4. Align Arena match-finalization functions with the same lifetime aggregate and ledger accounting without re-awarding existing matches.
 5. Update the agreed ten-level thresholds and leaderboard RPC ordering/window definitions; remove fabricated leaderboard data and obsolete UI claims.
 6. Add unit, route and database tests; compare existing balances and period totals read-only before proposing any production migration.
+
+
+## Verification notes for source migration design
+
+- Self-practice is already submitted through `submit_self_practice(p_attempt_id, p_attempt_token, p_answers)`, which validates attempt ownership and token and calculates the result in PostgreSQL. This is a viable trusted point to award the existing 20–40 XP rule once, provided the current function's complete body and return contract are preserved.
+- Legacy CBT uses `submit_exam(p_session, p_token, p_answers, p_auto, p_flagged)`. The server route receives a token and the database RPC validates/submits the session. The current post-submit helper separately identifies an account by matching candidate name/phone, which is not a sound award identity. The trusted award should be tied to the submitted session and the actual account owner, if one is securely associated.
+- Organisation quizzes/competitions already have an attempt-bound verification RPC. Reuse this approach for other attempt types rather than adding a generic client-controlled award endpoint.
+- Diagnostic currently has no persisted server-verified attempt reference in the visible client flow; its current timestamp-based reference and client-side fixed award are not adequate evidence. Need inspect the diagnostic data flow and design a server-created, user-owned completion record before migrating this source.
+- Individual Arena match finalisation inserts ledger XP with stable match/user keys, but the inspected function contains no matching `user_gamification_profiles.lifetime_xp` update. Team finalisation migrations also show ledger writes; verify the latest deployed team function's profile behavior before changing it. Do not replay old matches or backfill totals automatically.
+- The only identified writes to legacy `user_profiles.xp` are compatibility mirrors in `app/lib/gamification.ts` and the Challenge Arena submission route. No consumer read of this XP field was found in the repository search. Keep it until a complete schema/consumer check confirms removal is safe; preferably update it atomically from the canonical profile if still needed.
+- The client helper currently performs an optimistic local cache update and fires endpoint, generic RPC, direct profile upsert, and compatibility mirror without awaiting or reconciling their results. It must become a server-confirmed cache refresh only, not an award authority.
+- The fallback profile initializer uses 100 XP and a default completed-quiz count of 1 when no profile/cache exists. New profiles should start at 0 XP and counters should remain 0; existing stored profiles must never be overwritten by this initialization path.
