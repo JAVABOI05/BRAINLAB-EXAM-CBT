@@ -174,7 +174,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           { level: 9, name: "Apex Scholar", min_xp: 7500 },
           { level: 10, name: "BrainLab Luminary", min_xp: 10000 },
         ];
-        const newLevel = levelRows.filter((row) => newLifetimeXp >= row.min_xp).at(-1)?.level || 1;
+        const newLevel = levelRows.filter((row) => newLifetimeXp >= row.min_xp).slice(-1)[0]?.level || 1;
         const newLevelName = levelRows.find((row) => row.level === newLevel)?.name || "Beginner";
         const todayStr = new Date().toISOString().split("T")[0];
 
