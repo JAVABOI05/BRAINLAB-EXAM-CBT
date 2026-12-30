@@ -31,6 +31,7 @@ export default function GlobalLeaderboardPage() {
   const [period, setPeriod] = useState<"all_time" | "monthly" | "weekly">("all_time");
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
   const [leaderboardEnabled, setLeaderboardEnabled] = useState(true);
 
   useEffect(() => {
@@ -42,12 +43,19 @@ export default function GlobalLeaderboardPage() {
     });
 
     // Keep the existing entries visible while the selected period refreshes.
-    void getGamificationLeaderboard(period, 50).then((data) => {
-      if (active) {
-        setEntries(data);
-        setLoading(false);
-      }
-    });
+    void getGamificationLeaderboard(period, 50)
+      .then((data) => {
+        if (active) {
+          setEntries(data);
+          setLeaderboardError(null);
+        }
+      })
+      .catch(() => {
+        if (active) setLeaderboardError("The official standings could not be loaded. Please try again.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     return () => {
       active = false;
@@ -203,6 +211,10 @@ export default function GlobalLeaderboardPage() {
             {loading ? (
               <div className="py-12 text-center text-xs font-semibold text-slate-400 animate-pulse">
                 Loading official standings...
+              </div>
+            ) : leaderboardError && entries.length === 0 ? (
+              <div role="alert" className="py-12 text-center text-xs font-semibold text-rose-600 dark:text-rose-300">
+                {leaderboardError}
               </div>
             ) : entries.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-500">
