@@ -81,7 +81,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       ? Math.max(0, Math.round(Number(comp.entry_fee_kobo) || 0))
       : 0;
 
-    let validatedAccessCode: { id: string; used_count: number; max_uses: number | null } | null = null;
+    let validatedAccessCode: { id: string; used_count: number; max_uses: number | null; assigned_user_id: string | null } | null = null;
     if (accessMode === "code" && !isAdmin) {
       const accessCodeText = typeof body.accessCode === "string" ? body.accessCode.trim().toUpperCase() : "";
       if (!accessCodeText) {
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       const codeHash = createHash("sha256").update(accessCodeText).digest("hex");
       const { data: accessCode, error: codeError } = await supabase
         .from("competition_access_codes")
-        .select("id, used_count, max_uses, expires_at")
+        .select("id, used_count, max_uses, expires_at, assigned_user_id")
         .eq("competition_id", competitionId)
         .is("round_id", null)
         .eq("code_hash", codeHash)
@@ -98,8 +98,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         .maybeSingle();
       if (codeError) throw codeError;
       if (!accessCode || (accessCode.expires_at && new Date(accessCode.expires_at) <= now) ||
-          (accessCode.max_uses !== null && accessCode.used_count >= accessCode.max_uses)) {
-        return NextResponse.json({ error: "The access code is invalid, expired or exhausted." }, { status: 403 });
+          (accessCode.max_uses !== null && accessCode.used_count >= accessCode.max_uses) ||
+          (accessCode.assigned_user_id && accessCode.assigned_user_id !== user.id)) {
+        return NextResponse.json({ error: "The access code is invalid, expired, exhausted or assigned to another participant." }, { status: 403 });
       }
       validatedAccessCode = accessCode;
     }
@@ -176,16 +177,23 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     let codeClaimed = false;
 
     if (validatedAccessCode) {
-      const { data: claimedCode, error: claimError } = await supabase
+      let claimQuery = supabase
         .from("competition_access_codes")
-        .update({ used_count: validatedAccessCode.used_count + 1 })
+        .update({
+          used_count: validatedAccessCode.used_count + 1,
+          redeemed_by_user_id: user.id,
+          redeemed_at: now.toISOString(),
+        })
         .eq("id", validatedAccessCode.id)
         .eq("used_count", validatedAccessCode.used_count)
-        .select("id")
-        .maybeSingle();
+        .eq("is_active", true);
+      claimQuery = validatedAccessCode.assigned_user_id
+        ? claimQuery.eq("assigned_user_id", user.id)
+        : claimQuery.is("assigned_user_id", null);
+      const { data: claimedCode, error: claimError } = await claimQuery.select("id").maybeSingle();
       if (claimError) throw claimError;
       if (!claimedCode) {
-        return NextResponse.json({ error: "This access code was just redeemed or is no longer available." }, { status: 409 });
+        return NextResponse.json({ error: "This access code was just redeemed, revoked or is assigned to another participant." }, { status: 409 });
       }
       codeClaimed = true;
     }
