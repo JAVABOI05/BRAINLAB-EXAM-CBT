@@ -12,11 +12,11 @@ import { enqueueMissedQuestion } from "../lib/spacedRepetition";
 import { streamAiTutor } from "../lib/aiTutor";
 import DifficultySlider from "../components/DifficultySlider";
 import type { DifficultyAllocationResult } from "../lib/difficultyEngine";
-import { awardStudentXp } from "../lib/gamification";
+import { getUserGamificationProfile } from "../lib/gamification";
 
 type CatalogSubject = { name: string; question_count: number; categories: string[] };
 type PracticeAttempt = { attempt_id: string; attempt_token: string; deadline_at: string | null; questions: PaperQuestion[]; answers: Record<string, Option> };
-type PracticeResult = { ok: true; status: string; score: number; total: number; percentage: number; auto_submitted: boolean; items: ResultItem[] };
+type PracticeResult = { ok: true; status: string; score: number; total: number; percentage: number; auto_submitted: boolean; items: ResultItem[]; xp_earned?: number; lifetime_xp?: number; current_level?: number; level_name?: string };
 type ApiFailure = { ok: false; error?: string; message?: string };
 
 function safeImageUrl(value: string | null | undefined): string | null {
@@ -241,13 +241,11 @@ export default function SelfPracticePage() {
       setResult(resData);
       setMessage(data.auto_submitted ? "Time expired. Your saved answers were submitted." : "Practice submitted. Review each explanation below.");
       setAttempt(null);
-      void awardStudentXp({
-        activityType: "practice_complete",
-        referenceId: attempt.attempt_id,
-        amount: Math.max(20, Math.round((resData.score / (resData.total || 1)) * 40)),
-        description: `Self-Practice - Score ${resData.score}/${resData.total}`,
-        scorePercent: resData.percentage,
-      });
+      // XP is awarded by the verified submit_self_practice RPC in the same transaction.
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData.user) {
+        await getUserGamificationProfile(authData.user.id);
+      }
     }
     setWorking(false);
   }, [attempt, result, working, pendingSaves, answers, retryReference]);
