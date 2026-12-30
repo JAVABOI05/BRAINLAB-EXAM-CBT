@@ -21,6 +21,7 @@ DECLARE
   v_xp_base integer := 10;
   v_xp_bonus integer := 0;
   v_total_awarded integer := 0;
+  v_new_quiz_count integer := 0;
   v_idemp_key text;
   v_award_res jsonb;
   v_new_badges text[] := '{}';
@@ -68,10 +69,7 @@ BEGIN
   END IF;
 
   IF coalesce((v_award_res ->> 'idempotent_skip')::boolean, false) THEN
-    RETURN v_award_res || jsonb_build_object(
-      'already_awarded', true,
-      'streak_days', (v_award_res ->> 'profile_streak')::integer
-    );
+    RETURN v_award_res || jsonb_build_object('already_awarded', true);
   END IF;
 
   SELECT *
@@ -91,16 +89,14 @@ BEGIN
   END IF;
 
   v_longest := greatest(v_streak, v_profile.longest_streak_days);
+  v_new_quiz_count := v_profile.quizzes_completed_count + CASE
+    WHEN p_activity_type IN ('quiz_complete', 'competition', 'topic_mcq') THEN 1 ELSE 0 END;
 
   UPDATE public.user_gamification_profiles
   SET current_streak_days = v_streak,
       longest_streak_days = v_longest,
       last_activity_date = v_today,
-      quizzes_completed_count = CASE
-        WHEN p_activity_type IN ('quiz_complete', 'competition', 'topic_mcq')
-          THEN quizzes_completed_count + 1
-        ELSE quizzes_completed_count
-      END,
+      quizzes_completed_count = v_new_quiz_count,
       perfect_scores_count = CASE
         WHEN p_score_percent >= 100 THEN perfect_scores_count + 1
         ELSE perfect_scores_count
@@ -122,13 +118,12 @@ BEGIN
     v_new_badges := array_append(v_new_badges, 'unstoppable');
   END IF;
 
-  IF (v_profile.quizzes_completed_count + CASE
-       WHEN p_activity_type IN ('quiz_complete', 'competition', 'topic_mcq') THEN 1 ELSE 0 END) >= 100 THEN
+  IF v_new_quiz_count >= 100 THEN
     INSERT INTO public.user_badge_awards (user_id, badge_id, provenance)
     VALUES (
       p_user_id,
       '100_quizzes',
-      jsonb_build_object('total_quizzes', v_profile.quizzes_completed_count + 1)
+      jsonb_build_object('total_quizzes', v_new_quiz_count)
     )
     ON CONFLICT (user_id, badge_id) DO NOTHING;
     v_new_badges := array_append(v_new_badges, '100_quizzes');
