@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
 import { getAdminSession, type AdminUser } from "@/app/lib/adminAuth";
-import type { StemResource, StemResourceType } from "@/app/lib/stem/stemService";
+import type { StemExperimentAttempt, StemResource, StemResourceType } from "@/app/lib/stem/stemService";
 
 export default function AdminStemStudioPage() {
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
@@ -46,9 +46,10 @@ export default function AdminStemStudioPage() {
 
   // Tab State & Grading Workflow (Phase 4)
   const [mainTab, setMainTab] = useState<"catalog" | "grading">("catalog");
-  const [attempts, setAttempts] = useState<any[]>([]);
+  type AdminStemAttempt = StemExperimentAttempt & { resource_version?: { resource?: { title?: string } | null } | null };
+  const [attempts, setAttempts] = useState<AdminStemAttempt[]>([]);
   const [attemptsLoading, setAttemptsLoading] = useState(false);
-  const [selectedAttemptForGrading, setSelectedAttemptForGrading] = useState<any | null>(null);
+  const [selectedAttemptForGrading, setSelectedAttemptForGrading] = useState<AdminStemAttempt | null>(null);
   const [gradeScore, setGradeScore] = useState<number>(85);
   const [gradeFeedback, setGradeFeedback] = useState<string>("");
   const [gradingBusy, setGradingBusy] = useState(false);
@@ -310,8 +311,8 @@ export default function AdminStemStudioPage() {
         setSelectedAttemptForGrading(null);
         setGradeSuccessMessage("");
       }, 1500);
-    } catch (err: any) {
-      alert(err.message || "Failed to grade attempt");
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to grade attempt");
     } finally {
       setGradingBusy(false);
     }
@@ -547,7 +548,7 @@ export default function AdminStemStudioPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                    {attempts.map((att: any) => (
+                    {attempts.map((att) => (
                       <tr key={att.id} className="hover:bg-slate-50/50 dark:hover:bg-white/5 transition">
                         <td className="p-4">
                           <div className="font-bold text-slate-900 dark:text-white">
