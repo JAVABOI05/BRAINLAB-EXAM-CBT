@@ -585,7 +585,7 @@ export default function AdminStemStudioPage() {
                             type="button"
                             onClick={() => {
                               setSelectedAttemptForGrading(att);
-                              setGradeScore(att.tutor_score !== null ? att.tutor_score : 85);
+                              setGradeScore(att.tutor_score ?? 85);
                               setGradeFeedback(att.tutor_feedback || "");
                             }}
                             className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow transition"
