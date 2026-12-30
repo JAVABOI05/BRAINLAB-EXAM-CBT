@@ -139,22 +139,23 @@ export interface AwardXpResult {
 export function calculateLevelFromXp(xp: number): { level: number; name: string; nextLevelXp: number } {
   const levels = [
     { level: 1, name: "Beginner", min_xp: 0 },
-    { level: 2, name: "Junior Scholar", min_xp: 200 },
-    { level: 3, name: "Rising Scholar", min_xp: 500 },
-    { level: 4, name: "Active Candidate", min_xp: 1000 },
-    { level: 5, name: "Senior Candidate", min_xp: 2000 },
-    { level: 6, name: "Distinguished Scholar", min_xp: 4000 },
-    { level: 7, name: "Master Scholar", min_xp: 7000 },
-    { level: 8, name: "Grandmaster Scholar", min_xp: 12000 },
-    { level: 9, name: "Legendary Scholar", min_xp: 20000 },
-    { level: 10, name: "Apex Scholar", min_xp: 35000 },
+    { level: 2, name: "Learner", min_xp: 100 },
+    { level: 3, name: "Achiever", min_xp: 300 },
+    { level: 4, name: "Scholar", min_xp: 700 },
+    { level: 5, name: "Elite Scholar", min_xp: 1500 },
+    { level: 6, name: "BrainLab Legend", min_xp: 3000 },
+    { level: 7, name: "Master Scholar", min_xp: 4000 },
+    { level: 8, name: "Grand Scholar", min_xp: 5500 },
+    { level: 9, name: "Apex Scholar", min_xp: 7500 },
+    { level: 10, name: "BrainLab Luminary", min_xp: 10000 },
   ];
+  const safeXp = Math.max(0, Number.isFinite(xp) ? xp : 0);
   let current = levels[0];
-  let nextXp = 200;
+  let nextXp = levels[1].min_xp;
   for (let i = 0; i < levels.length; i++) {
-    if (xp >= levels[i].min_xp) {
+    if (safeXp >= levels[i].min_xp) {
       current = levels[i];
-      nextXp = levels[i + 1]?.min_xp || levels[i].min_xp * 2;
+      nextXp = levels[i + 1]?.min_xp ?? levels[i].min_xp;
     } else {
       break;
     }
