@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     const today = new Date().toISOString().slice(0, 10);
     const { data: existing, error: existingError } = await supabase
       .from("diagnostic_attempts")
-      .select("id, attempt_token, status")
+      .select("id, attempt_token, status, selected_subjects")
       .eq("user_id", user.id)
       .eq("attempt_date", today)
       .maybeSingle();
@@ -49,6 +49,7 @@ export async function POST(request: NextRequest) {
         ok: true,
         attempt_id: existing.id,
         attempt_token: existing.attempt_token,
+        selected_subjects: existing.selected_subjects,
         resumed: true,
       });
     }
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
       // A concurrent tab may have created today's unique attempt first.
       const { data: raced } = await supabase
         .from("diagnostic_attempts")
-        .select("id, attempt_token, status")
+.select("id, attempt_token, status, selected_subjects")
         .eq("user_id", user.id)
         .eq("attempt_date", today)
         .maybeSingle();
@@ -79,6 +80,7 @@ export async function POST(request: NextRequest) {
           ok: true,
           attempt_id: raced.id,
           attempt_token: raced.attempt_token,
+          selected_subjects: raced.selected_subjects,
           resumed: true,
         });
       }
@@ -89,6 +91,7 @@ export async function POST(request: NextRequest) {
       ok: true,
       attempt_id: created.id,
       attempt_token: created.attempt_token,
+      selected_subjects: selectedSubjects,
       resumed: false,
     });
   } catch (error) {
