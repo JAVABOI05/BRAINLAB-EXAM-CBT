@@ -16,8 +16,6 @@ export default function ArenaAccessCodesPage() {
   const [competitionId, setCompetitionId] = useState("");
   const [codes, setCodes] = useState<AccessCode[]>([]);
   const [label, setLabel] = useState("");
-  const [maxUses, setMaxUses] = useState("1");
-  const [singleUse, setSingleUse] = useState(true);
   const [expiresAt, setExpiresAt] = useState("");
   const [newCodes, setNewCodes] = useState<Array<{ assigned_participant_name: string; redeemable_code: string }>>([]);
   const [participants, setParticipants] = useState<ParticipantOption[]>([]);
