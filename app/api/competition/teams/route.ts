@@ -203,7 +203,7 @@ export async function POST(req: NextRequest) {
     }
     const founderSlugs = Array.from(new Set(submittedFounderSlugs));
     if (founderSlugs.length < 1) {
-      return NextResponse.json({ error: "Invite at least one other public Arena player as a founding member. All founders must accept before approval." }, { status: 400 });
+      return NextResponse.json({ error: "Invite at least one other registered BrainLab member as a founding member. All founders must accept before approval." }, { status: 400 });
     }
     const { data: invitedProfiles, error: invitedProfilesError } = await supabase
       .from("competition_public_profiles")
@@ -212,7 +212,7 @@ export async function POST(req: NextRequest) {
       .eq("is_available", true);
     if (invitedProfilesError) throw invitedProfilesError;
     if (!invitedProfiles || invitedProfiles.length !== founderSlugs.length) {
-      return NextResponse.json({ error: "One or more selected founding players are unavailable or have private profiles." }, { status: 400 });
+      return NextResponse.json({ error: "One or more selected BrainLab accounts are unavailable. Refresh the member list and try again." }, { status: 400 });
     }
     const founderIds = Array.from(new Set([user.id, ...invitedProfiles.map((profile) => profile.user_id)]));
     if (founderIds.length < 2) {
