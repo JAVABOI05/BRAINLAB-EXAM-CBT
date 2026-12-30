@@ -197,7 +197,7 @@ export default function StemStudioHubPage() {
                 <h2 className="mt-2 text-xl font-black text-white">{atlasResource.title}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-slate-300">{atlasResource.summary}</p>
               </div>
-              <Link href={`/classroom/stem/${atlasResource.slug}`} className="shrink-0 rounded-xl bg-cyan-500 px-5 py-3 text-xs font-black text-[#06132c] shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-300">Open resource →</Link>
+              <Link href="/classroom/stem/atlas" className="shrink-0 rounded-xl bg-cyan-500 px-5 py-3 text-xs font-black text-[#06132c] shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-300">Open resource →</Link>
             </div>
           </section>
         )}
