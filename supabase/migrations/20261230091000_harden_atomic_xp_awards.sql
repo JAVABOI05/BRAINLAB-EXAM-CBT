@@ -115,11 +115,8 @@ BEGIN
       updated_at = now()
   WHERE user_id = p_user_id;
 
-  -- Keep the legacy XP mirror synchronized while existing consumers are audited.
-  UPDATE public.user_profiles
-  SET xp = v_new_lifetime_xp
-  WHERE id = p_user_id;
-
+  -- user_gamification_profiles is the canonical XP profile. The legacy
+  -- user_profiles table is not present in the production schema.
   IF v_leveled_up AND v_reward_badge_id IS NOT NULL THEN
     INSERT INTO public.user_badge_awards (user_id, badge_id, provenance)
     VALUES (
