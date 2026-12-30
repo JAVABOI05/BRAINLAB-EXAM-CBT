@@ -63,7 +63,10 @@ async function recordExamSubmissionGamification(sessionId: string) {
     throw new Error(awardError?.message || award?.error || "Could not confirm the CBT XP award.");
   }
 
-  return award;
+  return {
+    ...award,
+    xp_earned: award.idempotent_skip ? Number(award.existing_awarded_xp) || 0 : Number(award.awarded_xp) || 0,
+  };
 }
 
 export async function POST(request: NextRequest) {
@@ -95,10 +98,11 @@ export async function POST(request: NextRequest) {
 
     if (!rpcError && rpcData && typeof rpcData === "object" && (rpcData as { ok?: boolean }).ok !== false) {
       void ensureAccessCodeMarkedUsed(sessionId);
-      const resScore = Number((rpcData as Record<string, unknown>).score) || 0;
-      const resTotal = Number((rpcData as Record<string, unknown>).total) || 400;
-      await recordExamSubmissionGamification(sessionId);
-      return NextResponse.json(rpcData);
+      const xpAward = await recordExamSubmissionGamification(sessionId);
+      return NextResponse.json({
+        ...(rpcData as Record<string, unknown>),
+        xp_awarded: Number(xpAward?.xp_earned) || 0,
+      });
     }
 
     // 2. Resiliency recovery: If the exam was already submitted (e.g. from a prior auto-save or double click)
@@ -111,11 +115,12 @@ export async function POST(request: NextRequest) {
 
     if (existingResult) {
       void ensureAccessCodeMarkedUsed(sessionId);
-      await recordExamSubmissionGamification(sessionId);
+      const xpAward = await recordExamSubmissionGamification(sessionId);
       return NextResponse.json({
         ok: true,
         finished: true,
         status: "submitted",
+        xp_awarded: Number(xpAward?.xp_earned) || 0,
         result_id: existingResult.id,
         score: existingResult.score,
         total: existingResult.total,
@@ -133,11 +138,12 @@ export async function POST(request: NextRequest) {
 
     if (sessionRow && (sessionRow.status === "submitted" || sessionRow.status === "expired")) {
       void ensureAccessCodeMarkedUsed(sessionId);
-      await recordExamSubmissionGamification(sessionId);
+      const xpAward = await recordExamSubmissionGamification(sessionId);
       return NextResponse.json({
         ok: true,
         finished: true,
         status: sessionRow.status,
+        xp_awarded: Number(xpAward?.xp_earned) || 0,
         result_id: sessionRow.id,
         score: sessionRow.score || 0,
         total: sessionRow.total || 400,
