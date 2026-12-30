@@ -99,7 +99,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             { status: 503 }
           );
         }
-        xpEarned = Number(awardResult.awarded_xp ?? awardResult.existing_awarded_xp) || 0;
+        xpEarned = awardResult.idempotent_skip
+          ? Number(awardResult.existing_awarded_xp) || 0
+          : Number(awardResult.awarded_xp) || 0;
       }
 
       return NextResponse.json({
