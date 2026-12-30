@@ -23,7 +23,10 @@ const awardRoute = read("app/api/gamification/award/route.ts");
 const examRoute = read("app/api/exam/submit/route.ts");
 const examStartRoute = read("app/api/exam/start/route.ts");
 const competitionRoute = read("app/api/competition/competitions/[id]/submit-attempt/route.ts");
+const awardCore = read("supabase/migrations/20261230091000_harden_atomic_xp_awards.sql");
 const selfPractice = read("supabase/migrations/20261230093000_atomic_self_practice_xp.sql");
+const diagnosticBank = read("app/lib/diagnosticQuestionBank.ts");
+const diagnosticPage = read("app/cbt/diagnostic/page.tsx");
 const quest = read("supabase/migrations/20261230095000_unify_quest_xp_awards.sql");
 const diagnostic = read("supabase/migrations/20261230098000_verified_diagnostic_xp.sql");
 const arenaTeam = read("supabase/migrations/20261230096000_unify_arena_team_match_xp.sql");
@@ -37,6 +40,9 @@ for (const [level, name, xp] of levels) {
   assert.ok(read("supabase/migrations/20261230090000_unified_gamification_levels.sql").includes(`(${level}, '${name}', ${xp})`), `Migration missing level ${level}`);
 }
 
+assert.match(awardCore, /ON CONFLICT \(idempotency_key\) DO NOTHING/);
+assert.match(awardCore, /FOR UPDATE/);
+assert.doesNotMatch(awardCore, /public\.user_profiles/);
 assert.match(awardRoute, /verified_award_required/);
 assert.match(awardRoute, /status:\s*410/);
 assert.match(examStartRoute, /user_id:\s*registeredUser\?\.id/);
@@ -49,6 +55,9 @@ assert.match(selfPractice, /self-practice:/);
 assert.match(quest, /award_user_xp/);
 assert.match(diagnostic, /award_user_xp/);
 assert.match(diagnostic, /incomplete_attempt/);
+assert.match(diagnosticBank, /buildDiagnosticQuestionSet/);
+assert.match(diagnosticPage, /\/api\/diagnostic\/submit/);
+assert.doesNotMatch(diagnosticPage, /awardStudentXp/);
 assert.match(arenaTeam, /award_user_xp/);
 assert.match(arenaIndividual, /award_user_xp/);
 
@@ -56,6 +65,7 @@ assert.match(leaderboardMigration, /ORDER BY ranked\.period_xp DESC, ranked\.use
 assert.match(leaderboardMigration, /ORDER BY ranked\.lifetime_xp DESC, ranked\.user_id ASC/);
 assert.match(leaderboardMigration, /interval '7 days'/);
 assert.match(leaderboardMigration, /interval '30 days'/);
+assert.match(leaderboard, /leaderboardError/);
 
 assert.doesNotMatch(gamification, /Chidinma O\.|Amina Y\.|Tobi B\.|peer-1/);
 assert.doesNotMatch(leaderboard, /Prize Pool|prize pool|\+2x XP|1-Month Premium CBT Access/);
