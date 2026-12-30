@@ -48,10 +48,6 @@ DECLARE
   v_percentage numeric;
   v_award jsonb;
   v_xp_earned integer;
-  v_profile public.user_gamification_profiles%rowtype;
-  v_today date := current_date;
-  v_streak integer := 1;
-  v_longest integer := 1;
 BEGIN
   IF p_user_id IS NULL
      OR (
@@ -141,35 +137,7 @@ BEGIN
         updated_at = now()
     WHERE id = p_attempt_id;
 
-    SELECT *
-    INTO v_profile
-    FROM public.user_gamification_profiles
-    WHERE user_id = p_user_id
-    FOR UPDATE;
 
-    IF v_profile.last_activity_date IS NULL THEN
-      v_streak := 1;
-    ELSIF v_profile.last_activity_date = v_today THEN
-      v_streak := v_profile.current_streak_days;
-    ELSIF v_profile.last_activity_date = v_today - 1 THEN
-      v_streak := v_profile.current_streak_days + 1;
-    ELSE
-      v_streak := 1;
-    END IF;
-
-    v_longest := greatest(v_streak, v_profile.longest_streak_days);
-
-    UPDATE public.user_gamification_profiles
-    SET current_streak_days = v_streak,
-        longest_streak_days = v_longest,
-        last_activity_date = v_today,
-        quizzes_completed_count = quizzes_completed_count + 1,
-        perfect_scores_count = CASE
-          WHEN v_percentage >= 100 THEN perfect_scores_count + 1
-          ELSE perfect_scores_count
-        END,
-        updated_at = now()
-    WHERE user_id = p_user_id;
   END IF;
 
   v_xp_earned := CASE
@@ -189,6 +157,8 @@ BEGIN
     'current_level', (v_award ->> 'current_level')::integer,
     'level_name', v_award ->> 'level_name',
     'leveled_up', coalesce((v_award ->> 'leveled_up')::boolean, false),
+    'streak_days', (v_award ->> 'streak_days')::integer,
+    'longest_streak', (v_award ->> 'longest_streak')::integer,
     'already_completed', v_attempt.status = 'completed'
   );
 END;
