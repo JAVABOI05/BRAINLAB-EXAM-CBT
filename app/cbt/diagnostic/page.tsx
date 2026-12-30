@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/app/lib/supabase";
 import { recordTopicAttempt, calculateExamReadiness, getTopicMasteryRecords, type ExamReadiness } from "@/app/lib/adaptiveEngine";
 import { trackEvent } from "@/app/lib/analytics";
+import { getUserGamificationProfile } from "@/app/lib/gamification";
 import { buildDiagnosticQuestionSet, type DiagnosticQuestion } from "@/app/lib/diagnosticQuestionBank";
 import {
   extractStudentProfile,
@@ -26,12 +27,16 @@ export default function BaselineDiagnosticPage() {
   const [timeLeftSec, setTimeLeftSec] = useState(900); // 15 mins
   const [submitting, setSubmitting] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [diagnosticAttempt, setDiagnosticAttempt] = useState<{ attemptId: string; attemptToken: string } | null>(null);
+  const [diagnosticAwardError, setDiagnosticAwardError] = useState<string | null>(null);
+  const diagnosticStartRef = useRef(false);
   const [resultsData, setResultsData] = useState<{
     score: number;
     total: number;
     predictedJambScore: number;
     readiness: ExamReadiness | null;
     subjectBreakdown: Record<string, { correct: number; total: number }>;
+    xpAwarded?: number;
   } | null>(null);
 
   // Load persistent candidate subjects from authenticated profile or local candidate cache
@@ -85,6 +90,44 @@ export default function BaselineDiagnosticPage() {
     };
   }, []);
 
+  // Register a server-owned attempt so the diagnostic reward cannot be created
+  // from a client-supplied amount or timestamp.
+  useEffect(() => {
+    if (!subjectsLoaded || showSubjectModal || diagnosticStartRef.current) return;
+    diagnosticStartRef.current = true;
+
+    void (async () => {
+      try {
+        const { data: authData } = await supabase.auth.getSession();
+        const accessToken = authData.session?.access_token;
+        if (!accessToken) return;
+
+        const response = await fetch("/api/diagnostic/start", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ subjects: candidateSubjects }),
+        });
+        const data = await response.json().catch(() => null);
+
+        if (response.ok && data?.ok && data.attempt_id && data.attempt_token) {
+          if (Array.isArray(data.selected_subjects) && data.selected_subjects.length === 4) {
+            setCandidateSubjects(data.selected_subjects as [string, string, string, string]);
+          }
+          setDiagnosticAttempt({ attemptId: data.attempt_id, attemptToken: data.attempt_token });
+        } else if (data?.error === "already_completed_today") {
+          setDiagnosticAwardError("Today's diagnostic XP reward has already been claimed. You can still review your baseline, but this attempt will not award XP.");
+        } else if (response.status !== 401) {
+          setDiagnosticAwardError(data?.message || "This diagnostic could not be registered for XP tracking.");
+        }
+      } catch {
+        setDiagnosticAwardError("The diagnostic XP service could not be reached. Your assessment can still be completed, but XP will not be credited.");
+      }
+    })();
+  }, [subjectsLoaded, showSubjectModal]);
+
   // Dynamically assemble 10 questions calibrated exactly to candidate's 4 persistent subjects:
   // Subject 1 (English): 2 Questions
   // Subject 2: 3 Questions
@@ -121,57 +164,99 @@ export default function BaselineDiagnosticPage() {
 
   async function handleFinish() {
     setSubmitting(true);
-    let correctCount = 0;
-    const subjectStats: Record<string, { correct: number; total: number }> = {};
+    setDiagnosticAwardError(null);
 
-    for (const q of diagnosticQuestions) {
-      if (!subjectStats[q.subject]) {
-        subjectStats[q.subject] = { correct: 0, total: 0 };
-      }
-      subjectStats[q.subject].total += 1;
+    try {
+      let correctCount = 0;
+      const subjectStats: Record<string, { correct: number; total: number }> = {};
 
-      const userChoice = answers[q.id];
-      const isCorrect = userChoice === q.correct;
-      if (isCorrect) {
-        correctCount++;
-        subjectStats[q.subject].correct += 1;
+      for (const question of diagnosticQuestions) {
+        if (!subjectStats[question.subject]) {
+          subjectStats[question.subject] = { correct: 0, total: 0 };
+        }
+        subjectStats[question.subject].total += 1;
+
+        const userChoice = answers[question.id];
+        const isCorrect = userChoice === question.correct;
+        if (isCorrect) {
+          correctCount++;
+          subjectStats[question.subject].correct += 1;
+        }
       }
-      void recordTopicAttempt(q.subject, q.category, isCorrect);
+
+      let xpAwarded = 0;
+      if (diagnosticAttempt) {
+        const { data: authData } = await supabase.auth.getSession();
+        const accessToken = authData.session?.access_token;
+        if (!accessToken) {
+          throw new Error("Your sign-in session expired. Sign in again to securely submit this diagnostic.");
+        }
+
+        const response = await fetch("/api/diagnostic/submit", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            attemptId: diagnosticAttempt.attemptId,
+            attemptToken: diagnosticAttempt.attemptToken,
+            answers,
+          }),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.ok) {
+          throw new Error(data?.message || "The server could not verify this diagnostic. Please retry.");
+        }
+        if (Number(data.score) !== correctCount || Number(data.total) !== diagnosticQuestions.length) {
+          throw new Error("The diagnostic result did not match the server-verified answer key. Please retry.");
+        }
+
+        xpAwarded = Number(data.xp_earned) || 0;
+        const { data: currentUser } = await supabase.auth.getUser();
+        if (currentUser.user) {
+          await getUserGamificationProfile(currentUser.user.id);
+        }
+      }
+
+      // Update topic mastery only after any registered attempt has been verified.
+      for (const question of diagnosticQuestions) {
+        void recordTopicAttempt(
+          question.subject,
+          question.category,
+          answers[question.id] === question.correct
+        );
+      }
+
+      const records = await getTopicMasteryRecords();
+      const readiness = calculateExamReadiness(records);
+      const ratio = correctCount / (diagnosticQuestions.length || 10);
+      const computedPrediction = Math.round(180 + ratio * 180);
+
+      setResultsData({
+        score: correctCount,
+        total: diagnosticQuestions.length,
+        predictedJambScore: computedPrediction,
+        readiness,
+        subjectBreakdown: subjectStats,
+        xpAwarded,
+      });
+
+      trackEvent("diagnostic_assessment_completed", {
+        score: correctCount,
+        total: diagnosticQuestions.length,
+        predictedScore: computedPrediction,
+        subjects: candidateSubjects,
+      });
+
+      setFinished(true);
+    } catch (error) {
+      setDiagnosticAwardError(
+        error instanceof Error ? error.message : "The diagnostic could not be verified. Please retry."
+      );
+    } finally {
+      setSubmitting(false);
     }
-
-    // Load updated topic records and readiness
-    const records = await getTopicMasteryRecords();
-    const rd = calculateExamReadiness(records);
-
-    // Baseline JAMB prediction based on diagnostic accuracy (scaled to 400 with a baseline floor)
-    const ratio = correctCount / (diagnosticQuestions.length || 10);
-    const computedPrediction = Math.round(180 + ratio * 180);
-
-    setResultsData({
-      score: correctCount,
-      total: diagnosticQuestions.length,
-      predictedJambScore: computedPrediction,
-      readiness: rd,
-      subjectBreakdown: subjectStats,
-    });
-
-    void awardStudentXp({
-      activityType: "diagnostic_complete",
-      referenceId: "diag_" + Date.now(),
-      amount: 60,
-      description: `Baseline Diagnostic Assessment (${correctCount}/${diagnosticQuestions.length} Correct)`,
-      scorePercent: Math.round((correctCount / (diagnosticQuestions.length || 10)) * 100),
-    });
-
-    trackEvent("diagnostic_assessment_completed", {
-      score: correctCount,
-      total: diagnosticQuestions.length,
-      predictedScore: computedPrediction,
-      subjects: candidateSubjects,
-    });
-
-    setFinished(true);
-    setSubmitting(false);
   }
 
   const answeredCount = Object.keys(answers).length;
