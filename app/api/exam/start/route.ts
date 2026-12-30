@@ -350,6 +350,7 @@ export async function POST(request: NextRequest) {
     const { data: sessionRow, error: sessionErr } = await supabase
       .from("exam_sessions")
       .insert({
+        user_id: registeredUser?.id || null,
         candidate_name: cleanName,
         phone: cleanPhone,
         subject: selectedSubjects.join(", "),
