@@ -104,11 +104,11 @@ BEGIN
   END IF;
 
   RETURN v_result || jsonb_build_object(
-    'xp_earned', coalesce(
-      nullif(v_award ->> 'awarded_xp', '')::integer,
-      nullif(v_award ->> 'existing_awarded_xp', '')::integer,
-      v_xp
-    ),
+    'xp_earned', CASE
+      WHEN coalesce((v_award ->> 'idempotent_skip')::boolean, false)
+        THEN coalesce((v_award ->> 'existing_awarded_xp')::integer, v_xp)
+      ELSE coalesce((v_award ->> 'awarded_xp')::integer, v_xp)
+    END,
     'lifetime_xp', (v_award ->> 'lifetime_xp')::integer,
     'current_level', (v_award ->> 'current_level')::integer,
     'level_name', v_award ->> 'level_name',
