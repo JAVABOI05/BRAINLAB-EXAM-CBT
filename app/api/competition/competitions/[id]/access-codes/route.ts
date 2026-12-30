@@ -7,7 +7,7 @@ const ADMIN_ROLES = new Set(["super_admin", "platform_admin", "competition_admin
 
 async function requireArenaAdmin(req: NextRequest) {
   const user = await getUserFromRequest(req);
-  if (!user) return { error: NextResponse.json({ error: "Unauthorized." }, { status: 401 }), user: null };
+  if (!user) return { error: NextResponse.json({ error: "Unauthorized." }, { status: 401 }), user: null, role: null };
   const role = await resolveAdminRole(user.id);
   if (!ADMIN_ROLES.has(role || "")) return { error: NextResponse.json({ error: "Arena administrator access is required." }, { status: 403 }), user: null, role };
   return { error: null, user, role };
