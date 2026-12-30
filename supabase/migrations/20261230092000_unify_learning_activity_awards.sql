@@ -19,7 +19,6 @@ DECLARE
   v_total_awarded integer := 0;
   v_idemp_key text;
   v_award_res jsonb;
-  v_new_badges text[] := '{}';
   v_already_awarded boolean := false;
 BEGIN
   IF p_user_id IS NULL
@@ -85,8 +84,7 @@ BEGIN
 
   RETURN v_award_res || jsonb_build_object(
     'already_awarded', v_already_awarded,
-    'xp_awarded', CASE WHEN v_already_awarded THEN 0 ELSE v_total_awarded END,
-    'new_badges', v_new_badges
+    'xp_awarded', CASE WHEN v_already_awarded THEN 0 ELSE v_total_awarded END
   );
 END;
 $function$;
