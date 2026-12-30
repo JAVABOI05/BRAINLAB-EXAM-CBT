@@ -162,7 +162,20 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
         const currentXp = Number(gProfile?.lifetime_xp) || 0;
         const newLifetimeXp = currentXp + totalXpEarned;
-        const newLevel = Math.max(1, Math.floor(newLifetimeXp / 250) + 1);
+        const levelRows = [
+          { level: 1, name: "Beginner", min_xp: 0 },
+          { level: 2, name: "Learner", min_xp: 100 },
+          { level: 3, name: "Achiever", min_xp: 300 },
+          { level: 4, name: "Scholar", min_xp: 700 },
+          { level: 5, name: "Elite Scholar", min_xp: 1500 },
+          { level: 6, name: "BrainLab Legend", min_xp: 3000 },
+          { level: 7, name: "Master Scholar", min_xp: 4000 },
+          { level: 8, name: "Grand Scholar", min_xp: 5500 },
+          { level: 9, name: "Apex Scholar", min_xp: 7500 },
+          { level: 10, name: "BrainLab Luminary", min_xp: 10000 },
+        ];
+        const newLevel = levelRows.filter((row) => newLifetimeXp >= row.min_xp).at(-1)?.level || 1;
+        const newLevelName = levelRows.find((row) => row.level === newLevel)?.name || "Beginner";
         const todayStr = new Date().toISOString().split("T")[0];
 
         await supabase.from("user_gamification_profiles").upsert(
@@ -170,6 +183,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
             user_id: user.id,
             lifetime_xp: newLifetimeXp,
             current_level: newLevel,
+            level_name: newLevelName,
             last_activity_date: todayStr,
             updated_at: new Date().toISOString(),
           },
