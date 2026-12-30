@@ -28,85 +28,42 @@ async function ensureAccessCodeMarkedUsed(sessionId: string) {
   }
 }
 
-async function recordExamSubmissionGamification(sessionId: string, score: number, total: number) {
-  try {
-    const supabase = getSupabaseServerClient();
-    const { data: session } = await supabase
-      .from("exam_sessions")
-      .select("candidate_name, phone")
-      .eq("id", sessionId)
-      .maybeSingle();
+async function recordExamSubmissionGamification(sessionId: string) {
+  const supabase = getSupabaseServerClient();
+  const { data: session, error: sessionError } = await supabase
+    .from("exam_sessions")
+    .select("user_id, status, score, total")
+    .eq("id", sessionId)
+    .maybeSingle();
 
-    if (!session) return;
-
-    const { data: users } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const name = String(session.candidate_name || "").trim().toLowerCase();
-    const phone = String(session.phone || "").trim().replace(/\s+/g, "");
-
-    const matchedUser = (users?.users || []).find((u) => {
-      const meta = u.user_metadata || {};
-      const uName = String(meta.full_name || meta.name || "").trim().toLowerCase();
-      const uPhone = String(meta.phone || u.phone || "").trim().replace(/\s+/g, "");
-      return (name && uName === name) || (phone && uPhone && uPhone === phone);
-    });
-
-    if (matchedUser) {
-      const pct = Math.min(100, Math.max(0, Math.round((score / (total || 400)) * 100)));
-      const earnedXp = Math.round(50 + pct * 0.75);
-      const todayStr = new Date().toISOString().split("T")[0];
-
-      const { data: currentProfile } = await supabase
-        .from("user_gamification_profiles")
-        .select("*")
-        .eq("user_id", matchedUser.id)
-        .maybeSingle();
-
-      const newLifetimeXp = (currentProfile?.lifetime_xp || 0) + earnedXp;
-      
-      const levelRows = [
-        { level: 1, name: "Beginner", min_xp: 0 },
-        { level: 2, name: "Learner", min_xp: 100 },
-        { level: 3, name: "Achiever", min_xp: 300 },
-        { level: 4, name: "Scholar", min_xp: 700 },
-        { level: 5, name: "Elite Scholar", min_xp: 1500 },
-        { level: 6, name: "BrainLab Legend", min_xp: 3000 },
-        { level: 7, name: "Master Scholar", min_xp: 4000 },
-        { level: 8, name: "Grand Scholar", min_xp: 5500 },
-        { level: 9, name: "Apex Scholar", min_xp: 7500 },
-        { level: 10, name: "BrainLab Luminary", min_xp: 10000 },
-      ];
-      const reachedLevel = levelRows.filter((row) => newLifetimeXp >= row.min_xp).slice(-1)[0] || levelRows[0];
-      const level = reachedLevel.level;
-      const levelName = reachedLevel.name;
-
-      let currentStreak = currentProfile?.current_streak_days || 1;
-      if (currentProfile?.last_activity_date && currentProfile.last_activity_date !== todayStr) {
-        const lastDate = new Date(currentProfile.last_activity_date);
-        const today = new Date(todayStr);
-        const diffDays = Math.round((today.getTime() - lastDate.getTime()) / (1000 * 3600 * 24));
-        if (diffDays === 1) currentStreak += 1;
-        else if (diffDays > 1) currentStreak = 1;
-      }
-
-      await supabase.from("user_gamification_profiles").upsert(
-        {
-          user_id: matchedUser.id,
-          lifetime_xp: newLifetimeXp,
-          current_level: level,
-          level_name: levelName,
-          current_streak_days: currentStreak,
-          longest_streak_days: Math.max(currentProfile?.longest_streak_days || 1, currentStreak),
-          last_activity_date: todayStr,
-          quizzes_completed_count: (currentProfile?.quizzes_completed_count || 0) + 1,
-          perfect_scores_count: pct >= 100 ? (currentProfile?.perfect_scores_count || 0) + 1 : (currentProfile?.perfect_scores_count || 0),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" }
-      );
-    }
-  } catch (err) {
-    console.warn("[exam/submit] Gamification update warning:", err);
+  if (sessionError) throw new Error(`Could not verify submitted CBT session: ${sessionError.message}`);
+  if (!session?.user_id) return null; // Guest and pre-binding legacy sessions do not receive account XP.
+  if (session.status !== "submitted" && session.status !== "expired") {
+    throw new Error("CBT session has not reached a verified submitted state.");
   }
+
+  const score = Number(session.score) || 0;
+  const total = Number(session.total) || 0;
+  if (total <= 0 || score < 0 || score > total) {
+    throw new Error("The stored CBT result is not valid for XP awarding.");
+  }
+
+  const percentage = Math.min(100, Math.max(0, Math.round((score / total) * 100)));
+  const earnedXp = Math.round(50 + percentage * 0.75);
+  const { data: award, error: awardError } = await supabase.rpc("award_user_xp", {
+    p_user_id: session.user_id,
+    p_amount: earnedXp,
+    p_activity_type: "exam_complete",
+    p_idempotency_key: `cbt-mock:${sessionId}`,
+    p_description: `CBT Mock Exam - Score ${score}/${total} (${percentage}%)`,
+    p_metadata: { session_id: sessionId, score, total, percentage },
+  });
+
+  if (awardError || !award?.ok) {
+    throw new Error(awardError?.message || award?.error || "Could not confirm the CBT XP award.");
+  }
+
+  return award;
 }
 
 export async function POST(request: NextRequest) {
@@ -140,7 +97,7 @@ export async function POST(request: NextRequest) {
       void ensureAccessCodeMarkedUsed(sessionId);
       const resScore = Number((rpcData as Record<string, unknown>).score) || 0;
       const resTotal = Number((rpcData as Record<string, unknown>).total) || 400;
-      void recordExamSubmissionGamification(sessionId, resScore, resTotal);
+      await recordExamSubmissionGamification(sessionId);
       return NextResponse.json(rpcData);
     }
 
@@ -154,7 +111,7 @@ export async function POST(request: NextRequest) {
 
     if (existingResult) {
       void ensureAccessCodeMarkedUsed(sessionId);
-      void recordExamSubmissionGamification(sessionId, Number(existingResult.score) || 0, Number(existingResult.total) || 400);
+      await recordExamSubmissionGamification(sessionId);
       return NextResponse.json({
         ok: true,
         finished: true,
@@ -176,7 +133,7 @@ export async function POST(request: NextRequest) {
 
     if (sessionRow && (sessionRow.status === "submitted" || sessionRow.status === "expired")) {
       void ensureAccessCodeMarkedUsed(sessionId);
-      void recordExamSubmissionGamification(sessionId, Number(sessionRow.score) || 0, Number(sessionRow.total) || 400);
+      await recordExamSubmissionGamification(sessionId);
       return NextResponse.json({
         ok: true,
         finished: true,
