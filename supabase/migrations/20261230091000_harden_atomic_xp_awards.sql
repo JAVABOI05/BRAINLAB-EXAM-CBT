@@ -47,6 +47,45 @@ BEGIN
     );
   END IF;
 
+  -- Legacy Challenge Arena server awards used a timestamp key but stored the
+  -- competition ID in metadata. Recognize those rows so a retry after cutover
+  -- cannot credit the same single-attempt competition twice.
+  IF p_activity_type = 'competition'
+     AND coalesce(p_metadata, '{}'::jsonb) ? 'competitionId' THEN
+    SELECT *
+    INTO v_existing
+    FROM public.user_xp_ledger
+    WHERE user_id = p_user_id
+      AND activity_type = 'competition'
+      AND metadata ->> 'competitionId' = p_metadata ->> 'competitionId'
+    ORDER BY created_at ASC
+    LIMIT 1;
+
+    IF FOUND THEN
+      SELECT *
+      INTO v_profile
+      FROM public.user_gamification_profiles
+      WHERE user_id = p_user_id;
+
+      RETURN jsonb_build_object(
+        'ok', true,
+        'idempotent_skip', true,
+        'awarded_xp', 0,
+        'existing_awarded_xp', v_existing.amount,
+        'lifetime_xp', coalesce(v_profile.lifetime_xp, 0),
+        'current_level', coalesce(v_profile.current_level, 1),
+        'level_name', coalesce(v_profile.level_name, 'Beginner'),
+        'streak_days', coalesce(v_profile.current_streak_days, 0),
+        'longest_streak', coalesce(v_profile.longest_streak_days, 0),
+        'quizzes_completed_count', coalesce(v_profile.quizzes_completed_count, 0),
+        'perfect_scores_count', coalesce(v_profile.perfect_scores_count, 0),
+        'competitions_won_count', coalesce(v_profile.competitions_won_count, 0),
+        'new_badges', '[]'::jsonb,
+        'leveled_up', false
+      );
+    END IF;
+  END IF;
+
   -- The unique ledger key is the concurrency gate. Only the transaction that
   -- inserts the key may increment the lifetime profile or activity metrics.
   INSERT INTO public.user_xp_ledger (
