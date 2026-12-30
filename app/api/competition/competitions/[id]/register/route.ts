@@ -35,11 +35,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     }
 
     const now = new Date();
-    const { data: registrationControls } = await supabase
+    const { data: registrationControls, error: registrationControlsError } = await supabase
       .from("competition_emergency_controls")
       .select("target_id, is_paused, maintenance_mode")
       .eq("scope", "registration")
       .in("target_id", ["all", competitionId]);
+    if (registrationControlsError && (comp.access_mode || "free") !== "paid") throw registrationControlsError;
     if (registrationControls?.some((control) => control.is_paused || control.maintenance_mode)) {
       return NextResponse.json({ error: "Arena registration is temporarily paused by Super Admin." }, { status: 423 });
     }
@@ -172,76 +173,44 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       });
     }
 
-    // Request-based access and manual approval create a pending participant record.
-    const requiresApproval = !isAdmin && (accessMode === "request" || comp.approval_mode === "manual");
-    let codeClaimed = false;
-
-    if (validatedAccessCode) {
-      let claimQuery = supabase
-        .from("competition_access_codes")
-        .update({
-          used_count: validatedAccessCode.used_count + 1,
-          redeemed_by_user_id: user.id,
-          redeemed_at: now.toISOString(),
-        })
-        .eq("id", validatedAccessCode.id)
-        .eq("used_count", validatedAccessCode.used_count)
-        .eq("is_active", true);
-      claimQuery = validatedAccessCode.assigned_user_id
-        ? claimQuery.eq("assigned_user_id", user.id)
-        : claimQuery.is("assigned_user_id", null);
-      const { data: claimedCode, error: claimError } = await claimQuery.select("id").maybeSingle();
-      if (claimError) throw claimError;
-      if (!claimedCode) {
-        return NextResponse.json({ error: "This access code was just redeemed, revoked or is assigned to another participant." }, { status: 409 });
+    // Free, code and request registration is committed atomically with
+    // competition capacity and access-code redemption under database locks.
+    const { data: registrationResult, error: registrationError } = await supabase.rpc(
+      "register_competition_participant_atomic",
+      {
+        p_competition_id: competitionId,
+        p_user_id: user.id,
+        p_display_name: displayName,
+        p_access_code_id: validatedAccessCode?.id || null,
+        p_is_admin: isAdmin,
       }
-      codeClaimed = true;
-    }
+    );
 
-    const { data: newParticipant, error: partErr } = await supabase
-      .from("competition_participants")
-      .insert({
-        competition_id: competitionId,
-        user_id: user.id,
-        display_name: displayName,
-        status: requiresApproval ? "pending_approval" : "registered",
-        score: 0,
-        raw_score: 0,
-      })
-      .select()
-      .single();
-
-    if (partErr) {
-      if (codeClaimed && validatedAccessCode) {
-        await supabase.from("competition_access_codes")
-          .update({ used_count: validatedAccessCode.used_count, redeemed_by_user_id: null, redeemed_at: null })
-          .eq("id", validatedAccessCode.id)
-          .eq("used_count", validatedAccessCode.used_count + 1);
+    if (registrationError) {
+      const message = registrationError.message || "Unable to register for competition.";
+      if (/already registered|participant limit|capacity|access code was just redeemed/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 409 });
       }
-      throw partErr;
+      if (/access code/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 403 });
+      }
+      if (/temporarily paused/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 423 });
+      }
+      if (/not accepting registrations|not opened|registration is closed|unsupported competition access/i.test(message)) {
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
+      throw registrationError;
     }
 
-    // Increment current_participants count on competition
-    try {
-      const { error: rpcErr } = await supabase.rpc("increment_competition_participants", { comp_id: competitionId });
-      if (rpcErr) throw rpcErr;
-    } catch {
-      // Fallback manual count update
-      const { count } = await supabase
-        .from("competition_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("competition_id", competitionId);
-
-      await supabase
-        .from("competitions")
-        .update({ current_participants: count || 1 })
-        .eq("id", competitionId);
-    }
+    const participant = registrationResult?.participant;
+    if (!participant) throw new Error("Registration did not return a participant record.");
+    const requiresApproval = registrationResult.requires_approval === true;
 
     return NextResponse.json({
       ok: true,
       requiresPayment: false,
-      participant: newParticipant,
+      participant,
       message: requiresApproval
         ? "Your registration request has been submitted for organiser approval."
         : "Successfully registered for competition!",
