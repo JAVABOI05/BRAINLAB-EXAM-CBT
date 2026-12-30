@@ -33,6 +33,7 @@ DECLARE
   v_perfect_increment integer := 0;
   v_competition_win_increment integer := 0;
   v_new_quiz_count integer := 0;
+  v_new_badges text[] := '{}';
 BEGIN
   IF p_user_id IS NULL
      OR p_amount IS NULL
@@ -90,6 +91,7 @@ BEGIN
       'quizzes_completed_count', coalesce(v_profile.quizzes_completed_count, 0),
       'perfect_scores_count', coalesce(v_profile.perfect_scores_count, 0),
       'competitions_won_count', coalesce(v_profile.competitions_won_count, 0),
+      'new_badges', to_jsonb(v_new_badges),
       'leveled_up', false
     );
   END IF;
@@ -185,6 +187,7 @@ BEGIN
       jsonb_build_object('event', 'level_up', 'level', v_new_level)
     )
     ON CONFLICT (user_id, badge_id) DO NOTHING;
+    v_new_badges := array_append(v_new_badges, v_reward_badge_id);
   END IF;
 
   IF v_perfect_increment > 0 THEN
@@ -195,18 +198,21 @@ BEGIN
       jsonb_build_object('event', p_activity_type, 'metadata', coalesce(p_metadata, '{}'::jsonb))
     )
     ON CONFLICT (user_id, badge_id) DO NOTHING;
+    v_new_badges := array_append(v_new_badges, 'perfect_score');
   END IF;
 
   IF v_streak >= 7 THEN
     INSERT INTO public.user_badge_awards (user_id, badge_id, provenance)
     VALUES (p_user_id, 'unstoppable', jsonb_build_object('streak_days', v_streak))
     ON CONFLICT (user_id, badge_id) DO NOTHING;
+    v_new_badges := array_append(v_new_badges, 'unstoppable');
   END IF;
 
   IF v_new_quiz_count >= 100 THEN
     INSERT INTO public.user_badge_awards (user_id, badge_id, provenance)
     VALUES (p_user_id, '100_quizzes', jsonb_build_object('total_quizzes', v_new_quiz_count))
     ON CONFLICT (user_id, badge_id) DO NOTHING;
+    v_new_badges := array_append(v_new_badges, '100_quizzes');
   END IF;
 
   RETURN jsonb_build_object(
@@ -221,6 +227,7 @@ BEGIN
     'quizzes_completed_count', v_new_quiz_count,
     'perfect_scores_count', coalesce(v_profile.perfect_scores_count, 0) + v_perfect_increment,
     'competitions_won_count', coalesce(v_profile.competitions_won_count, 0) + v_competition_win_increment,
+    'new_badges', to_jsonb(v_new_badges),
     'leveled_up', v_leveled_up
   );
 END;
