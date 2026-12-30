@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS public.diagnostic_attempts (
   selected_subjects text[] NOT NULL,
   answer_key jsonb NOT NULL,
   answers jsonb NOT NULL DEFAULT '{}'::jsonb,
+  award_idempotency_key text,
   status text NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'completed')),
   score integer,
   total integer NOT NULL DEFAULT 10,
@@ -114,8 +115,13 @@ BEGIN
   -- Older diagnostic awards used a timestamp idempotency key. Avoid
   -- crediting a second diagnostic on the same day when one of those legacy
   -- ledger entries already exists.
-  v_idempotency_key := 'diagnostic:' || p_attempt_id::text;
-  IF v_attempt.status = 'in_progress' THEN
+  IF v_attempt.status = 'completed' THEN
+    v_idempotency_key := coalesce(
+      v_attempt.award_idempotency_key,
+      'diagnostic:' || p_attempt_id::text
+    );
+  ELSE
+    v_idempotency_key := 'diagnostic:' || p_attempt_id::text;
     SELECT idempotency_key
     INTO v_idempotency_key
     FROM public.user_xp_ledger
@@ -158,6 +164,7 @@ BEGIN
         answers = coalesce(p_answers, '{}'::jsonb),
         score = v_score,
         total = v_total,
+        award_idempotency_key = v_idempotency_key,
         completed_at = now(),
         updated_at = now()
     WHERE id = p_attempt_id;
