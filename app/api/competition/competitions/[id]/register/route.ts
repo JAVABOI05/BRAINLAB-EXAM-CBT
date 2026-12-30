@@ -214,7 +214,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     if (partErr) {
       if (codeClaimed && validatedAccessCode) {
         await supabase.from("competition_access_codes")
-          .update({ used_count: validatedAccessCode.used_count })
+          .update({ used_count: validatedAccessCode.used_count, redeemed_by_user_id: null, redeemed_at: null })
           .eq("id", validatedAccessCode.id)
           .eq("used_count", validatedAccessCode.used_count + 1);
       }
