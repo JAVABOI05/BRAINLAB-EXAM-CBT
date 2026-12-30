@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { supabase } from "../lib/supabase";
+import { getUserGamificationProfile } from "../lib/gamification";
 import Image from "next/image";
 import Link from "next/link";
 import { getPublicSettings, isError, lookupResult as fetchLookup } from "../lib/examApi";
@@ -95,6 +97,11 @@ export default function ResultPage() {
         if (typeof parsedSummary.xp_awarded === "number" && parsedSummary.xp_awarded > 0) {
           setXpAwarded(Math.round(parsedSummary.xp_awarded));
         }
+        void supabase.auth.getUser().then(({ data: authData }) => {
+          if (authData.user) {
+            void getUserGamificationProfile(authData.user.id);
+          }
+        });
         let activeCandidate: Candidate = {
           name: "Verified Candidate",
           phone: "080-BrainLab",
