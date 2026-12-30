@@ -9,6 +9,7 @@ import ArenaThemeToggle from "../components/arena/ArenaThemeToggle";
 import { normalizeQuestionOptions, normalizeClientQuestion, type ClientCompetitionQuestion } from "../lib/competitionEngine";
 import { toast } from "../lib/toast";
 import { arenaApiFetch } from "../lib/arenaApiClient";
+import { getUserGamificationProfile } from "../lib/gamification";
 
 
 function ArenaTabIcon({ id, className = "w-4 h-4" }: { id: string; className?: string }) {
@@ -650,6 +651,10 @@ export default function ChallengeArenaPage() {
 
       setActiveExamResult(data);
       // The server awards XP atomically from the verified submitted attempt.
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData.user) {
+        await getUserGamificationProfile(authData.user.id);
+      }
       loadArenaData();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Error submitting exam attempt");
