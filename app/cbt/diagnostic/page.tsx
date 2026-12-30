@@ -7,7 +7,7 @@ import { supabase } from "@/app/lib/supabase";
 import { recordTopicAttempt, calculateExamReadiness, getTopicMasteryRecords, type ExamReadiness } from "@/app/lib/adaptiveEngine";
 import { trackEvent } from "@/app/lib/analytics";
 import { getUserGamificationProfile } from "@/app/lib/gamification";
-import { buildDiagnosticQuestionSet, type DiagnosticQuestion } from "@/app/lib/diagnosticQuestionBank";
+import { buildDiagnosticQuestionSet } from "@/app/lib/diagnosticQuestionBank";
 import {
   extractStudentProfile,
   DEFAULT_CANDIDATE_SUBJECTS,
@@ -126,7 +126,7 @@ export default function BaselineDiagnosticPage() {
         setDiagnosticAwardError("The diagnostic XP service could not be reached. Your assessment can still be completed, but XP will not be credited.");
       }
     })();
-  }, [subjectsLoaded, showSubjectModal]);
+  }, [subjectsLoaded, showSubjectModal, candidateSubjects]);
 
   // Dynamically assemble 10 questions calibrated exactly to candidate's 4 persistent subjects:
   // Subject 1 (English): 2 Questions
