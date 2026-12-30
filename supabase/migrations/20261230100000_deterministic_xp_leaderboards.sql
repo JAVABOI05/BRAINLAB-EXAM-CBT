@@ -132,6 +132,6 @@ $function$;
 REVOKE ALL ON FUNCTION public.get_gamification_leaderboard(text, integer)
   FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.get_gamification_leaderboard(text, integer)
-  TO authenticated, service_role;
+  TO anon, authenticated, service_role;
 
 COMMIT;
