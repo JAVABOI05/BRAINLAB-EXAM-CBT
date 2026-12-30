@@ -260,7 +260,6 @@ export async function POST(req: NextRequest) {
     }
 
     const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const slug = name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const proposedSlug = `${slug}-${Date.now().toString(36)}`;
     const recruitmentMode = ["open", "invitation_only", "closed"].includes(body.recruitment_mode)
       ? body.recruitment_mode
