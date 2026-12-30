@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/app/lib/supabaseServer";
 import {
-  CompetitionActor,
   getCompetitionActor,
   hasPermissionInScope,
   logCompetitionAuditEvent,
@@ -23,11 +22,11 @@ export async function GET(req: NextRequest) {
       "approval_mode", "allow_spectators", "spectator_mode", "spectator_questions_visible",
       "spectator_scoreboard_visible", "results_visibility", "answer_reveal_mode",
       "scoring_config", "rules", "combined_config", "main_bank_filters", "created_at",
-      "updated_at", "competition_question_banks(name, subject)",
+      "updated_at",
     ].join(", ");
     let query = supabase
       .from("competitions")
-      .select(isArenaAdmin ? "*, competition_question_banks(name, subject)" : publicCompetitionFields)
+      .select(isArenaAdmin ? "*" : publicCompetitionFields)
       .order("created_at", { ascending: false });
 
     if (status && status !== "all") query = query.eq("status", status);
@@ -48,7 +47,7 @@ export async function GET(req: NextRequest) {
     const compIds = (competitions || []).map((c) => c.id);
 
     // Aggregate dynamic participant counts
-    let countsMap: Record<string, number> = {};
+    const countsMap: Record<string, number> = {};
     if (compIds.length > 0) {
       const { data: counts, error: countsError } = await supabase
         .from("competition_participants")
@@ -64,7 +63,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Lookup current user's registration and completion status
-    let userParticipantsMap: Record<string, { status: string; score: number | null }> = {};
+    const userParticipantsMap: Record<string, { status: string; score: number | null }> = {};
     if (actor?.id && compIds.length > 0) {
       const { data: userParts, error: userPartsError } = await supabase
         .from("competition_participants")
