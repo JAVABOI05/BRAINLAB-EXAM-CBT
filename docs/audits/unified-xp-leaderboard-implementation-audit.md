@@ -104,3 +104,33 @@ Status: implementation branch opened; no application or database code changed ye
 - The only identified writes to legacy `user_profiles.xp` are compatibility mirrors in `app/lib/gamification.ts` and the Challenge Arena submission route. No consumer read of this XP field was found in the repository search. Keep it until a complete schema/consumer check confirms removal is safe; preferably update it atomically from the canonical profile if still needed.
 - The client helper currently performs an optimistic local cache update and fires endpoint, generic RPC, direct profile upsert, and compatibility mirror without awaiting or reconciling their results. It must become a server-confirmed cache refresh only, not an award authority.
 - The fallback profile initializer uses 100 XP and a default completed-quiz count of 1 when no profile/cache exists. New profiles should start at 0 XP and counters should remain 0; existing stored profiles must never be overwritten by this initialization path.
+
+
+## Implementation status on `fix/unified-xp-leaderboard`
+
+Implemented in branch source (not applied to Supabase or production):
+- Agreed ten-level ladder and level metadata recalculation without changing lifetime XP values.
+- Canonical `award_user_xp` transaction with unique-key conflict handling, profile row locking, lifetime XP increment, level recalculation and badge reward.
+- Generic verified learning activity now uses the canonical primitive and only increments counters/streaks on a newly inserted award.
+- Self-practice award is performed in the same transaction as token/owner-verified grading.
+- CBT sessions are bound to the authenticated user at launch; submission awards use the stored session owner and a stable session key.
+- Competition attempts use the canonical primitive with the verified participant attempt ID; duplicate client award was removed.
+- Individual and team Arena match finalizers now call the canonical primitive with stable match/user keys.
+- Quest reward SQL calls the canonical primitive; the application no longer falls back to separate client-side ledger/profile writes.
+- Diagnostic question bank is shared with server code; authenticated diagnostic attempts store a server-owned answer key and are awarded once after a complete verified submission.
+- The client-controlled generic award endpoint is disabled.
+- Leaderboard RPC now explicitly orders JSON aggregation with deterministic tie-breaks; period windows remain rolling 7-day and 30-day.
+- Fabricated leaderboard entries and obsolete prize/multiplier claims are removed; leaderboard errors are no longer presented as a genuine empty period.
+
+### Important limitations requiring review
+- Historical lifetime balances are intentionally untouched. Earlier read-only reconciliation found lifetime XP greater than ledger totals for many profiles, so the missing historical awards cannot safely be inferred or backfilled from the ledger alone. All-time remains based on preserved `lifetime_xp`; weekly/monthly become fully consistent for awards after this cutover, while historical period totals may omit legacy profile-only awards.
+- Historical Arena match ledger rows written before this cutover may not have been reflected in lifetime profiles. They are not replayed or backfilled automatically because doing so could double-credit users.
+- Pre-migration CBT sessions have no authenticated `user_id` binding and therefore will not receive a new account XP award on completion. New sessions are bound at launch.
+- The diagnostic reward is still the existing fixed 60 XP, but now requires a server-created attempt, all 10 answers and a minimum 30-second elapsed time; it is limited to one registered attempt per user per day.
+- The `user_profiles` table is not present in the inspected production schema, so it is deliberately not part of the canonical write transaction. `user_gamification_profiles` is the XP profile authority.
+
+### Verification gate
+- A static regression script is added to `npm run test:xp` and the repository `verify` script.
+- Full test/typecheck/build execution has not yet been confirmed. GitHub source edits are branch-only; a local clone attempt could not resolve GitHub from the execution environment.
+- No Supabase migration has been executed, no production data has been changed, and no merge or deployment has occurred.
+- Before merge: run CI/typecheck/build, inspect every SQL migration against the live schema, perform read-only pre/post XP reconciliation, and review migration order/rollback implications.
