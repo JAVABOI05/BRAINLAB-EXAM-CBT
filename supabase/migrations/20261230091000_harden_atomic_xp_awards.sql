@@ -108,7 +108,8 @@ BEGIN
       RETURN jsonb_build_object('ok', false, 'error', 'idempotency_retry_required');
     END IF;
 
-    IF v_existing.user_id IS DISTINCT FROM p_user_id THEN
+    IF v_existing.user_id IS DISTINCT FROM p_user_id
+       OR v_existing.activity_type IS DISTINCT FROM p_activity_type THEN
       RETURN jsonb_build_object('ok', false, 'error', 'idempotency_key_conflict');
     END IF;
 
