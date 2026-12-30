@@ -88,6 +88,7 @@ assert.doesNotMatch(gamification, /fetch\("\/api\/gamification\/award"/);
 assert.match(gamification, /lifetime_xp: 0/);
 assert.match(backfill, /BrainLab Luminary/);
 assert.match(backfill, /process\.argv\.includes\("--apply"\)/);
+assert.match(backfill, /ignoreDuplicates:\s*true/);
 assert.match(profileAchievements, /BrainLab Luminary/);
 
 console.log("Unified XP/leaderboard static checks passed.");
