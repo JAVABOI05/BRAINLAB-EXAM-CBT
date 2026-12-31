@@ -110,8 +110,9 @@ export async function POST(request: NextRequest) {
 
     // 3. Handle 100% discount or Free Tier directly without gateway
     if (finalAmountKobo <= 0) {
-      const periodEnd = new Date();
-      periodEnd.setDate(periodEnd.getDate() + (plan.interval === "yearly" ? 365 : 30));
+      const periodEnd = FREE_MODE
+        ? new Date("2099-12-31T23:59:59.999Z")
+        : new Date(Date.now() + (plan.interval === "yearly" ? 365 : 30) * 24 * 60 * 60 * 1000);
 
       const { data: existingSub } = await supabase
         .from("user_subscriptions")
