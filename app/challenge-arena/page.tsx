@@ -163,8 +163,8 @@ interface SpectatorMatch {
   id: string;
   match_type: string;
   status: string;
-  score_a: number;
-  score_b: number;
+  score_a: number | null;
+  score_b: number | null;
   duration_seconds: number;
   started_at: string;
   spectators_count: number;
@@ -410,6 +410,19 @@ export default function ChallengeArenaPage() {
   };
 
   // Handle Accept Challenge
+  const handleCancelChallenge = async (challengeId: string) => {
+    if (!window.confirm("Cancel this pending challenge? The opponent will no longer be able to accept it.")) return;
+    try {
+      const response = await arenaApiFetch(`/api/competition/challenges?challenge_id=${encodeURIComponent(challengeId)}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to cancel challenge.");
+      toast.success("Challenge cancelled.");
+      await loadArenaData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to cancel challenge.");
+    }
+  };
+
   const handleAcceptChallenge = async (challengeId: string, acceptingTeamId?: string) => {
     if (!currentUser) {
       router.push("/auth/signin?redirect=/challenge-arena");
@@ -1279,10 +1292,10 @@ export default function ChallengeArenaPage() {
             <div className={`p-6 rounded-3xl border shadow-xl ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
               <h3 className="text-base font-bold mb-4 flex items-center gap-2">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-500" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-                <span>Pending &amp; Recent Challenges ({challenges.filter((c) => c.status === "pending" || (c.is_outgoing && c.status === "accepted")).length})</span>
+                <span>Pending &amp; Recent Challenges ({challenges.filter((c) => c.status === "pending" || (c.is_outgoing && (c.status === "accepted" || c.status === "completed"))).length})</span>
               </h3>
 
-              {challenges.filter((c) => c.status === "pending" || (c.is_outgoing && c.status === "accepted")).length === 0 ? (
+              {challenges.filter((c) => c.status === "pending" || (c.is_outgoing && (c.status === "accepted" || c.status === "completed"))).length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-xs">
                   No open challenges currently pending. Be the first to issue a duel!
                 </div>
@@ -1315,7 +1328,9 @@ export default function ChallengeArenaPage() {
                           </p>
                         </div>
 
-                        {chal.is_outgoing && chal.status === "accepted" ? (
+                        {chal.is_outgoing && chal.status === "completed" ? (
+                          <span className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-center text-xs font-black text-emerald-500">Challenge Completed</span>
+                        ) : chal.is_outgoing && chal.status === "accepted" ? (
                           <div className="flex flex-col gap-2">
                             <span className="text-xs font-bold text-emerald-500 text-center">Challenge accepted · Match ready</span>
                             {chal.match_id ? (
@@ -1330,7 +1345,10 @@ export default function ChallengeArenaPage() {
                             )}
                           </div>
                         ) : chal.is_outgoing ? (
-                          <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
+                          <div className="flex flex-col gap-2">
+                            <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
+                            <button type="button" onClick={() => void handleCancelChallenge(chal.id)} className="w-full rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-500 hover:bg-rose-500/10">Cancel Challenge</button>
+                          </div>
                         ) : chal.challenge_type === "team" ? (
                           <button
                             disabled={!myTeamId || (myTeamRole !== "captain" && myTeamRole !== "co_captain") || submittingTeamChallenge}
