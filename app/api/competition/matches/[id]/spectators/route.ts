@@ -79,7 +79,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const supabase = getSupabaseServerClient();
     const access = await getMatchAccess(matchId, user.id, supabase);
     if (!access.match) return NextResponse.json({ error: "Match not found." }, { status: 404 });
-    if (access.match.status === "completed" || access.match.status === "cancelled") {
+    if (access.match.status !== "lobby" && access.match.status !== "in_progress") {
       return NextResponse.json({ error: "This match is no longer accepting spectator interaction." }, { status: 409 });
     }
     const role = await resolveAdminRole(user.id);
