@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseServer";
+import { getSupabaseServiceRoleClient, getUserFromRequest } from "@/app/lib/supabaseServer";
 
 export async function GET(req: NextRequest) {
   try {
@@ -9,25 +9,46 @@ export async function GET(req: NextRequest) {
     const query = (req.nextUrl.searchParams.get("q") || "").trim();
     if (query.length > 60) return NextResponse.json({ error: "Search is too long." }, { status: 400 });
 
-    const supabase = getSupabaseServerClient();
-    let profileQuery = supabase
-      .from("competition_public_profiles")
-      .select("display_name, slug, avatar_url")
-      .eq("is_available", true)
-      .neq("user_id", user.id)
-      .order("display_name", { ascending: true })
-      .limit(100);
+    // Arena discovery must not depend on an optional public-profile row. The
+    // current database has registered accounts but no competition_public_profiles
+    // rows, which made every squad search return an empty list.
+    const service = getSupabaseServiceRoleClient();
+    const [{ data: authData, error: usersError }, { data: admins, error: adminsError }] = await Promise.all([
+      service.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      service.from("admin_profiles").select("user_id"),
+    ]);
+    if (usersError) throw usersError;
+    if (adminsError) throw adminsError;
 
-    // Private Arena profiles remain discoverable to authenticated members for
-    // squad invitations; the invitation endpoint validates team membership.
-    if (query) profileQuery = profileQuery.ilike("display_name", `%${query}%`);
+    const adminIds = new Set((admins || []).map((row) => row.user_id));
+    const normalizedQuery = query.toLocaleLowerCase();
+    const players = (authData.users || [])
+      .filter((candidate) => {
+        if (candidate.id === user.id || adminIds.has(candidate.id)) return false;
+        if (!candidate.email_confirmed_at && !candidate.phone_confirmed_at) return false;
+        if (candidate.banned_until && new Date(candidate.banned_until).getTime() > Date.now()) return false;
+        const metadata = candidate.user_metadata || {};
+        const displayName = [metadata.full_name, metadata.name, metadata.preferred_name]
+          .find((value) => typeof value === "string" && value.trim().length >= 2);
+        if (!displayName) return false;
+        return !normalizedQuery || displayName.toLocaleLowerCase().includes(normalizedQuery);
+      })
+      .map((candidate) => {
+        const metadata = candidate.user_metadata || {};
+        const displayName = [metadata.full_name, metadata.name, metadata.preferred_name]
+          .find((value) => typeof value === "string" && value.trim().length >= 2) as string;
+        return {
+          display_name: displayName.trim().slice(0, 80),
+          // The stable auth UUID is used as an opaque selection key. No email
+          // address or private account metadata is returned to the browser.
+          slug: candidate.id,
+          avatar_url: typeof metadata.avatar_url === "string" ? metadata.avatar_url : null,
+        };
+      })
+      .sort((a, b) => a.display_name.localeCompare(b.display_name))
+      .slice(0, 100);
 
-    const { data, error } = await profileQuery;
-    if (error) throw error;
-    return NextResponse.json({
-      players: data || [],
-      has_more: (data || []).length === 100,
-    }, {
+    return NextResponse.json({ players, has_more: players.length === 100 }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
