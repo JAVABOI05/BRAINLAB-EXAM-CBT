@@ -13,14 +13,19 @@ export async function GET(req: NextRequest) {
     // current database has registered accounts but no competition_public_profiles
     // rows, which made every squad search return an empty list.
     const service = getSupabaseServiceRoleClient();
-    const [{ data: authData, error: usersError }, { data: admins, error: adminsError }] = await Promise.all([
+    const [{ data: authData, error: usersError }, { data: admins, error: adminsError }, { data: legacyAdmins, error: legacyAdminsError }] = await Promise.all([
       service.auth.admin.listUsers({ page: 1, perPage: 1000 }),
       service.from("admin_profiles").select("user_id"),
+      service.from("admin_users").select("id"),
     ]);
     if (usersError) throw usersError;
     if (adminsError) throw adminsError;
+    if (legacyAdminsError) throw legacyAdminsError;
 
-    const adminIds = new Set((admins || []).map((row) => row.user_id));
+    const adminIds = new Set([
+      ...(admins || []).map((row) => row.user_id),
+      ...(legacyAdmins || []).map((row) => row.id),
+    ]);
     const normalizedQuery = query.toLocaleLowerCase();
     const players = (authData.users || [])
       .filter((candidate) => {
