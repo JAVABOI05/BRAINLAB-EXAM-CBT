@@ -722,3 +722,49 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+
+/**
+ * Cancel an unaccepted challenge issued by the authenticated challenger.
+ * Completed, accepted, declined and expired challenges are immutable from the
+ * participant-facing API; historical rows are retained for match integrity.
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getUserFromRequest(req);
+    if (!user) return NextResponse.json({ error: "Sign in to cancel your challenge." }, { status: 401 });
+
+    const challengeId = req.nextUrl.searchParams.get("challenge_id");
+    if (!challengeId) return NextResponse.json({ error: "Challenge ID is required." }, { status: 400 });
+
+    const supabase = getSupabaseServerClient();
+    const { data: cancelled, error } = await supabase
+      .from("competition_challenges")
+      .update({ status: "cancelled" })
+      .eq("id", challengeId)
+      .eq("challenger_id", user.id)
+      .eq("status", "pending")
+      .select("id, status")
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!cancelled) {
+      const { data: existing, error: lookupError } = await supabase
+        .from("competition_challenges")
+        .select("status, challenger_id")
+        .eq("id", challengeId)
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!existing || existing.challenger_id !== user.id) {
+        return NextResponse.json({ error: "Challenge not found or you are not its issuer." }, { status: 404 });
+      }
+      return NextResponse.json({ error: existing.status === "pending"
+        ? "This challenge could not be cancelled. Refresh and try again."
+        : "Only pending challenges can be cancelled; accepted or completed matches are preserved." }, { status: 409 });
+    }
+
+    return NextResponse.json({ ok: true, challenge: cancelled });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to cancel challenge." }, { status: 500 });
+  }
+}
