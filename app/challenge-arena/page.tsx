@@ -161,10 +161,10 @@ interface SpectatorMatch {
   id: string;
   match_type: string;
   status: string;
-  score_a: number;
-  score_b: number;
+  score_a: number | null;
+  score_b: number | null;
   duration_seconds: number;
-  started_at: string;
+  started_at: string | null;
   spectators_count: number;
   metadata?: {
     subject?: string;
@@ -404,6 +404,24 @@ export default function ChallengeArenaPage() {
       toast.error(error instanceof Error ? error.message : "Unable to issue team challenge.");
     } finally {
       setSubmittingTeamChallenge(false);
+    }
+  };
+
+  // Handle Cancel Challenge (pending outgoing challenges only)
+  const handleCancelChallenge = async (challengeId: string) => {
+    if (!window.confirm("Cancel this pending challenge? The opponent will no longer be able to accept it.")) return;
+    try {
+      const response = await arenaApiFetch("/api/competition/challenges", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challenge_id: challengeId, action: "cancel" }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to cancel challenge.");
+      toast.success("Challenge cancelled.");
+      await loadArenaData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to cancel challenge.");
     }
   };
 
@@ -1313,8 +1331,13 @@ export default function ChallengeArenaPage() {
                               <span className="text-[11px] text-slate-500 text-center">The match lobby is being prepared. Refresh shortly.</span>
                             )}
                           </div>
+                        ) : chal.is_outgoing && chal.status === "pending" ? (
+                          <div className="flex flex-col gap-2">
+                            <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
+                            <button type="button" onClick={() => void handleCancelChallenge(chal.id)} className="w-full rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-500 hover:bg-rose-500/10">Cancel Challenge</button>
+                          </div>
                         ) : chal.is_outgoing ? (
-                          <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
+                          <span className="text-xs text-slate-400 italic text-center py-2">Challenge {chal.status}</span>
                         ) : chal.challenge_type === "team" ? (
                           <button
                             disabled={!myTeamId || (myTeamRole !== "captain" && myTeamRole !== "co_captain") || submittingTeamChallenge}
@@ -1538,7 +1561,7 @@ export default function ChallengeArenaPage() {
                     <div>
                       <div className="flex items-center justify-between mb-3">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1.5 animate-pulse">
-                          <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> LIVE
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> {m.status === "in_progress" ? "LIVE" : "WAITING"}
                         </span>
                         <span className="text-xs text-slate-400 inline-flex items-center gap-1">
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
@@ -1552,9 +1575,9 @@ export default function ChallengeArenaPage() {
                       <div className={`p-3 rounded-2xl border flex items-center justify-between text-xs font-bold ${
                         isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"
                       }`}>
-                        <span>{m.metadata?.player_a_name || "Player 1"}: {m.score_a}</span>
+                        <span>{m.metadata?.player_a_name || "Player 1"}: {m.score_a === null ? "Hidden" : m.score_a}</span>
                         <span className="text-slate-500">VS</span>
-                        <span>{m.metadata?.player_b_name || "Player 2"}: {m.score_b}</span>
+                        <span>{m.metadata?.player_b_name || "Player 2"}: {m.score_b === null ? "Hidden" : m.score_b}</span>
                       </div>
                     </div>
 

@@ -168,7 +168,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
             ? "B"
             : participant.user_id === match.participant_a_id ? "A" : "B",
         is_me: Boolean(user && participant.user_id === user.id),
-        score: canSeeScores ? participant.score : null,
+        score: canSeeScores || Boolean(user && participant.user_id === user.id) ? participant.score : null,
         profile: profilesMap[participant.user_id] || { full_name: participant.display_name || "Private player" },
       };
     });
@@ -601,6 +601,9 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
         ok: true,
         submitted: true,
         next_question_index: nextIndex,
+        score: Number(progress?.score ?? myParticipant.score ?? 0),
+        points_awarded: pointsAwarded,
+        is_correct: isCorrect,
       });
     }
 

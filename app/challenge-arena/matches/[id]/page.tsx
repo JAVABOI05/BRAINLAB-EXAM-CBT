@@ -252,6 +252,11 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
       if (!res.ok) throw new Error(data.error || "Failed to submit answer");
 
       setMyAnswers((prev) => ({ ...prev, [currentQ.id]: optKey }));
+      if (typeof data.score === "number") {
+        setParticipants((prev) => prev.map((participant) =>
+          participant.is_me ? { ...participant, score: data.score } : participant
+        ));
+      }
       const nextIdx = currentQIndex + 1;
       setCurrentQIndex(nextIdx);
       setSelectedOption(null);

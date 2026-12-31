@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseServer";
+import { getSuperAdminUserIds } from "@/app/lib/server/leaderboardExclusions";
 
 export async function GET(req: NextRequest) {
   try {
@@ -9,17 +10,21 @@ export async function GET(req: NextRequest) {
     const type = searchParams.get("type") || "all"; // 'individual' | 'teams' | 'matches' | 'all'
 
     const responseData: Record<string, unknown> = {};
+    const superAdminIds = await getSuperAdminUserIds();
 
     // 1. INDIVIDUAL LEADERBOARD
     if (type === "all" || type === "individual") {
-      const { data: individualRows, error: indErr } = await supabase
+      let individualQuery = supabase
         .from("competition_ratings")
         .select(`
           user_id, elo_rating, peak_elo, matches_played, matches_won, matches_drawn, matches_lost,
           win_streak, best_streak, tier, updated_at
         `)
-        .order("elo_rating", { ascending: false })
-        .limit(50);
+        .order("elo_rating", { ascending: false });
+      if (superAdminIds.size > 0) {
+        individualQuery = individualQuery.not("user_id", "in", `(${Array.from(superAdminIds).join(",")})`);
+      }
+      const { data: individualRows, error: indErr } = await individualQuery.limit(50);
 
       if (indErr) throw indErr;
 
@@ -56,7 +61,7 @@ export async function GET(req: NextRequest) {
       responseData.individuals = individualRanked;
 
       // Personal user rank
-      if (user) {
+      if (user && !superAdminIds.has(user.id)) {
         const myRankIndex = (individualRows || []).findIndex((row) => row.user_id === user.id);
         if (myRankIndex >= 0) {
           responseData.my_rank = individualRanked[myRankIndex];
