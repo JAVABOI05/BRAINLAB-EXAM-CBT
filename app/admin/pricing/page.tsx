@@ -210,7 +210,7 @@ export default function AdminPricingPage() {
               <div className="admin-badge">Platform Control Engine · Tiers &amp; Entitlements</div>
               <h1 className="admin-title">Subscription Plans &amp; Feature Access Control</h1>
               <p className="admin-subtitle">
-                Configure live pricing and independently govern which features each subscription tier can access (CBT limits, AI Tutor quotas, live classrooms, competitions, and solutions).
+                Configure plan details and independently govern feature access (CBT limits, AI Tutor quotas, live classrooms, competitions, and solutions).
               </p>
               {admin && (
                 <div className="admin-user-chip">
