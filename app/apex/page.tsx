@@ -148,7 +148,7 @@ export default function ApexCohortPage() {
 
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        throw new Error(data.message || data.error || "Failed to initialize enrolment checkout.");
+        throw new Error(data.message || data.error || "Unable to activate free enrolment.");
       }
 
       if (data.redirectUrl) {
@@ -159,7 +159,7 @@ export default function ApexCohortPage() {
         router.push("/classroom");
       }
     } catch (err) {
-      setEnrolError(err instanceof Error ? err.message : "Network error during checkout.");
+      setEnrolError(err instanceof Error ? err.message : "Network error during enrolment.");
       setEnrolling(false);
     }
   };
@@ -211,7 +211,7 @@ export default function ApexCohortPage() {
                 href="/cbt"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 hover:bg-slate-800 px-6 py-4 text-base font-bold text-slate-300 transition"
               >
-                <span>Explore Free CBT Practice (₦0)</span>
+                <span>Explore Free CBT Practice</span>
               </Link>
             </div>
           )}
@@ -329,7 +329,7 @@ export default function ApexCohortPage() {
               <thead className="border-b border-slate-800 bg-slate-900/80 text-xs font-black uppercase tracking-wider text-slate-400">
                 <tr>
                   <th className="py-4 px-6">Feature / Capability</th>
-                  <th className="py-4 px-6 text-emerald-400">Public (Free, ₦0)</th>
+                  <th className="py-4 px-6 text-emerald-400">Public (Free)</th>
                   <th className="py-4 px-6 text-indigo-400">{cohortConfig.active_cohort_name}</th>
                 </tr>
               </thead>
@@ -434,7 +434,6 @@ export default function ApexCohortPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
             {programmes.map((prog) => {
               const isSelected = selectedProg.id === prog.id;
-              const feeNaira = Math.round(prog.enrolment_fee_kobo / 100);
 
               return (
                 <div

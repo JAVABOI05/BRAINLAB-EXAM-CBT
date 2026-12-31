@@ -332,7 +332,7 @@ function PricingContent() {
                 <svg className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
-                <span>Free Public Access for Every Registered Learner (₦0)</span>
+                <span>Free Public Access for Every Registered Learner</span>
               </span>
             </div>
           </div>
@@ -345,7 +345,7 @@ function PricingContent() {
 
           {/* Two Access Categories Direct Grid */}
           <div className="mt-14 grid gap-8 md:grid-cols-2 max-w-4xl mx-auto items-stretch">
-            {/* 1. Public (₦0, Free) */}
+            {/* 1. Public (Free) */}
             <article className="relative flex flex-col justify-between rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 shadow-sm">
               <div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 mb-4">
@@ -357,7 +357,7 @@ function PricingContent() {
                 </p>
 
                 <div className="mt-6 flex items-baseline gap-1">
-                  <span className="text-4xl font-black tracking-tight text-slate-950 dark:text-white">₦0</span>
+                  <span className="text-4xl font-black tracking-tight text-slate-950 dark:text-white">Free</span>
                   <span className="text-xs font-bold text-slate-500 dark:text-slate-400">/ free forever</span>
                 </div>
 
@@ -565,7 +565,7 @@ function PricingContent() {
                 <div className="lg:col-span-7 space-y-4">
                   <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/70 px-3 py-1 text-xs font-mono font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 shadow-xs">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Free Forever · ₦0 Public Access</span>
+                    <span>Free Forever · Free Public Access</span>
                   </div>
 
                   <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -613,7 +613,7 @@ function PricingContent() {
                         </span>
                       </div>
                       <span className="font-mono text-[11px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-2 py-0.5 rounded">
-                        ₦0 UNLIMITED
+                        Free UNLIMITED
                       </span>
                     </div>
 
