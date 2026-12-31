@@ -879,26 +879,12 @@ export default function AccessAndCohortCentrePage() {
           {/* TAB 8: COMMERCIAL SETTINGS */}
           {activeTab === "commercial" && (
             <div className={panelClass}>
-              <h3 className="text-lg font-bold">Commercial & Billing Gateway Settings</h3>
+              <h3 className="text-lg font-bold">Free Access Mode</h3>
               <p className="text-xs text-slate-500 mt-1">
-                Paystack & BACHS subscription price plan references in Nigerian Naira (NGN).
+                BrainLab is currently operating without subscription or entry charges. Existing transaction history is retained for audit purposes; new checkout is disabled.
               </p>
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-                  <p className="text-xs font-bold text-slate-400 uppercase">Premium Study</p>
-                  <p className="text-2xl font-black mt-1">₦2,500 <span className="text-xs font-normal text-slate-500">/mo</span></p>
-                  <p className="text-xs text-slate-500 mt-1">5 daily CBT mocks, 250 AI hints</p>
-                </div>
-                <div className="border border-blue-500/50 bg-blue-50/20 dark:bg-blue-950/20 rounded-xl p-4">
-                  <p className="text-xs font-bold text-blue-600 uppercase">BrainLab Plus</p>
-                  <p className="text-2xl font-black mt-1">₦5,000 <span className="text-xs font-normal text-slate-500">/mo</span></p>
-                  <p className="text-xs text-slate-500 mt-1">Unlimited CBT mocks, 1,000 AI hints, STEM Studio 3D</p>
-                </div>
-                <div className="border border-amber-500/50 bg-amber-50/20 dark:bg-amber-950/20 rounded-xl p-4">
-                  <p className="text-xs font-bold text-amber-600 uppercase">BrainLab Apex</p>
-                  <p className="text-2xl font-black mt-1">₦15,000 <span className="text-xs font-normal text-slate-500">/term</span></p>
-                  <p className="text-xs text-slate-500 mt-1">Universal platform access, 5,000 AI hints, Arena Host</p>
-                </div>
+              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-semibold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                All student-facing platform access is free during this period. No payment is required for CBT practice, learning resources, or Competition Arena participation.
               </div>
             </div>
           )}

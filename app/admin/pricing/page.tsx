@@ -87,8 +87,8 @@ export default function AdminPricingPage() {
       id: newId,
       name: "Custom Study Tier",
       description: "Customized study & CBT access tier",
-      price_kobo: 200000,
-      price_naira: 2000,
+      price_kobo: 0,
+      price_naira: 0,
       currency: "NGN",
       interval: "monthly",
       features: ["Full CBT Practice", "AI Tutor Study Guidance"],
@@ -139,8 +139,8 @@ export default function AdminPricingPage() {
       ...editingPlan,
       name: editName.trim(),
       description: editDescription.trim(),
-      price_naira: editPriceNaira,
-      price_kobo: Math.round(editPriceNaira * 100),
+      price_naira: 0,
+      price_kobo: 0,
       interval: editInterval,
       features: featuresList,
       entitlements: editEntitlements,
@@ -151,7 +151,7 @@ export default function AdminPricingPage() {
       updatedPlan,
       { id: admin.id, email: admin.email },
       changeReason.trim() ||
-        `Admin updated tier ${updatedPlan.name} (₦${updatedPlan.price_naira.toLocaleString()} / entitlements)`
+        `Admin updated tier ${updatedPlan.name} (free-access mode / entitlements)`
     );
 
     if (success) {
@@ -244,7 +244,7 @@ export default function AdminPricingPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4 mb-6">
             <div>
               <h2 className="text-lg font-black text-slate-950">Active Subscription Tiers</h2>
-              <p className="text-xs text-slate-500">Live prices and feature access rules are enforced server-side.</p>
+              <p className="text-xs text-slate-500">All tiers are currently free. Feature access rules remain configurable; monetary charges are disabled.</p>
             </div>
             <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-900 border border-blue-200">
               {plans.length} Configured Tiers
@@ -280,9 +280,9 @@ export default function AdminPricingPage() {
 
                     <div className="mt-4 pt-3 border-t border-slate-100">
                       <span className="text-3xl font-black text-slate-900">
-                        {p.price_naira === 0 ? "Free" : `₦${p.price_naira.toLocaleString()}`}
+                        {"Free during launch"}
                       </span>
-                      {p.price_naira > 0 && <span className="text-xs text-slate-500 font-bold"> / month</span>}
+                      
                     </div>
 
                     {/* Quick Entitlement Pills */}
@@ -361,7 +361,7 @@ export default function AdminPricingPage() {
                     <th key={p.id} className="py-3 px-4 text-center">
                       <span className="block text-slate-950 font-black">{p.name}</span>
                       <span className="text-[10px] text-slate-500 font-normal">
-                        {p.price_naira === 0 ? "₦0" : `₦${p.price_naira.toLocaleString()}`}
+                        {"Free"}
                       </span>
                     </th>
                   ))}
@@ -588,19 +588,9 @@ export default function AdminPricingPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block font-bold text-slate-800 mb-1">Price in Naira (₦)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          step={50}
-                          value={editPriceNaira}
-                          onChange={(e) => setEditPriceNaira(Number(e.target.value) || 0)}
-                          required
-                          className="w-full rounded-xl border border-slate-300 p-3 font-mono font-bold text-slate-900"
-                        />
-                        <span className="text-[11px] text-slate-500">
-                          = {(editPriceNaira * 100).toLocaleString()} kobo
-                        </span>
+                        <label className="block font-bold text-slate-800 mb-1">Pricing</label>
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 font-bold text-emerald-800">Free during launch</div>
+                        <span className="text-[11px] text-slate-500">Payment collection is disabled. Historical transaction records are unchanged.</span>
                       </div>
 
                       <div>

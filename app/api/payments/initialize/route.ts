@@ -66,12 +66,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let finalAmountKobo = Number(plan.price_kobo);
+    // Temporary site-wide free mode: preserve tier entitlements, but do not charge.
+    const FREE_MODE = true;
+    let finalAmountKobo = FREE_MODE ? 0 : Number(plan.price_kobo);
     let discountKobo = 0;
     let appliedCouponId: string | null = null;
 
     // 2. Validate coupon if provided
-    if (couponCode && typeof couponCode === "string" && couponCode.trim()) {
+    if (!FREE_MODE && couponCode && typeof couponCode === "string" && couponCode.trim()) {
       let couponValid = false;
       const { data: couponRes, error: couponErr } = await supabase.rpc("validate_and_apply_coupon", {
         p_code: couponCode.trim(),
@@ -104,16 +106,6 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-    }
-
-    // Temporary BrainLab free mode: do not create transactions or initialize
-    // payment gateways for any positive-price plan. Free plans remain activatable.
-    if (finalAmountKobo > 0) {
-      return NextResponse.json({
-        ok: false,
-        error: "payments_temporarily_disabled",
-        message: "BrainLab is currently free. No payment is required; please use the available free access.",
-      }, { status: 409 });
     }
 
     // 3. Handle 100% discount or Free Tier directly without gateway

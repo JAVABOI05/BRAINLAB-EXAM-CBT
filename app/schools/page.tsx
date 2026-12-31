@@ -14,8 +14,6 @@ interface LicenseTier {
   name: string;
   minStudents: number;
   maxStudents: number;
-  termlyRatePerHead: number;
-  annualRatePerHead: number;
   badge: string;
   features: string[];
 }
@@ -25,8 +23,6 @@ const TIERS: LicenseTier[] = [
     name: "Standard Centre",
     minStudents: 30,
     maxStudents: 100,
-    termlyRatePerHead: 1500,
-    annualRatePerHead: 3200,
     badge: "Ideal for Tutorial Centres",
     features: [
       "Access to 2000-2026 JAMB & WAEC past question bank",
@@ -40,8 +36,6 @@ const TIERS: LicenseTier[] = [
     name: "Premier Academy",
     minStudents: 101,
     maxStudents: 500,
-    termlyRatePerHead: 1200,
-    annualRatePerHead: 2700,
     badge: "Most Popular for Secondary Schools",
     features: [
       "Everything in Standard Centre",
@@ -56,8 +50,6 @@ const TIERS: LicenseTier[] = [
     name: "Collegiate / Multi-Campus",
     minStudents: 501,
     maxStudents: 3000,
-    termlyRatePerHead: 950,
-    annualRatePerHead: 2100,
     badge: "Enterprise & Group of Schools",
     features: [
       "Everything in Premier Academy",
@@ -122,10 +114,6 @@ export default function SchoolsPage() {
       : studentCount <= 500
       ? TIERS[1]
       : TIERS[2];
-
-  const ratePerHead =
-    billingCycle === "termly" ? activeTier.termlyRatePerHead : activeTier.annualRatePerHead;
-  const totalCost = studentCount * ratePerHead;
 
   // Handle CSV Download
   const handleDownloadCsvTemplate = () => {
@@ -320,7 +308,7 @@ export default function SchoolsPage() {
                   >
                     Full Session (3 Terms)
                     <span className="ml-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 text-[10px] font-black text-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                      Save 25%
+                      Free Pilot
                     </span>
                   </button>
                 </div>
@@ -368,13 +356,8 @@ export default function SchoolsPage() {
                     </h3>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Effective Rate</p>
-                    <p className="text-lg font-black text-blue-700 dark:text-sky-400">
-                      ₦{ratePerHead.toLocaleString()}
-                      <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                        /candidate
-                      </span>
-                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Launch Access</p>
+                    <p className="text-lg font-black text-emerald-600 dark:text-emerald-400">FREE</p>
                   </div>
                 </div>
 
@@ -394,28 +377,17 @@ export default function SchoolsPage() {
             {/* Estimated Total Invoice Box (5 cols) */}
             <div className="rounded-2xl border-2 border-blue-600/30 bg-white p-6 shadow-xl dark:border-blue-500/40 dark:bg-[#00112b] lg:col-span-5 sm:p-8">
               <span className="text-xs font-extrabold uppercase tracking-widest text-blue-600 dark:text-sky-400">
-                Licensing Estimate
+                Free School Pilot
               </span>
 
               <h3 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
-                {billingCycle === "termly" ? "One Term Examination License" : "Annual Full-Session License"}
+                {billingCycle === "termly" ? "One-Term Free Pilot" : "Full-Session Free Pilot"}
               </h3>
 
               <div className="mt-6 rounded-xl bg-slate-50 p-5 border border-slate-200 dark:bg-slate-900/80 dark:border-slate-800">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Total Investment</p>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl font-black text-slate-950 dark:text-white">
-                    ₦{totalCost.toLocaleString()}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    ({studentCount} students × ₦{ratePerHead.toLocaleString()})
-                  </span>
-                </div>
-                {billingCycle === "annual" && (
-                  <p className="mt-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                    Includes 25% full-session institutional discount
-                  </p>
-                )}
+                <p className="text-xs text-slate-500 dark:text-slate-400">Pilot Cost</p>
+                <div className="mt-1 text-3xl sm:text-4xl font-black text-emerald-600 dark:text-emerald-400">FREE</div>
+                <p className="mt-2 text-xs font-semibold text-slate-500 dark:text-slate-400">No licence fee or payment required during the free-access period.</p>
               </div>
 
               <div className="mt-6 space-y-3 text-xs text-slate-600 dark:text-slate-300">
@@ -432,8 +404,8 @@ export default function SchoolsPage() {
                   <span className="font-bold text-slate-900 dark:text-white">Included</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span>Payment Channels:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">Bank Transfer / Bachs / Invoicing</span>
+                  <span>Access:</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">Free pilot onboarding</span>
                 </div>
               </div>
 
@@ -442,7 +414,7 @@ export default function SchoolsPage() {
                   href="#inquiry"
                   className="w-full inline-flex min-h-12 items-center justify-center rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-blue-600/30 transition-all hover:bg-blue-500 active:scale-95"
                 >
-                  Request Official Invoice &amp; Pilot
+                  Request Free School Pilot
                 </a>
                 <button
                   type="button"
