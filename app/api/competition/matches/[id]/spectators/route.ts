@@ -36,6 +36,9 @@ export async function GET(req: NextRequest, { params }: Params) {
     const supabase = getSupabaseServerClient();
     const access = await getMatchAccess(matchId, user?.id || null, supabase);
     if (!access.match) return NextResponse.json({ error: "Match not found." }, { status: 404 });
+    if (access.match.status !== "lobby" && access.match.status !== "in_progress") {
+      return NextResponse.json({ error: "Spectator interaction is available only while a match is live or waiting." }, { status: 410 });
+    }
 
     const role = user ? await resolveAdminRole(user.id) : null;
     const isModerator = MODERATOR_ROLES.has(role || "");
@@ -81,7 +84,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
     const role = await resolveAdminRole(user.id);
     const isModerator = MODERATOR_ROLES.has(role || "");
-    const canSpectate = access.competition?.visibility === "public" && access.competition?.allow_spectators === true;
+    const canSpectate = (access.competition?.visibility === "public" && access.competition?.allow_spectators === true) || (!access.match.competition_id && access.match.match_type !== "team_vs_team");
     if (!access.isParticipant && !isModerator && !canSpectate) {
       return NextResponse.json({ error: "You are not authorised to interact with this match." }, { status: 403 });
     }
@@ -93,9 +96,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!isModerator && messageType === "chat" && spectatorMode !== "moderated_chat") {
       return NextResponse.json({ error: "Chat is disabled. Reactions may still be available." }, { status: 403 });
     }
-    const { data: profile } = await supabase.from("user_profiles")
-      .select("full_name, username").eq("id", user.id).maybeSingle();
-    const displayName = profile?.full_name || profile?.username || "Arena Contender";
+    const metadata = user.user_metadata || {};
+    const displayName = [metadata.full_name, metadata.name, metadata.preferred_name]
+      .find((value) => typeof value === "string" && value.trim().length >= 2)?.trim().slice(0, 80)
+      || "Arena Contender";
 
     const { data, error } = await supabase.from("competition_spectator_messages")
       .insert({
