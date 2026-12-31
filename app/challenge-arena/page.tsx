@@ -166,7 +166,7 @@ interface SpectatorMatch {
   score_a: number | null;
   score_b: number | null;
   duration_seconds: number;
-  started_at: string;
+  started_at: string | null;
   spectators_count: number;
   metadata?: {
     subject?: string;
@@ -1572,7 +1572,7 @@ export default function ChallengeArenaPage() {
                     <div>
                       <div className="flex items-center justify-between mb-3">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1.5 animate-pulse">
-                          <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> LIVE
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> {m.status === "in_progress" ? "LIVE" : "WAITING"}
                         </span>
                         <span className="text-xs text-slate-400 inline-flex items-center gap-1">
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
