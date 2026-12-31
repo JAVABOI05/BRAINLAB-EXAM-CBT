@@ -641,6 +641,7 @@ export async function PATCH(req: NextRequest) {
         passage_id?: string | null;
         passage_title?: string | null;
         passage_text?: string | null;
+        explanation?: string | null;
         marks: number;
       }> = [];
 

@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
     const supabase = getSupabaseServerClient();
     const { data: match, error: matchError } = await supabase
       .from("competition_matches")
-      .select("id, status, competition_id")
+      .select("id, status, competition_id, match_type")
       .eq("id", match_id)
       .maybeSingle();
     if (matchError) throw matchError;
