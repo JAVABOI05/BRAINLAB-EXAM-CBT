@@ -205,7 +205,7 @@ export async function POST(req: NextRequest) {
     if (founderSlugs.length < 1) {
       return NextResponse.json({ error: "Invite at least one other registered BrainLab member as a founding member. All founders must accept before approval." }, { status: 400 });
     }
-    const founderIdsRequested = Array.from(new Set(founderSlugs));
+    const founderIdsRequested: string[] = Array.from(new Set<string>(founderSlugs));
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (founderIdsRequested.some((id) => !uuidPattern.test(id))) {
       return NextResponse.json({ error: "One or more selected BrainLab accounts are invalid. Refresh the member list and try again." }, { status: 400 });
