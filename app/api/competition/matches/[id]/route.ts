@@ -134,8 +134,10 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
         .from("competition_public_profiles")
         .select("user_id, display_name, avatar_url, visibility")
         .in("user_id", userIds)
-        .eq("visibility", "public");
-      if (user) profileQuery = profileQuery.or(`visibility.eq.public,user_id.eq.${user.id}`);
+        ;
+      // Participants and moderators can identify both players in their match.
+      // Public spectators are limited to profiles that opted into public display.
+      if (isSpectator) profileQuery = profileQuery.eq("visibility", "public");
       const { data: profiles } = await profileQuery;
 
       if (profiles) {
