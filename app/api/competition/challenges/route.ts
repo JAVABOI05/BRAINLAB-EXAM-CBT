@@ -667,8 +667,7 @@ export async function PATCH(req: NextRequest) {
       const { data: publicProfiles } = await supabase
         .from("competition_public_profiles")
         .select("user_id, display_name")
-        .in("user_id", [challenge.challenger_id, acceptingUserId])
-        .eq("visibility", "public");
+        .in("user_id", [challenge.challenger_id, acceptingUserId]);
       const publicName = (id: string) => publicProfiles?.find((profile) => profile.user_id === id)?.display_name || "Private player";
       const challengerName = publicName(challenge.challenger_id);
       const acceptingName = publicName(acceptingUserId);
