@@ -78,7 +78,7 @@ export default function ArenaSpectatorChat({ matchId }: { matchId: string }) {
 
   return (
     <section className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0d172e] p-5 space-y-4">
-      <div className="flex items-center justify-between gap-3"><div><h2 className="font-black text-lg">Live Arena Reactions</h2><p className="text-xs text-slate-500 dark:text-slate-400">{mode === "moderated_chat" ? "Moderated spectator chat is enabled." : mode === "reactions" ? "Quick reactions are enabled." : "This match is view-only for spectators."}</p></div><span className="rounded-full bg-blue-100 dark:bg-blue-950 px-3 py-1 text-xs font-bold text-blue-700 dark:text-blue-300">{messages.length} messages</span></div>
+      <div className="flex items-center justify-between gap-3"><div><h2 className="font-black text-lg">Live Arena Reactions</h2><p className="text-xs text-slate-500 dark:text-slate-400">{mode === "moderated_chat" ? "React to the match or leave a moderated comment for the live audience." : mode === "reactions" ? "Quick reactions are visible to the live audience." : "This match is view-only for spectators."}</p></div><span className="rounded-full bg-blue-100 dark:bg-blue-950 px-3 py-1 text-xs font-bold text-blue-700 dark:text-blue-300">{messages.length} messages</span></div>
       {error && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{error}</p>}
       <div className="max-h-64 space-y-2 overflow-y-auto rounded-2xl bg-slate-50 dark:bg-slate-900 p-3">
         {messages.length === 0 && <p className="py-5 text-center text-sm text-slate-500">No reactions or messages yet.</p>}
@@ -87,8 +87,8 @@ export default function ArenaSpectatorChat({ matchId }: { matchId: string }) {
           {canModerate && <button onClick={() => hideMessage(item.id)} className="shrink-0 text-xs font-bold text-rose-600">Hide</button>}
         </div>)}
       </div>
-      {mode === "reactions" && <div className="flex flex-wrap gap-2">{REACTIONS.map(reaction => <button key={reaction} disabled={busy || !token} onClick={event => send(event, reaction, "reaction")} className="rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-lg disabled:opacity-40">{reaction}</button>)}</div>}
-      {mode === "moderated_chat" && <form onSubmit={event => send(event)} className="flex gap-2"><input value={message} onChange={event => setMessage(event.target.value)} maxLength={400} placeholder="Write a respectful message…" className="min-w-0 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" /><button disabled={busy || !token || !message.trim()} className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40">{busy ? "Sending…" : "Send"}</button></form>}
+      {(mode === "reactions" || mode === "moderated_chat") && <div className="flex flex-wrap gap-2">{REACTIONS.map(reaction => <button key={reaction} disabled={busy || !token} onClick={event => send(event, reaction, "reaction")} className="rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-lg disabled:opacity-40">{reaction}</button>)}</div>}
+      {mode === "moderated_chat" && <form onSubmit={event => send(event)} className="space-y-2"><p className="text-[11px] text-slate-500 dark:text-slate-400">Comments are shared with everyone watching this live match, not sent privately to either player.</p><div className="flex gap-2"><input value={message} onChange={event => setMessage(event.target.value)} maxLength={400} placeholder="Comment to the live audience…" className="min-w-0 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" /><button disabled={busy || !token || !message.trim()} className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40">{busy ? "Sending…" : "Send"}</button></div></form>}
     </section>
   );
 }

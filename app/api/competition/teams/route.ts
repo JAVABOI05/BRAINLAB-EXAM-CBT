@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseServer";
+import { getSupabaseServerClient, getSupabaseServiceRoleClient, getUserFromRequest } from "@/app/lib/supabaseServer";
 
 export async function GET(req: NextRequest) {
   try {
@@ -201,20 +201,36 @@ export async function POST(req: NextRequest) {
     if (submittedFounderSlugs.length > 9) {
       return NextResponse.json({ error: "A team request may include at most nine invited founders plus the requester." }, { status: 400 });
     }
-    const founderSlugs = Array.from(new Set(submittedFounderSlugs));
+    const founderSlugs: string[] = Array.from(new Set<string>(submittedFounderSlugs));
     if (founderSlugs.length < 1) {
       return NextResponse.json({ error: "Invite at least one other registered BrainLab member as a founding member. All founders must accept before approval." }, { status: 400 });
     }
-    const { data: invitedProfiles, error: invitedProfilesError } = await supabase
-      .from("competition_public_profiles")
-      .select("user_id, slug")
-      .in("slug", founderSlugs)
-      .eq("is_available", true);
-    if (invitedProfilesError) throw invitedProfilesError;
-    if (!invitedProfiles || invitedProfiles.length !== founderSlugs.length) {
-      return NextResponse.json({ error: "One or more selected BrainLab accounts are unavailable. Refresh the member list and try again." }, { status: 400 });
+    const founderIdsRequested: string[] = Array.from(new Set<string>(founderSlugs));
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (founderIdsRequested.some((id) => !uuidPattern.test(id))) {
+      return NextResponse.json({ error: "One or more selected BrainLab accounts are invalid. Refresh the member list and try again." }, { status: 400 });
     }
-    const founderIds = Array.from(new Set([user.id, ...invitedProfiles.map((profile) => profile.user_id)]));
+    const service = getSupabaseServiceRoleClient();
+    const [{ data: admins, error: adminsError }, { data: legacyAdmins, error: legacyAdminsError }, verifiedUsers] = await Promise.all([
+      service.from("admin_profiles").select("user_id"),
+      service.from("admin_users").select("id"),
+      Promise.all(founderIdsRequested.map((id: string) => service.auth.admin.getUserById(id))),
+    ]);
+    if (adminsError) throw adminsError;
+    if (legacyAdminsError) throw legacyAdminsError;
+    const adminIds = new Set([
+      ...(admins || []).map((row) => row.user_id),
+      ...(legacyAdmins || []).map((row) => row.id),
+    ]);
+    const invitedUsers = verifiedUsers.map((result) => result.data.user).filter((candidate) =>
+      candidate && (candidate.email_confirmed_at || candidate.phone_confirmed_at) &&
+      !(candidate.banned_until && new Date(candidate.banned_until).getTime() > Date.now()) &&
+      !adminIds.has(candidate.id)
+    );
+    if (invitedUsers.length !== founderIdsRequested.length) {
+      return NextResponse.json({ error: "One or more selected BrainLab accounts are unavailable or not eligible for squad formation. Refresh the member list and try again." }, { status: 400 });
+    }
+    const founderIds = Array.from(new Set([user.id, ...invitedUsers.map((candidate) => candidate!.id)]));
     if (founderIds.length < 2) {
       return NextResponse.json({ error: "Invite at least one other player. A permanent team requires at least two consenting founders." }, { status: 400 });
     }

@@ -659,13 +659,13 @@ export default function AssessmentRunnerPage() {
                 </div>
               )}
               {isFocusBlurred && antiTabCountdown !== null && (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-[#071a38]/95 px-6 text-center text-white backdrop-blur-2xl">
+                <div role="alertdialog" aria-modal="true" aria-live="assertive" aria-atomic="true" aria-labelledby="assessment-tab-switch-title" className="fixed inset-0 z-[110] flex items-center justify-center bg-[#071a38]/95 px-6 text-center text-white backdrop-blur-2xl">
                   <div className="max-w-md">
-                    <p className="text-xs font-black uppercase tracking-[.24em] text-rose-200">Assessment paused</p>
-                    <h2 className="mt-4 text-2xl font-black">Return to your assessment</h2>
-                    <p className="mt-3 text-sm leading-6 text-white/75">Leaving this assessment has been detected. Return now before the submission countdown expires.</p>
-                    <div className="mt-5 text-7xl font-black tabular-nums">{antiTabCountdown}</div>
-                    <p className="mt-2 text-xs font-bold text-white/65">Your answers will be submitted automatically at zero.</p>
+                    <p className="text-xs font-black uppercase tracking-[.24em] text-rose-200">Tab switch detected · Assessment paused</p>
+                    <h2 id="assessment-tab-switch-title" className="mt-4 text-2xl font-black">Return to your assessment</h2>
+                    <p className="mt-3 text-sm leading-6 text-white/75">You left the assessment tab or window. Return immediately to continue before the countdown expires.</p>
+                    <div className="mt-5 text-7xl font-black tabular-nums" aria-label={`Automatic submission in ${antiTabCountdown} seconds`}>{antiTabCountdown}</div>
+                    <p className="mt-2 text-xs font-bold text-white/65">seconds remaining · Your answers will be submitted automatically at zero.</p>
                   </div>
                 </div>
               )}
