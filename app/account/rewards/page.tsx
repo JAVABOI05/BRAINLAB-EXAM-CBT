@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 
 interface Campaign {
@@ -29,7 +28,6 @@ export default function StudentRewardsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [redemptions, setRedemptions] = useState<UserRedemption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const loadRewards = useCallback(async () => {
     // 1. Fetch available public campaigns
@@ -62,14 +60,6 @@ export default function StudentRewardsPage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadRewards]);
-
-  function copyToClipboard(code: string) {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(code);
-      setCopiedCode(code);
-      setTimeout(() => setCopiedCode(null), 2500);
-    }
-  }
 
   return (
     <div className="public-surface flex min-h-screen flex-col bg-slate-50 text-slate-900">
