@@ -151,9 +151,10 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
 
     // Apply result visibility before returning participant scores.
     const resultsVisibility = String(competition?.results_visibility || match.metadata?.results_visibility || "after_completion");
+    const isStandaloneDuel = !match.competition_id && match.match_type !== "team_vs_team";
     const canSeeScores = isAdmin || (isSpectator
-      ? competition?.spectator_scoreboard_visible === true &&
-        (resultsVisibility === "public" || (resultsVisibility === "after_completion" && match.status === "completed"))
+      ? (isStandaloneDuel || competition?.spectator_scoreboard_visible === true) &&
+        (isStandaloneDuel || resultsVisibility === "public" || (resultsVisibility === "after_completion" && match.status === "completed"))
       : resultsVisibility === "public" ||
         (isParticipant && resultsVisibility === "participants") ||
         (isParticipant && resultsVisibility === "after_completion" && match.status === "completed"));
