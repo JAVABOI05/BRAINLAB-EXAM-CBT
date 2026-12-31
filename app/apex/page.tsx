@@ -85,6 +85,7 @@ export default function ApexCohortPage() {
             .eq("user_id", currentUser.id)
             .eq("status", "active")
             .in("plan_id", ["plus", "apex", "apex_cohort"])
+            .limit(1)
             .maybeSingle();
 
           if ((enrolments && enrolments.length > 0) || activeSubscription) {
