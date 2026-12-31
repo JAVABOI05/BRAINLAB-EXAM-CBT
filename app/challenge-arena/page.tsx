@@ -1586,9 +1586,9 @@ export default function ChallengeArenaPage() {
                       <div className={`p-3 rounded-2xl border flex items-center justify-between text-xs font-bold ${
                         isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"
                       }`}>
-                        <span>{m.metadata?.player_a_name || "Player 1"}: {m.score_a}</span>
+                        <span>{m.metadata?.player_a_name || "Player A"}: {m.score_a === null ? "Hidden" : m.score_a}</span>
                         <span className="text-slate-500">VS</span>
-                        <span>{m.metadata?.player_b_name || "Player 2"}: {m.score_b}</span>
+                        <span>{m.metadata?.player_b_name || "Player B"}: {m.score_b === null ? "Hidden" : m.score_b}</span>
                       </div>
                     </div>
 
