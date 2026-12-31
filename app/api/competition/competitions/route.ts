@@ -155,7 +155,6 @@ export async function POST(req: NextRequest) {
       start_time,
       end_time,
       access_mode = "free",
-      entry_fee_kobo = 0,
       approval_mode = "automatic",
       registration_opens_at = null,
       registration_closes_at = null,

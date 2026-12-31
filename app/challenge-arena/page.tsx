@@ -1157,11 +1157,7 @@ export default function ChallengeArenaPage() {
                           disabled={registeringCompId === comp.id}
                           className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider transition shadow-lg shadow-blue-600/20 active:scale-95"
                         >
-                          {registeringCompId === comp.id
-                            ? "Processing..."
-                            : isFree
-                            ? "Register Free Now"
-                            : `Pay ₦${entryFee.toLocaleString()} (BACHS) & Enter`}
+                          {registeringCompId === comp.id ? "Processing..." : "Register Free Now"}
                         </button>
                       )}
                     </div>

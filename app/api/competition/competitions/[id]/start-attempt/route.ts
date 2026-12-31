@@ -234,7 +234,7 @@ export async function POST(
       );
     }
 
-    // Paid, access-code, request-only and manually approved competitions must
+    // Access-code, request-only and manually approved competitions must
     // have a successful registration before an attempt can be created. Public
     // free-entry competitions retain their guest-friendly direct-start flow.
     const accessMode = comp.access_mode === "paid" ? "free" : (comp.access_mode || "free");
