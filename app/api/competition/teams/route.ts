@@ -211,12 +211,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "One or more selected BrainLab accounts are invalid. Refresh the member list and try again." }, { status: 400 });
     }
     const service = getSupabaseServiceRoleClient();
-    const [{ data: admins, error: adminsError }, verifiedUsers] = await Promise.all([
+    const [{ data: admins, error: adminsError }, { data: legacyAdmins, error: legacyAdminsError }, verifiedUsers] = await Promise.all([
       service.from("admin_profiles").select("user_id"),
+      service.from("admin_users").select("id"),
       Promise.all(founderIdsRequested.map((id) => service.auth.admin.getUserById(id))),
     ]);
     if (adminsError) throw adminsError;
-    const adminIds = new Set((admins || []).map((row) => row.user_id));
+    if (legacyAdminsError) throw legacyAdminsError;
+    const adminIds = new Set([
+      ...(admins || []).map((row) => row.user_id),
+      ...(legacyAdmins || []).map((row) => row.id),
+    ]);
     const invitedUsers = verifiedUsers.map((result) => result.data.user).filter((candidate) =>
       candidate && (candidate.email_confirmed_at || candidate.phone_confirmed_at) &&
       !(candidate.banned_until && new Date(candidate.banned_until).getTime() > Date.now()) &&
