@@ -6,6 +6,8 @@ export async function GET(req: NextRequest) {
   try {
     const user = await getUserFromRequest(req);
     const supabase = getSupabaseServerClient();
+    const { error: archiveError } = await supabase.rpc("archive_completed_competition_matches");
+    if (archiveError) throw archiveError;
     const searchParams = req.nextUrl.searchParams;
     const filter = searchParams.get("filter") || "all"; // 'open', 'incoming', 'outgoing', 'my'
 
@@ -13,7 +15,7 @@ export async function GET(req: NextRequest) {
       .from("competition_challenges")
       .select(`
         *,
-        match:competition_matches(id, status, score_a, score_b, winner_id)
+        match:competition_matches(id, status, score_a, score_b, winner_id, archived_at)
       `)
       .order("created_at", { ascending: false })
       .limit(50);
@@ -51,8 +53,9 @@ export async function GET(req: NextRequest) {
     const { data: challenges, error } = await query;
     if (error) throw error;
 
+    const visibleChallenges = (challenges || []).filter((challenge) => !challenge.match?.archived_at);
     const teamIds = new Set<string>();
-    challenges?.forEach((item) => {
+    visibleChallenges.forEach((item) => {
       if (item.challenger_team_id) teamIds.add(item.challenger_team_id);
       if (item.challenged_team_id) teamIds.add(item.challenged_team_id);
     });
@@ -63,7 +66,7 @@ export async function GET(req: NextRequest) {
 
     // Fetch user profiles for challenger and challenged display names
     const userIds = new Set<string>();
-    challenges?.forEach((c) => {
+    visibleChallenges.forEach((c) => {
       if (c.challenger_id) userIds.add(c.challenger_id);
       if (c.challenged_id) userIds.add(c.challenged_id);
     });
@@ -82,7 +85,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const enriched = (challenges || []).map((challenge) => {
+    const enriched = visibleChallenges.map((challenge) => {
       const isOutgoing = Boolean(user && challenge.challenger_id === user.id);
       const challengerProfile = profilesMap[challenge.challenger_id];
       const challengedProfile = challenge.challenged_id ? profilesMap[challenge.challenged_id] : null;
