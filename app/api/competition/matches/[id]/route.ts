@@ -93,7 +93,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
             score_a, score_b, winner_id, winner_team_id,
             duration_seconds, started_at, ended_at, paused_at,
             remaining_seconds_at_pause, spectator_delay_seconds,
-            questions_snapshot, metadata, created_at
+            questions_snapshot, answer_keys_snapshot, metadata, created_at
           `)
           .eq("id", matchId)
           .single();
@@ -115,7 +115,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
           score_a, score_b, winner_id, winner_team_id,
           duration_seconds, started_at, ended_at, paused_at,
           remaining_seconds_at_pause, spectator_delay_seconds,
-          questions_snapshot, metadata, created_at
+          questions_snapshot, answer_keys_snapshot, metadata, created_at
         `)
         .eq("id", matchId)
         .single();
@@ -133,8 +133,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
       let profileQuery = supabase
         .from("competition_public_profiles")
         .select("user_id, display_name, avatar_url, visibility")
-        .in("user_id", userIds)
-        ;
+        .in("user_id", userIds);
       // Participants and moderators can identify both players in their match.
       // Public spectators are limited to profiles that opted into public display.
       if (isSpectator) profileQuery = profileQuery.eq("visibility", "public");
