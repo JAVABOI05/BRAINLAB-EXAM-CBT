@@ -131,7 +131,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
     const userIds = participants?.map((p) => p.user_id) || [];
     let profilesMap: Record<string, { full_name?: string; username?: string; avatar_url?: string }> = {};
     if (userIds.length > 0) {
-      let profileQuery = supabase
+      const profileQuery = supabase
         .from("competition_public_profiles")
         .select("user_id, display_name, avatar_url, visibility")
         .in("user_id", userIds);
