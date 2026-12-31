@@ -99,6 +99,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
   const [match, setMatch] = useState<MatchState | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myAnswers, setMyAnswers] = useState<Record<string, string>>({});
+  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
 
   // Active game play state
   const [currentQIndex, setCurrentQIndex] = useState(0);
@@ -175,6 +176,35 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
     }, 10000);
     return () => clearInterval(hb);
   }, [matchId, isSpectator]);
+
+  // Record tab/app switching while a player is actively competing. The server
+  // counts violations and applies the configured match threshold.
+  useEffect(() => {
+    if (!matchId || isSpectator || match?.status !== "in_progress") return;
+    const onVisibilityChange = async () => {
+      if (document.visibilityState !== "hidden") return;
+      try {
+        const response = await arenaApiFetch(`/api/competition/matches/${matchId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "security_event", event_type: "tab_hidden" }),
+          keepalive: true,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Unable to record focus violation.");
+        if (data.auto_submitted) {
+          setSecurityNotice("The match was automatically submitted after repeated tab switches.");
+          await fetchMatch();
+        } else {
+          setSecurityNotice(`Focus warning: ${data.violation_count} of ${data.violation_limit} permitted tab switches recorded.`);
+        }
+      } catch {
+        setSecurityNotice("A focus change was detected, but its security event could not be confirmed. Stay on the match screen.");
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [matchId, isSpectator, match?.status, fetchMatch]);
 
   // Handle Ready Up
   const handleToggleReady = async () => {
