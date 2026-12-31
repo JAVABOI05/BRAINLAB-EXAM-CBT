@@ -36,6 +36,8 @@ interface QuestionSnapshot {
   passage_title?: string | null;
   passage_text?: string | null;
   marks: number;
+  correct_answer?: string;
+  explanation?: string | null;
 }
 
 interface Participant {
@@ -63,8 +65,8 @@ interface MatchState {
   winner_team_is_mine?: boolean;
   winner_team_id?: string | null;
   has_winner: boolean;
-  score_a: number;
-  score_b: number;
+  score_a: number | null;
+  score_b: number | null;
   duration_seconds: number;
   remaining_seconds: number;
   started_at: string | null;
@@ -639,6 +641,34 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
                   <span className="flex items-center gap-1.5 text-blue-400"><span>⚡</span> Rating Updated</span>
                 )}
               </div>}
+
+              {!isSpectator && match.questions_snapshot?.some((question) => question.correct_answer) && (
+                <section className={`mb-6 rounded-2xl border p-4 text-left ${isDark ? "border-slate-700 bg-[#0B1536]" : "border-slate-200 bg-slate-50"}`}>
+                  <h3 className="mb-3 text-sm font-black">Match Corrections</h3>
+                  <p className="mb-4 text-xs text-slate-400">Review your submitted answers against the verified answer key.</p>
+                  <div className="space-y-3">
+                    {match.questions_snapshot.map((question, index) => {
+                      const selected = myAnswers[question.id];
+                      const correct = String(question.correct_answer || "").toUpperCase();
+                      const optionText = (key: string) => ({
+                        A: question.option_a, B: question.option_b, C: question.option_c,
+                        D: question.option_d, E: question.option_e || "",
+                      }[key] || "");
+                      const isCorrect = selected === correct;
+                      return (
+                        <article key={question.id} className="rounded-xl border border-slate-700/40 p-3">
+                          <p className="text-xs font-bold">Question {index + 1}. {question.question}</p>
+                          <div className="mt-2 grid gap-1 text-xs">
+                            <p className={isCorrect ? "text-emerald-500" : "text-rose-500"}>Your answer: {selected ? `${selected}. ${optionText(selected)}` : "Not answered"}</p>
+                            <p className="font-bold text-emerald-500">Correct answer: {correct}. {optionText(correct)}</p>
+                          </div>
+                          {question.explanation && <p className="mt-2 border-t border-slate-700/30 pt-2 text-xs leading-relaxed text-slate-400">{question.explanation}</p>}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
 
               {/* ACTION BUTTONS */}
               <div className="flex flex-col sm:flex-row gap-3">
