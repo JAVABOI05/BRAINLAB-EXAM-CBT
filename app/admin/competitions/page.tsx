@@ -145,8 +145,7 @@ export default function CompetitionArenaAdminPage() {
   const [newCompDuration, setNewCompDuration] = useState(300);
   const [newComp1v1Identical, setNewComp1v1Identical] = useState(false);
   const [newCompVisibility, setNewCompVisibility] = useState("public");
-  const [newCompAccessMode, setNewCompAccessMode] = useState<"free" | "code" | "request" | "paid">("free");
-  const [newCompEntryFeeNaira, setNewCompEntryFeeNaira] = useState("0");
+  const [newCompAccessMode, setNewCompAccessMode] = useState<"free" | "code" | "request">("free");
   const [newCompApprovalMode, setNewCompApprovalMode] = useState<"automatic" | "manual">("automatic");
   const [newCompRegistrationOpen, setNewCompRegistrationOpen] = useState("");
   const [newCompRegistrationClose, setNewCompRegistrationClose] = useState("");
@@ -443,7 +442,6 @@ export default function CompetitionArenaAdminPage() {
           question_bank_id: newCompSourceMode !== "main_bank" ? newCompBankId : null,
           visibility: newCompVisibility,
           access_mode: newCompAccessMode,
-          entry_fee_kobo: newCompAccessMode === "paid" ? Math.round((Number(newCompEntryFeeNaira) || 0) * 100) : 0,
           approval_mode: newCompApprovalMode,
           registration_opens_at: newCompRegistrationOpen || null,
           registration_closes_at: newCompRegistrationClose || null,
@@ -1772,7 +1770,7 @@ export default function CompetitionArenaAdminPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-gray-700">Access Mode
                     <select value={newCompAccessMode} onChange={e => setNewCompAccessMode(e.target.value as typeof newCompAccessMode)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl">
-                      <option value="free">Free entry</option><option value="code">Access code</option><option value="request">Request approval</option><option value="paid">Paid (BACHS)</option>
+                      <option value="free">Free entry</option><option value="code">Access code</option><option value="request">Request approval</option>
                     </select>
                   </label>
                   <label className="block text-xs font-semibold text-gray-700">Approval
@@ -1781,9 +1779,6 @@ export default function CompetitionArenaAdminPage() {
                     </select>
                   </label>
                 </div>
-                {newCompAccessMode === "paid" && <label className="block text-xs font-semibold text-gray-700">Entry fee (₦)
-                  <input type="number" min="1" step="1" required value={newCompEntryFeeNaira} onChange={e => setNewCompEntryFeeNaira(e.target.value)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl" />
-                </label>}
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-gray-700">Registration opens
                     <input type="datetime-local" value={newCompRegistrationOpen} onChange={e => setNewCompRegistrationOpen(e.target.value)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl" />

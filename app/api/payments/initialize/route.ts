@@ -106,6 +106,16 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Temporary BrainLab free mode: do not create transactions or initialize
+    // payment gateways for any positive-price plan. Free plans remain activatable.
+    if (finalAmountKobo > 0) {
+      return NextResponse.json({
+        ok: false,
+        error: "payments_temporarily_disabled",
+        message: "BrainLab is currently free. No payment is required; please use the available free access.",
+      }, { status: 409 });
+    }
+
     // 3. Handle 100% discount or Free Tier directly without gateway
     if (finalAmountKobo <= 0) {
       const periodEnd = new Date();
