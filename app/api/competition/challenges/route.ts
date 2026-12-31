@@ -527,6 +527,7 @@ export async function PATCH(req: NextRequest) {
           passage_title: question.passage_title || null,
           passage_text: question.passage_text || null,
           marks: Number(question.marks) > 0 ? Number(question.marks) : 10,
+          explanation: typeof question.explanation === "string" ? question.explanation : null,
         }));
         const teamAnswerKeys = Object.fromEntries(teamSelection.questions.map((question) => [
           String(question.id), question.correct_answer.trim().toUpperCase(),
@@ -657,6 +658,7 @@ export async function PATCH(req: NextRequest) {
           passage_title: question.passage_title || null,
           passage_text: question.passage_text || null,
           marks: Number(question.marks) > 0 ? Number(question.marks) : 10,
+          explanation: typeof question.explanation === "string" ? question.explanation : null,
         });
         answerKeysSnapshot[qId] = question.correct_answer.trim().toUpperCase();
       });
