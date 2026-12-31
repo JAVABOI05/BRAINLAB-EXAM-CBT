@@ -8,7 +8,7 @@ const ALLOWED_REACTIONS = new Set(["👏", "🔥", "⚡", "💙", "🎯", "🏆"
 async function getMatchAccess(matchId: string, userId: string | null, supabase: ReturnType<typeof getSupabaseServerClient>) {
   const { data: match, error } = await supabase
     .from("competition_matches")
-    .select("id, competition_id, status")
+    .select("id, competition_id, match_type, status")
     .eq("id", matchId)
     .maybeSingle();
   if (error) throw error;
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const role = user ? await resolveAdminRole(user.id) : null;
     const isModerator = MODERATOR_ROLES.has(role || "");
-    const canSpectate = access.competition?.visibility === "public" && access.competition?.allow_spectators === true;
+    const canSpectate = (access.competition?.visibility === "public" && access.competition?.allow_spectators === true) || (!access.match.competition_id && access.match.match_type !== "team_vs_team");
     if (!access.isParticipant && !isModerator && !canSpectate) {
       return NextResponse.json({ error: "Spectator access is not enabled for this match." }, { status: 403 });
     }
