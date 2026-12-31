@@ -77,7 +77,8 @@ export async function GET(req: NextRequest) {
 
     const liveMatches = visibleMatches.map((match) => {
       const competition = match.competition_id ? competitionMap.get(match.competition_id) : undefined;
-      const canShowScores = isAdmin || (
+      const isStandaloneDuel = !match.competition_id && match.match_type !== "team_vs_team";
+      const canShowScores = isAdmin || isStandaloneDuel || (
         competition?.spectator_scoreboard_visible === true &&
         competition.results_visibility === "public"
       );
@@ -143,7 +144,8 @@ export async function POST(req: NextRequest) {
     }
     const role = user ? await resolveAdminRole(user.id) : null;
     const isAdmin = ["super_admin", "platform_admin", "competition_admin", "competition_moderator"].includes(role || "");
-    if (!isAdmin && (!competition || competition.visibility !== "public" || competition.allow_spectators !== true)) {
+    const isStandaloneDuel = !match.competition_id && match.match_type !== "team_vs_team";
+    if (!isAdmin && !isStandaloneDuel && (!competition || competition.visibility !== "public" || competition.allow_spectators !== true)) {
       return NextResponse.json({ error: "Spectator access is not enabled for this match." }, { status: 403 });
     }
 
