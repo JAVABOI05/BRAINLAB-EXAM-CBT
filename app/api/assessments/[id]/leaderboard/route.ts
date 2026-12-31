@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServiceRoleClient, getUserFromRequest } from "@/app/lib/supabaseServer";
+import { getSuperAdminUserIds } from "@/app/lib/server/leaderboardExclusions";
 
 export const dynamic = "force-dynamic";
 
@@ -43,14 +44,18 @@ export async function GET(
         current_user_rank: null,
       });
     }
-    const { data: attempts, error: attemptsError } = await supabase
+    const superAdminIds = await getSuperAdminUserIds();
+    let attemptsQuery = supabase
       .from("learning_practice_attempts")
       .select("id,user_id,attempt_number,score,total,started_at,submitted_at,updated_at")
       .eq("assessment_id", assessmentId)
       .in("status", ["submitted", "auto_submitted", "completed"])
       .order("attempt_number", { ascending: true })
-      .order("submitted_at", { ascending: true })
-      .limit(10000);
+      .order("submitted_at", { ascending: true });
+    if (superAdminIds.size > 0) {
+      attemptsQuery = attemptsQuery.not("user_id", "in", `(${Array.from(superAdminIds).join(",")})`);
+    }
+    const { data: attempts, error: attemptsError } = await attemptsQuery.limit(10000);
 
     if (attemptsError) {
       console.error("[assessment leaderboard] Attempts query failed:", attemptsError);

@@ -74,9 +74,9 @@ const SCHOOLS_DATA: ProgrammeData = {
     },
   ],
   teachingFormat: "School Lab Deployment + Offline CBT Server / PWA + Administrative Console",
-  schedule: "Termly or Annual institutional licensing",
+  schedule: "Free pilot onboarding by request",
   duration: "Per Academic Session",
-  priceNote: "Tiered pricing starting at ₦950 - ₦1,500 per student / term",
+  priceNote: "Free school pilot access during the BrainLab free-access period",
   checkoutHref: "/schools",
   enrolmentSteps: [
     {

@@ -6,6 +6,8 @@ export async function GET(req: NextRequest) {
   try {
     const user = await getUserFromRequest(req);
     const supabase = getSupabaseServerClient();
+    const { error: archiveError } = await supabase.rpc("archive_completed_competition_matches");
+    if (archiveError) throw archiveError;
     const searchParams = req.nextUrl.searchParams;
     const filter = searchParams.get("filter") || "all"; // 'open', 'incoming', 'outgoing', 'my'
 
@@ -13,7 +15,7 @@ export async function GET(req: NextRequest) {
       .from("competition_challenges")
       .select(`
         *,
-        match:competition_matches(id, status, score_a, score_b, winner_id)
+        match:competition_matches(id, status, score_a, score_b, winner_id, archived_at)
       `)
       .order("created_at", { ascending: false })
       .limit(50);
@@ -51,8 +53,9 @@ export async function GET(req: NextRequest) {
     const { data: challenges, error } = await query;
     if (error) throw error;
 
+    const visibleChallenges = (challenges || []).filter((challenge) => !challenge.match?.archived_at);
     const teamIds = new Set<string>();
-    challenges?.forEach((item) => {
+    visibleChallenges.forEach((item) => {
       if (item.challenger_team_id) teamIds.add(item.challenger_team_id);
       if (item.challenged_team_id) teamIds.add(item.challenged_team_id);
     });
@@ -63,7 +66,7 @@ export async function GET(req: NextRequest) {
 
     // Fetch user profiles for challenger and challenged display names
     const userIds = new Set<string>();
-    challenges?.forEach((c) => {
+    visibleChallenges.forEach((c) => {
       if (c.challenger_id) userIds.add(c.challenger_id);
       if (c.challenged_id) userIds.add(c.challenged_id);
     });
@@ -82,7 +85,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const enriched = (challenges || []).map((challenge) => {
+    const enriched = visibleChallenges.map((challenge) => {
       const isOutgoing = Boolean(user && challenge.challenger_id === user.id);
       const challengerProfile = profilesMap[challenge.challenger_id];
       const challengedProfile = challenge.challenged_id ? profilesMap[challenge.challenged_id] : null;
@@ -527,6 +530,7 @@ export async function PATCH(req: NextRequest) {
           passage_title: question.passage_title || null,
           passage_text: question.passage_text || null,
           marks: Number(question.marks) > 0 ? Number(question.marks) : 10,
+          explanation: typeof question.explanation === "string" ? question.explanation : null,
         }));
         const teamAnswerKeys = Object.fromEntries(teamSelection.questions.map((question) => [
           String(question.id), question.correct_answer.trim().toUpperCase(),
@@ -637,6 +641,7 @@ export async function PATCH(req: NextRequest) {
         passage_id?: string | null;
         passage_title?: string | null;
         passage_text?: string | null;
+        explanation?: string | null;
         marks: number;
       }> = [];
 
@@ -657,6 +662,7 @@ export async function PATCH(req: NextRequest) {
           passage_title: question.passage_title || null,
           passage_text: question.passage_text || null,
           marks: Number(question.marks) > 0 ? Number(question.marks) : 10,
+          explanation: typeof question.explanation === "string" ? question.explanation : null,
         });
         answerKeysSnapshot[qId] = question.correct_answer.trim().toUpperCase();
       });
@@ -665,8 +671,7 @@ export async function PATCH(req: NextRequest) {
       const { data: publicProfiles } = await supabase
         .from("competition_public_profiles")
         .select("user_id, display_name")
-        .in("user_id", [challenge.challenger_id, acceptingUserId])
-        .eq("visibility", "public");
+        .in("user_id", [challenge.challenger_id, acceptingUserId]);
       const publicName = (id: string) => publicProfiles?.find((profile) => profile.user_id === id)?.display_name || "Private player";
       const challengerName = publicName(challenge.challenger_id);
       const acceptingName = publicName(acceptingUserId);
@@ -720,5 +725,51 @@ export async function PATCH(req: NextRequest) {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error updating challenge";
     return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+
+/**
+ * Cancel an unaccepted challenge issued by the authenticated challenger.
+ * Completed, accepted, declined and expired challenges are immutable from the
+ * participant-facing API; historical rows are retained for match integrity.
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getUserFromRequest(req);
+    if (!user) return NextResponse.json({ error: "Sign in to cancel your challenge." }, { status: 401 });
+
+    const challengeId = req.nextUrl.searchParams.get("challenge_id");
+    if (!challengeId) return NextResponse.json({ error: "Challenge ID is required." }, { status: 400 });
+
+    const supabase = getSupabaseServerClient();
+    const { data: cancelled, error } = await supabase
+      .from("competition_challenges")
+      .update({ status: "cancelled" })
+      .eq("id", challengeId)
+      .eq("challenger_id", user.id)
+      .eq("status", "pending")
+      .select("id, status")
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!cancelled) {
+      const { data: existing, error: lookupError } = await supabase
+        .from("competition_challenges")
+        .select("status, challenger_id")
+        .eq("id", challengeId)
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!existing || existing.challenger_id !== user.id) {
+        return NextResponse.json({ error: "Challenge not found or you are not its issuer." }, { status: 404 });
+      }
+      return NextResponse.json({ error: existing.status === "pending"
+        ? "This challenge could not be cancelled. Refresh and try again."
+        : "Only pending challenges can be cancelled; accepted or completed matches are preserved." }, { status: 409 });
+    }
+
+    return NextResponse.json({ ok: true, challenge: cancelled });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to cancel challenge." }, { status: 500 });
   }
 }

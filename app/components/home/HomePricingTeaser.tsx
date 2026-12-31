@@ -176,23 +176,10 @@ export function HomePricingTeaser() {
                 Structured mentorship, live weekly national mock rankings, and rapid diagnostic intervention.
               </p>
 
-              {/* Dynamic Rate Display */}
-              <div
-                className="rounded-2xl border border-white/10 bg-white/5 p-4 mb-6 backdrop-blur-xs"
-                data-plan-rate={plan.price_naira.toLocaleString()}
-              >
-                <div className="text-[11px] font-mono text-cyan-300 uppercase tracking-wider">
-                  Verified Plan Rate
-                </div>
-                <div className="flex items-baseline gap-2 mt-1">
-                  <span className="text-3xl sm:text-4xl font-black text-white font-mono">
-                    ₦{plan.price_naira.toLocaleString()}
-                  </span>
-                  <span className="text-xs text-slate-400">/ candidate</span>
-                </div>
-                <span className="text-[11px] text-emerald-400 font-semibold block mt-1">
-                  Includes full mock series &amp; instructor diagnostic reviews
-                </span>
+              <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 mb-6" data-plan-id={plan.id}>
+                <div className="text-[11px] font-mono text-emerald-300 uppercase tracking-wider">Free Access Period</div>
+                <div className="mt-1 text-3xl sm:text-4xl font-black text-white">FREE</div>
+                <span className="text-[11px] text-emerald-300 font-semibold block mt-1">No payment required to access BrainLab learning tools.</span>
               </div>
 
               {/* Value Add Bullets */}

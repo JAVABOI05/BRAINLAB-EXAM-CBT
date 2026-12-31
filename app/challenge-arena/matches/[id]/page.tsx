@@ -36,6 +36,8 @@ interface QuestionSnapshot {
   passage_title?: string | null;
   passage_text?: string | null;
   marks: number;
+  correct_answer?: string;
+  explanation?: string | null;
 }
 
 interface Participant {
@@ -63,8 +65,8 @@ interface MatchState {
   winner_team_is_mine?: boolean;
   winner_team_id?: string | null;
   has_winner: boolean;
-  score_a: number;
-  score_b: number;
+  score_a: number | null;
+  score_b: number | null;
   duration_seconds: number;
   remaining_seconds: number;
   started_at: string | null;
@@ -97,6 +99,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
   const [match, setMatch] = useState<MatchState | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myAnswers, setMyAnswers] = useState<Record<string, string>>({});
+  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
 
   // Active game play state
   const [currentQIndex, setCurrentQIndex] = useState(0);
@@ -174,6 +177,35 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
     return () => clearInterval(hb);
   }, [matchId, isSpectator]);
 
+  // Record tab/app switching while a player is actively competing. The server
+  // counts violations and applies the configured match threshold.
+  useEffect(() => {
+    if (!matchId || isSpectator || match?.status !== "in_progress") return;
+    const onVisibilityChange = async () => {
+      if (document.visibilityState !== "hidden") return;
+      try {
+        const response = await arenaApiFetch(`/api/competition/matches/${matchId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "security_event", event_type: "tab_hidden" }),
+          keepalive: true,
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Unable to record focus violation.");
+        if (data.auto_submitted) {
+          setSecurityNotice("The match was automatically submitted after repeated tab switches.");
+          await fetchMatch();
+        } else {
+          setSecurityNotice(`Focus warning: ${data.violation_count} of ${data.violation_limit} permitted tab switches recorded.`);
+        }
+      } catch {
+        setSecurityNotice("A focus change was detected, but its security event could not be confirmed. Stay on the match screen.");
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [matchId, isSpectator, match?.status, fetchMatch]);
+
   // Handle Ready Up
   const handleToggleReady = async () => {
     try {
@@ -220,6 +252,11 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
       if (!res.ok) throw new Error(data.error || "Failed to submit answer");
 
       setMyAnswers((prev) => ({ ...prev, [currentQ.id]: optKey }));
+      if (typeof data.score === "number") {
+        setParticipants((prev) => prev.map((participant) =>
+          participant.is_me ? { ...participant, score: data.score } : participant
+        ));
+      }
       const nextIdx = currentQIndex + 1;
       setCurrentQIndex(nextIdx);
       setSelectedOption(null);
@@ -359,6 +396,12 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
             <p className="text-[11px] text-slate-400">Match ID: {match.id.slice(0, 8)}</p>
           </div>
         </div>
+
+        {securityNotice && !isSpectator && (
+          <div role="status" className="absolute left-1/2 top-full mt-1 z-50 -translate-x-1/2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-center text-xs font-semibold text-amber-500 shadow-lg">
+            {securityNotice}
+          </div>
+        )}
 
         {/* TIMER & STATUS PILL */}
         <div className="flex items-center gap-4">
@@ -639,6 +682,34 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
                   <span className="flex items-center gap-1.5 text-blue-400"><span>⚡</span> Rating Updated</span>
                 )}
               </div>}
+
+              {!isSpectator && match.questions_snapshot?.some((question) => question.correct_answer) && (
+                <section className={`mb-6 rounded-2xl border p-4 text-left ${isDark ? "border-slate-700 bg-[#0B1536]" : "border-slate-200 bg-slate-50"}`}>
+                  <h3 className="mb-3 text-sm font-black">Match Corrections</h3>
+                  <p className="mb-4 text-xs text-slate-400">Review your submitted answers against the verified answer key.</p>
+                  <div className="space-y-3">
+                    {match.questions_snapshot.map((question, index) => {
+                      const selected = myAnswers[question.id];
+                      const correct = String(question.correct_answer || "").toUpperCase();
+                      const optionText = (key: string) => ({
+                        A: question.option_a, B: question.option_b, C: question.option_c,
+                        D: question.option_d, E: question.option_e || "",
+                      }[key] || "");
+                      const isCorrect = selected === correct;
+                      return (
+                        <article key={question.id} className="rounded-xl border border-slate-700/40 p-3">
+                          <p className="text-xs font-bold">Question {index + 1}. {question.question}</p>
+                          <div className="mt-2 grid gap-1 text-xs">
+                            <p className={isCorrect ? "text-emerald-500" : "text-rose-500"}>Your answer: {selected ? `${selected}. ${optionText(selected)}` : "Not answered"}</p>
+                            <p className="font-bold text-emerald-500">Correct answer: {correct}. {optionText(correct)}</p>
+                          </div>
+                          {question.explanation && <p className="mt-2 border-t border-slate-700/30 pt-2 text-xs leading-relaxed text-slate-400">{question.explanation}</p>}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
 
               {/* ACTION BUTTONS */}
               <div className="flex flex-col sm:flex-row gap-3">

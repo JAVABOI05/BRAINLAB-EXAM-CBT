@@ -17,8 +17,6 @@ interface CohortProgramme {
   start_date: string;
   end_date: string;
   description: string;
-  enrolment_fee_kobo: number;
-  currency: string;
   is_enrolment_open: boolean;
 }
 
@@ -32,8 +30,6 @@ const FALLBACK_PROGRAMMES: CohortProgramme[] = [
     start_date: "2026-12-01",
     end_date: "2027-04-30",
     description: "Daily live subject masterclasses, dedicated tutors, assigned weekly syllabus roadmaps, and monitored JAMB mock sprints.",
-    enrolment_fee_kobo: 500000,
-    currency: "NGN",
     is_enrolment_open: true,
   },
   {
@@ -45,8 +41,6 @@ const FALLBACK_PROGRAMMES: CohortProgramme[] = [
     start_date: "2027-05-01",
     end_date: "2027-08-31",
     description: "Institution-specific university aptitude clinics, past screening papers, interview coaching, and cut-off score strategy.",
-    enrolment_fee_kobo: 500000,
-    currency: "NGN",
     is_enrolment_open: true,
   },
 ];
@@ -85,7 +79,16 @@ export default function ApexCohortPage() {
             .eq("status", "active")
             .limit(1);
 
-          if (enrolments && enrolments.length > 0) {
+          const { data: activeSubscription } = await supabase
+            .from("user_subscriptions")
+            .select("plan_id")
+            .eq("user_id", currentUser.id)
+            .eq("status", "active")
+            .in("plan_id", ["plus", "apex", "apex_cohort"])
+            .limit(1)
+            .maybeSingle();
+
+          if ((enrolments && enrolments.length > 0) || activeSubscription) {
             setIsApexEnrolled(true);
           }
         }
@@ -119,7 +122,7 @@ export default function ApexCohortPage() {
     trackEvent("enrolment_started", {
       programme_id: prog.id,
       programme_code: prog.programme_code,
-      fee_naira: Math.round(prog.enrolment_fee_kobo / 100),
+      free_enrolment: true,
     });
 
     if (isAdminUser) {
@@ -139,7 +142,7 @@ export default function ApexCohortPage() {
       const { data: session } = await supabase.auth.getSession();
       const token = session.session?.access_token;
 
-      // Initialize payment for Apex Cohort enrolment
+      // Activate the selected cohort access tier at no charge during free mode
       const res = await fetch("/api/payments/initialize", {
         method: "POST",
         headers: {
@@ -154,7 +157,7 @@ export default function ApexCohortPage() {
 
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        throw new Error(data.message || data.error || "Failed to initialize enrolment checkout.");
+        throw new Error(data.message || data.error || "Unable to activate free enrolment.");
       }
 
       if (data.redirectUrl) {
@@ -165,7 +168,7 @@ export default function ApexCohortPage() {
         router.push("/classroom");
       }
     } catch (err) {
-      setEnrolError(err instanceof Error ? err.message : "Network error during checkout.");
+      setEnrolError(err instanceof Error ? err.message : "Network error during enrolment.");
       setEnrolling(false);
     }
   };
@@ -217,7 +220,7 @@ export default function ApexCohortPage() {
                 href="/cbt"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 hover:bg-slate-800 px-6 py-4 text-base font-bold text-slate-300 transition"
               >
-                <span>Explore Free CBT Practice (₦0)</span>
+                <span>Explore Free CBT Practice</span>
               </Link>
             </div>
           )}
@@ -335,7 +338,7 @@ export default function ApexCohortPage() {
               <thead className="border-b border-slate-800 bg-slate-900/80 text-xs font-black uppercase tracking-wider text-slate-400">
                 <tr>
                   <th className="py-4 px-6">Feature / Capability</th>
-                  <th className="py-4 px-6 text-emerald-400">Public (Free, ₦0)</th>
+                  <th className="py-4 px-6 text-emerald-400">Public (Free)</th>
                   <th className="py-4 px-6 text-indigo-400">{cohortConfig.active_cohort_name}</th>
                 </tr>
               </thead>
@@ -440,7 +443,6 @@ export default function ApexCohortPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
             {programmes.map((prog) => {
               const isSelected = selectedProg.id === prog.id;
-              const feeNaira = Math.round(prog.enrolment_fee_kobo / 100);
 
               return (
                 <div
@@ -474,13 +476,8 @@ export default function ApexCohortPage() {
                     </p>
 
                     <div className="mt-6 pt-6 border-t border-slate-800">
-                      <div className="text-xs text-slate-400">Programme Enrolment Fee</div>
-                      <div className="mt-1 flex items-baseline gap-1">
-                        <span className="text-3xl font-black text-white">
-                          ₦{feeNaira.toLocaleString()}
-                        </span>
-                        <span className="text-xs text-slate-400">/ session track</span>
-                      </div>
+                      <div className="text-xs text-emerald-300">Free enrolment during the BrainLab free-access period</div>
+                      <div className="mt-1 text-2xl font-black text-white">No payment required</div>
                     </div>
                   </div>
 
@@ -504,7 +501,7 @@ export default function ApexCohortPage() {
           </div>
 
           <div className="mt-12 text-center text-xs text-slate-500">
-            Have questions about timetable schedules, tutors, or payment methods?{" "}
+            Have questions about timetable schedules or tutors?{" "}
             <Link href="/contact" className="text-indigo-400 underline hover:text-indigo-300">
               Speak with an Academic Advisor
             </Link>

@@ -155,7 +155,6 @@ export async function POST(req: NextRequest) {
       start_time,
       end_time,
       access_mode = "free",
-      entry_fee_kobo = 0,
       approval_mode = "automatic",
       registration_opens_at = null,
       registration_closes_at = null,
@@ -170,12 +169,8 @@ export async function POST(req: NextRequest) {
       access_config = {},
     } = body;
 
-    if (!["free", "code", "request", "paid"].includes(access_mode)) {
-      return NextResponse.json({ error: "Invalid competition access mode." }, { status: 400 });
-    }
-    const normalizedEntryFee = Math.max(0, Math.round(Number(entry_fee_kobo) || 0));
-    if (access_mode === "paid" && normalizedEntryFee < 1) {
-      return NextResponse.json({ error: "Paid competitions require an entry fee greater than zero." }, { status: 400 });
+    if (!["free", "code", "request"].includes(access_mode)) {
+      return NextResponse.json({ error: "Competition entry is free. Choose free entry, access code or organiser approval." }, { status: 400 });
     }
     if (!["automatic", "manual"].includes(approval_mode)) {
       return NextResponse.json({ error: "Invalid participant approval mode." }, { status: 400 });
@@ -244,7 +239,7 @@ export async function POST(req: NextRequest) {
         start_time: start_time || null,
         end_time: end_time || null,
         access_mode,
-        entry_fee_kobo: access_mode === "paid" ? normalizedEntryFee : 0,
+        entry_fee_kobo: 0,
         approval_mode,
         registration_opens_at: registrationOpen?.toISOString() || null,
         registration_closes_at: registrationClose?.toISOString() || null,

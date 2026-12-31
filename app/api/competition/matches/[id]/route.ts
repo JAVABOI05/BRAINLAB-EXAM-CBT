@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
         score_a, score_b, winner_id, winner_team_id,
         duration_seconds, started_at, ended_at, paused_at,
         remaining_seconds_at_pause, spectator_delay_seconds,
-        questions_snapshot, metadata, created_at
+        questions_snapshot, answer_keys_snapshot, metadata, created_at
       `)
       .eq("id", matchId)
       .single();
@@ -56,7 +56,8 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
     const adminRole = user ? await resolveAdminRole(user.id) : null;
     const isAdmin = ["super_admin", "platform_admin", "competition_admin", "competition_moderator"].includes(adminRole || "");
     const canViewAsSpectator = Boolean(
-      isSpectator && competition && competition.visibility === "public" && competition.allow_spectators === true
+      isSpectator && ((competition && competition.visibility === "public" && competition.allow_spectators === true) ||
+        (!match.competition_id && match.match_type !== "team_vs_team"))
     );
     if (!isParticipant && !isAdmin && !canViewAsSpectator) {
       return NextResponse.json({ error: "You are not authorised to view this match. Spectator access is not enabled for this event." }, { status: 403 });
@@ -93,7 +94,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
             score_a, score_b, winner_id, winner_team_id,
             duration_seconds, started_at, ended_at, paused_at,
             remaining_seconds_at_pause, spectator_delay_seconds,
-            questions_snapshot, metadata, created_at
+            questions_snapshot, answer_keys_snapshot, metadata, created_at
           `)
           .eq("id", matchId)
           .single();
@@ -115,7 +116,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
           score_a, score_b, winner_id, winner_team_id,
           duration_seconds, started_at, ended_at, paused_at,
           remaining_seconds_at_pause, spectator_delay_seconds,
-          questions_snapshot, metadata, created_at
+          questions_snapshot, answer_keys_snapshot, metadata, created_at
         `)
         .eq("id", matchId)
         .single();
@@ -130,12 +131,11 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
     const userIds = participants?.map((p) => p.user_id) || [];
     let profilesMap: Record<string, { full_name?: string; username?: string; avatar_url?: string }> = {};
     if (userIds.length > 0) {
-      let profileQuery = supabase
+      const profileQuery = supabase
         .from("competition_public_profiles")
         .select("user_id, display_name, avatar_url, visibility")
-        .in("user_id", userIds)
-        .eq("visibility", "public");
-      if (user) profileQuery = profileQuery.or(`visibility.eq.public,user_id.eq.${user.id}`);
+        .in("user_id", userIds);
+      // The public match stream exposes competition display names only; no auth identifiers or contact data are returned.
       const { data: profiles } = await profileQuery;
 
       if (profiles) {
@@ -149,9 +149,10 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
 
     // Apply result visibility before returning participant scores.
     const resultsVisibility = String(competition?.results_visibility || match.metadata?.results_visibility || "after_completion");
+    const isStandaloneDuel = !match.competition_id && match.match_type !== "team_vs_team";
     const canSeeScores = isAdmin || (isSpectator
-      ? competition?.spectator_scoreboard_visible === true &&
-        (resultsVisibility === "public" || (resultsVisibility === "after_completion" && match.status === "completed"))
+      ? (isStandaloneDuel || competition?.spectator_scoreboard_visible === true) &&
+        (isStandaloneDuel || resultsVisibility === "public" || (resultsVisibility === "after_completion" && match.status === "completed"))
       : resultsVisibility === "public" ||
         (isParticipant && resultsVisibility === "participants") ||
         (isParticipant && resultsVisibility === "after_completion" && match.status === "completed"));
@@ -167,7 +168,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
             ? "B"
             : participant.user_id === match.participant_a_id ? "A" : "B",
         is_me: Boolean(user && participant.user_id === user.id),
-        score: canSeeScores ? participant.score : null,
+        score: canSeeScores || Boolean(user && participant.user_id === user.id) ? participant.score : null,
         profile: profilesMap[participant.user_id] || { full_name: participant.display_name || "Private player" },
       };
     });
@@ -214,6 +215,12 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
         (revealMode === "after_competition" && competitionCompleted);
 
       const safeItem = { ...item };
+      const answerKeys = match.answer_keys_snapshot && typeof match.answer_keys_snapshot === "object"
+        ? match.answer_keys_snapshot as Record<string, string>
+        : {};
+      if (canRevealThisQuestion && revealMode !== "never" && answerKeys[questionId]) {
+        safeItem.correct_answer = String(answerKeys[questionId]).trim().toUpperCase();
+      }
       if (!canRevealThisQuestion || revealMode === "never") {
         delete safeItem.correct_answer;
         delete safeItem.answer;
@@ -226,6 +233,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
       participant_a_id: _participantAId,
       participant_b_id: _participantBId,
       winner_id: _privateWinnerId,
+      answer_keys_snapshot: _privateAnswerKeysSnapshot,
       ...publicMatch
     } = match;
     const safeMatch = {
@@ -299,6 +307,60 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
       .eq("match_id", matchId)
       .eq("user_id", user.id)
       .maybeSingle();
+
+    // ACTION: SECURITY EVENT — the browser reports focus loss, but the server
+    // owns the count and enforcement threshold. Client-provided counts are ignored.
+    if (action === "security_event") {
+      if (!myParticipant) {
+        return NextResponse.json({ error: "Only match participants can report match security events." }, { status: 403 });
+      }
+      if (match.status !== "in_progress") {
+        return NextResponse.json({ error: "Security events are accepted only during a live match." }, { status: 409 });
+      }
+      const eventType = body.event_type === "focus_lost" ? "focus_lost" : "tab_hidden";
+      const { error: eventError } = await supabase.from("competition_match_security_events").insert({
+        match_id: matchId,
+        user_id: user.id,
+        event_type: eventType,
+      });
+      if (eventError) throw eventError;
+
+      const { count, error: countError } = await supabase
+        .from("competition_match_security_events")
+        .select("id", { count: "exact", head: true })
+        .eq("match_id", matchId)
+        .eq("user_id", user.id)
+        .in("event_type", ["tab_hidden", "focus_lost"]);
+      if (countError) throw countError;
+
+      const metadata = match.metadata && typeof match.metadata === "object"
+        ? match.metadata as Record<string, unknown>
+        : {};
+      const antiCheat = metadata.anti_cheat && typeof metadata.anti_cheat === "object"
+        ? metadata.anti_cheat as Record<string, unknown>
+        : {};
+      const configuredLimit = Number(antiCheat.tab_switch_limit);
+      const violationLimit = Number.isFinite(configuredLimit) && configuredLimit >= 1
+        ? Math.min(Math.floor(configuredLimit), 10)
+        : 3;
+      const violationCount = Number(count || 0);
+      if (violationCount >= violationLimit) {
+        await finalizeMatch(matchId, supabase);
+        return NextResponse.json({
+          ok: true,
+          violation_count: violationCount,
+          violation_limit: violationLimit,
+          auto_submitted: true,
+          message: "The match was automatically submitted after repeated focus violations.",
+        });
+      }
+      return NextResponse.json({
+        ok: true,
+        violation_count: violationCount,
+        violation_limit: violationLimit,
+        warning: true,
+      });
+    }
 
     // ACTION: HEARTBEAT
     if (action === "heartbeat") {
@@ -539,6 +601,9 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
         ok: true,
         submitted: true,
         next_question_index: nextIndex,
+        score: Number(progress?.score ?? myParticipant.score ?? 0),
+        points_awarded: pointsAwarded,
+        is_correct: isCorrect,
       });
     }
 

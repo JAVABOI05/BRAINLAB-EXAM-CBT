@@ -70,9 +70,7 @@ interface Competition {
   status: "draft" | "pending_approval" | "scheduled" | "published" | "active" | "paused" | "cancelled" | "concluded";
   start_time: string | null;
   end_time: string | null;
-  entry_fee?: number;
-  entry_fee_kobo?: number;
-  access_mode?: "free" | "code" | "request" | "paid";
+  access_mode?: "free" | "code" | "request";
   approval_mode?: "automatic" | "manual";
   prize_pool?: string;
   current_participants?: number;
@@ -163,10 +161,10 @@ interface SpectatorMatch {
   id: string;
   match_type: string;
   status: string;
-  score_a: number;
-  score_b: number;
+  score_a: number | null;
+  score_b: number | null;
   duration_seconds: number;
-  started_at: string;
+  started_at: string | null;
   spectators_count: number;
   metadata?: {
     subject?: string;
@@ -409,6 +407,24 @@ export default function ChallengeArenaPage() {
     }
   };
 
+  // Handle Cancel Challenge (pending outgoing challenges only)
+  const handleCancelChallenge = async (challengeId: string) => {
+    if (!window.confirm("Cancel this pending challenge? The opponent will no longer be able to accept it.")) return;
+    try {
+      const response = await arenaApiFetch("/api/competition/challenges", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challenge_id: challengeId, action: "cancel" }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to cancel challenge.");
+      toast.success("Challenge cancelled.");
+      await loadArenaData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to cancel challenge.");
+    }
+  };
+
   // Handle Accept Challenge
   const handleAcceptChallenge = async (challengeId: string, acceptingTeamId?: string) => {
     if (!currentUser) {
@@ -511,7 +527,7 @@ export default function ChallengeArenaPage() {
     }
   };
 
-  // Handle Tournament Registration (with BACHS payment support)
+  // Handle free tournament registration
   const handleRegisterTournament = async (competitionId: string) => {
     if (!currentUser) {
       router.push(`/auth/signin?redirect=/challenge-arena`);
@@ -546,12 +562,6 @@ export default function ChallengeArenaPage() {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to register for competition");
-
-      if (data.requiresPayment && data.checkoutUrl) {
-        // Redirect to BACHS hosted checkout
-        window.location.href = data.checkoutUrl;
-        return;
-      }
 
       setRegistrationMessage({
         text: data.message || (competition?.access_mode === "request" || competition?.approval_mode === "manual"
@@ -1079,9 +1089,6 @@ export default function ChallengeArenaPage() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {competitions.map((comp) => {
-                  const entryFee = Number(comp.entry_fee) || 0;
-                  const isFree = entryFee === 0;
-
                   return (
                     <div
                       key={comp.id}
@@ -1100,9 +1107,7 @@ export default function ChallengeArenaPage() {
                           }`}>
                             {comp.status.toUpperCase()}
                           </span>
-                          <span className={`text-xs font-black ${isFree ? "text-emerald-400" : "text-amber-400"}`}>
-                            {isFree ? "FREE ENTRY" : `₦${entryFee.toLocaleString()}`}
-                          </span>
+                          <span className="text-xs font-black text-emerald-400">FREE ENTRY</span>
                         </div>
 
                         <h3 className="text-lg font-bold line-clamp-1">{comp.title}</h3>
@@ -1122,8 +1127,8 @@ export default function ChallengeArenaPage() {
                             <span className="font-bold">{Math.round((comp.rules?.duration_seconds || 1800) / 60)} Mins</span>
                           </div>
                           <div>
-                            <span className="text-slate-400 block text-[10px] uppercase">Prize Pool</span>
-                            <span className="font-bold text-amber-400">{comp.prize_pool || "XP & Trophy"}</span>
+                            <span className="text-slate-400 block text-[10px] uppercase">Rewards</span>
+                            <span className="font-bold text-amber-400">XP & Trophy</span>
                           </div>
                           <div>
                             <span className="text-slate-400 block text-[10px] uppercase">Contenders</span>
@@ -1152,11 +1157,7 @@ export default function ChallengeArenaPage() {
                           disabled={registeringCompId === comp.id}
                           className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider transition shadow-lg shadow-blue-600/20 active:scale-95"
                         >
-                          {registeringCompId === comp.id
-                            ? "Processing..."
-                            : isFree
-                            ? "Register Free Now"
-                            : `Pay ₦${entryFee.toLocaleString()} (BACHS) & Enter`}
+                          {registeringCompId === comp.id ? "Processing..." : "Register Free Now"}
                         </button>
                       )}
                     </div>
@@ -1215,9 +1216,6 @@ export default function ChallengeArenaPage() {
                   {competitions
                     .filter((c) => c.competition_type === "battle_1v1")
                     .map((comp) => {
-                      const entryFee = Number(comp.entry_fee) || 0;
-                      const isFree = entryFee === 0;
-
                       return (
                         <div
                           key={comp.id}
@@ -1265,7 +1263,7 @@ export default function ChallengeArenaPage() {
                               disabled={registeringCompId === comp.id}
                               className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider transition shadow-md shadow-blue-600/20 active:scale-95"
                             >
-                              {registeringCompId === comp.id ? "Processing..." : isFree ? "Register Free" : `Pay ₦${entryFee.toLocaleString()}`}
+                              {registeringCompId === comp.id ? "Processing..." : "Register Free"}
                             </button>
                           )}
                         </div>
@@ -1329,8 +1327,13 @@ export default function ChallengeArenaPage() {
                               <span className="text-[11px] text-slate-500 text-center">The match lobby is being prepared. Refresh shortly.</span>
                             )}
                           </div>
+                        ) : chal.is_outgoing && chal.status === "pending" ? (
+                          <div className="flex flex-col gap-2">
+                            <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
+                            <button type="button" onClick={() => void handleCancelChallenge(chal.id)} className="w-full rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-500 hover:bg-rose-500/10">Cancel Challenge</button>
+                          </div>
                         ) : chal.is_outgoing ? (
-                          <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
+                          <span className="text-xs text-slate-400 italic text-center py-2">Challenge {chal.status}</span>
                         ) : chal.challenge_type === "team" ? (
                           <button
                             disabled={!myTeamId || (myTeamRole !== "captain" && myTeamRole !== "co_captain") || submittingTeamChallenge}
@@ -1554,7 +1557,7 @@ export default function ChallengeArenaPage() {
                     <div>
                       <div className="flex items-center justify-between mb-3">
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1.5 animate-pulse">
-                          <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> LIVE
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> {m.status === "in_progress" ? "LIVE" : "WAITING"}
                         </span>
                         <span className="text-xs text-slate-400 inline-flex items-center gap-1">
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
@@ -1568,9 +1571,9 @@ export default function ChallengeArenaPage() {
                       <div className={`p-3 rounded-2xl border flex items-center justify-between text-xs font-bold ${
                         isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"
                       }`}>
-                        <span>{m.metadata?.player_a_name || "Player 1"}: {m.score_a}</span>
+                        <span>{m.metadata?.player_a_name || "Player 1"}: {m.score_a === null ? "Hidden" : m.score_a}</span>
                         <span className="text-slate-500">VS</span>
-                        <span>{m.metadata?.player_b_name || "Player 2"}: {m.score_b}</span>
+                        <span>{m.metadata?.player_b_name || "Player 2"}: {m.score_b === null ? "Hidden" : m.score_b}</span>
                       </div>
                     </div>
 

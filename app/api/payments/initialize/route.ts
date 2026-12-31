@@ -66,12 +66,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let finalAmountKobo = Number(plan.price_kobo);
+    // Temporary site-wide free mode: preserve tier entitlements, but do not charge.
+    const FREE_MODE = true;
+    let finalAmountKobo = FREE_MODE ? 0 : Number(plan.price_kobo);
     let discountKobo = 0;
     let appliedCouponId: string | null = null;
 
     // 2. Validate coupon if provided
-    if (couponCode && typeof couponCode === "string" && couponCode.trim()) {
+    if (!FREE_MODE && couponCode && typeof couponCode === "string" && couponCode.trim()) {
       let couponValid = false;
       const { data: couponRes, error: couponErr } = await supabase.rpc("validate_and_apply_coupon", {
         p_code: couponCode.trim(),
@@ -108,8 +110,9 @@ export async function POST(request: NextRequest) {
 
     // 3. Handle 100% discount or Free Tier directly without gateway
     if (finalAmountKobo <= 0) {
-      const periodEnd = new Date();
-      periodEnd.setDate(periodEnd.getDate() + (plan.interval === "yearly" ? 365 : 30));
+      const periodEnd = FREE_MODE
+        ? new Date("2099-12-31T23:59:59.999Z")
+        : new Date(Date.now() + (plan.interval === "yearly" ? 365 : 30) * 24 * 60 * 60 * 1000);
 
       const { data: existingSub } = await supabase
         .from("user_subscriptions")

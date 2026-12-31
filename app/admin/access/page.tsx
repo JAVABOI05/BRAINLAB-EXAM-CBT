@@ -24,7 +24,7 @@ interface Tier {
   tier_priority: number;
   is_active: boolean;
   is_retired: boolean;
-  access_tier_features?: any[];
+  access_tier_features?: unknown[];
 }
 
 interface Programme {
@@ -50,6 +50,25 @@ interface FeatureItem {
   quota_unit: string | null;
   quota_period: string | null;
   is_active: boolean;
+}
+
+interface StudentSearchResult {
+  id: string;
+  email: string;
+  full_name?: string | null;
+  phone?: string | null;
+  entitlements?: {
+    effective_tier?: {
+      name?: string | null;
+      priority?: number | null;
+    } | null;
+  } | null;
+}
+
+interface MigrationDryRun {
+  totalActiveFound: number;
+  eligibleForMigration: number;
+  unmappedTiers: number;
 }
 
 interface AccessCode {
@@ -118,8 +137,8 @@ export default function AccessAndCohortCentrePage() {
 
   // Student Search & Grant form
   const [studentQuery, setStudentQuery] = useState("");
-  const [searchedStudents, setSearchedStudents] = useState<any[]>([]);
-  const [selectedStudent, setSelectedStudent] = useState<any | null>(null);
+  const [searchedStudents, setSearchedStudents] = useState<StudentSearchResult[]>([]);
+  const [selectedStudent, setSelectedStudent] = useState<StudentSearchResult | null>(null);
   const [grantTierId, setGrantTierId] = useState("");
   const [grantFeatureKey, setGrantFeatureKey] = useState("");
   const [grantLevel, setGrantLevel] = useState("");
@@ -142,7 +161,7 @@ export default function AccessAndCohortCentrePage() {
   const [generatedPlainCodes, setGeneratedPlainCodes] = useState<string[] | null>(null);
 
   // Migration dry run state
-  const [migrationDryRun, setMigrationDryRun] = useState<any | null>(null);
+  const [migrationDryRun, setMigrationDryRun] = useState<MigrationDryRun | null>(null);
 
   const loadTabData = useCallback(
     async (tab: TabKey) => {
@@ -170,8 +189,8 @@ export default function AccessAndCohortCentrePage() {
         } else {
           setError(data.error || "Failed to load tab data.");
         }
-      } catch (err: any) {
-        setError(err.message || "Network error loading access data.");
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Network error loading access data.");
       } finally {
         setLoading(false);
       }
@@ -243,8 +262,8 @@ export default function AccessAndCohortCentrePage() {
       } else {
         setError(data.error || "Failed to assign grant.");
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to submit grant.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to submit grant.");
     } finally {
       setBusy(false);
     }
@@ -278,8 +297,8 @@ export default function AccessAndCohortCentrePage() {
       } else {
         setError(data.error || "Failed to create programme.");
       }
-    } catch (err: any) {
-      setError(err.message || "Network error creating programme.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Network error creating programme.");
     } finally {
       setBusy(false);
     }
@@ -312,8 +331,8 @@ export default function AccessAndCohortCentrePage() {
       } else {
         setError(data.error || "Failed to generate codes.");
       }
-    } catch (err: any) {
-      setError(err.message || "Network error generating codes.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Network error generating codes.");
     } finally {
       setBusy(false);
     }
@@ -335,8 +354,8 @@ export default function AccessAndCohortCentrePage() {
       } else {
         setError(data.error || "Dry run evaluation failed.");
       }
-    } catch (err: any) {
-      setError(err.message || "Dry run network error.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Dry run network error.");
     } finally {
       setBusy(false);
     }
@@ -728,7 +747,7 @@ export default function AccessAndCohortCentrePage() {
                     <label className="text-xs font-bold text-slate-500">Voucher Purpose</label>
                     <select
                       value={codePurpose}
-                      onChange={(e) => setCodePurpose(e.target.value as any)}
+                      onChange={(e) => setCodePurpose(e.target.value as "single_mock_pass" | "subscription_grant")}
                       className={inputClass}
                     >
                       <option value="single_mock_pass">Single CBT Mock Exam Pass (Credit Only)</option>
@@ -879,26 +898,12 @@ export default function AccessAndCohortCentrePage() {
           {/* TAB 8: COMMERCIAL SETTINGS */}
           {activeTab === "commercial" && (
             <div className={panelClass}>
-              <h3 className="text-lg font-bold">Commercial & Billing Gateway Settings</h3>
+              <h3 className="text-lg font-bold">Free Access Mode</h3>
               <p className="text-xs text-slate-500 mt-1">
-                Paystack & BACHS subscription price plan references in Nigerian Naira (NGN).
+                BrainLab is currently operating without subscription or entry charges. Existing transaction history is retained for audit purposes; new checkout is disabled.
               </p>
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-                  <p className="text-xs font-bold text-slate-400 uppercase">Premium Study</p>
-                  <p className="text-2xl font-black mt-1">₦2,500 <span className="text-xs font-normal text-slate-500">/mo</span></p>
-                  <p className="text-xs text-slate-500 mt-1">5 daily CBT mocks, 250 AI hints</p>
-                </div>
-                <div className="border border-blue-500/50 bg-blue-50/20 dark:bg-blue-950/20 rounded-xl p-4">
-                  <p className="text-xs font-bold text-blue-600 uppercase">BrainLab Plus</p>
-                  <p className="text-2xl font-black mt-1">₦5,000 <span className="text-xs font-normal text-slate-500">/mo</span></p>
-                  <p className="text-xs text-slate-500 mt-1">Unlimited CBT mocks, 1,000 AI hints, STEM Studio 3D</p>
-                </div>
-                <div className="border border-amber-500/50 bg-amber-50/20 dark:bg-amber-950/20 rounded-xl p-4">
-                  <p className="text-xs font-bold text-amber-600 uppercase">BrainLab Apex</p>
-                  <p className="text-2xl font-black mt-1">₦15,000 <span className="text-xs font-normal text-slate-500">/term</span></p>
-                  <p className="text-xs text-slate-500 mt-1">Universal platform access, 5,000 AI hints, Arena Host</p>
-                </div>
+              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm font-semibold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                All student-facing platform access is free during this period. No payment is required for CBT practice, learning resources, or Competition Arena participation.
               </div>
             </div>
           )}

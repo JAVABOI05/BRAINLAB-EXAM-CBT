@@ -145,8 +145,7 @@ export default function CompetitionArenaAdminPage() {
   const [newCompDuration, setNewCompDuration] = useState(300);
   const [newComp1v1Identical, setNewComp1v1Identical] = useState(false);
   const [newCompVisibility, setNewCompVisibility] = useState("public");
-  const [newCompAccessMode, setNewCompAccessMode] = useState<"free" | "code" | "request" | "paid">("free");
-  const [newCompEntryFeeNaira, setNewCompEntryFeeNaira] = useState("0");
+  const [newCompAccessMode, setNewCompAccessMode] = useState<"free" | "code" | "request">("free");
   const [newCompApprovalMode, setNewCompApprovalMode] = useState<"automatic" | "manual">("automatic");
   const [newCompRegistrationOpen, setNewCompRegistrationOpen] = useState("");
   const [newCompRegistrationClose, setNewCompRegistrationClose] = useState("");
@@ -212,14 +211,27 @@ export default function CompetitionArenaAdminPage() {
     return fetch(input, { ...init, headers });
   }, []);
 
+  const readAdminJson = async (response: Response, fallback: string) => {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(typeof data?.error === "string" ? data.error : `${fallback} (HTTP ${response.status})`);
+    }
+    return data;
+  };
+
   // Load initial session
   useEffect(() => {
     async function init() {
       try {
         const user = await getAdminSession();
+        if (!user) {
+          setError("Access denied. Sign in with an authorised Competition Arena administrator account.");
+          return;
+        }
         setAdminUser(user);
         await Promise.all([loadCompetitions(), loadBanks()]);
       } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Unable to verify Competition Arena administrator access.");
         console.warn("Failed initializing admin session:", err);
       } finally {
         setLoading(false);
@@ -231,11 +243,10 @@ export default function CompetitionArenaAdminPage() {
   const loadCompetitions = async () => {
     try {
       const res = await authFetch("/api/competition/competitions");
-      if (res.ok) {
-        const data = await res.json();
-        setCompetitions(data.competitions || []);
-      }
+      const data = await readAdminJson(res, "Unable to load competitions.");
+      setCompetitions(Array.isArray(data.competitions) ? data.competitions : []);
     } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load competitions.");
       console.warn("Error loading competitions:", err);
     }
   };
@@ -243,16 +254,15 @@ export default function CompetitionArenaAdminPage() {
   const loadBanks = async () => {
     try {
       const res = await authFetch("/api/competition/banks");
-      if (res.ok) {
-        const data = await res.json();
-        const b = data.banks || [];
-        setBanks(b);
-        if (b.length > 0 && !selectedBankId) {
-          setSelectedBankId(b[0].id);
-          loadBankQuestions(b[0].id);
-        }
+      const data = await readAdminJson(res, "Unable to load question banks.");
+      const b = Array.isArray(data.banks) ? data.banks : [];
+      setBanks(b);
+      if (b.length > 0 && !selectedBankId) {
+        setSelectedBankId(b[0].id);
+        void loadBankQuestions(b[0].id);
       }
     } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load question banks.");
       console.warn("Error loading banks:", err);
     }
   };
@@ -261,11 +271,10 @@ export default function CompetitionArenaAdminPage() {
     if (!bankId) return;
     try {
       const res = await authFetch(`/api/competition/banks/${bankId}/questions`);
-      if (res.ok) {
-        const data = await res.json();
-        setBankQuestions(data.questions || []);
-      }
+      const data = await readAdminJson(res, "Unable to load bank questions.");
+      setBankQuestions(Array.isArray(data.questions) ? data.questions : []);
     } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load bank questions.");
       console.warn("Error loading questions for bank:", err);
     }
   };
@@ -273,11 +282,10 @@ export default function CompetitionArenaAdminPage() {
   const loadModerationCases = async () => {
     try {
       const res = await authFetch("/api/competition/moderation");
-      if (res.ok) {
-        const data = await res.json();
-        setModerationCases(data.cases || []);
-      }
+      const data = await readAdminJson(res, "Unable to load moderation cases.");
+      setModerationCases(Array.isArray(data.cases) ? data.cases : []);
     } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load moderation cases.");
       console.warn("Error loading moderation cases:", err);
     }
   };
@@ -285,11 +293,10 @@ export default function CompetitionArenaAdminPage() {
   const loadRewardProposals = async () => {
     try {
       const res = await authFetch("/api/competition/rewards");
-      if (res.ok) {
-        const data = await res.json();
-        setRewardProposals(data.proposals || []);
-      }
+      const data = await readAdminJson(res, "Unable to load reward proposals.");
+      setRewardProposals(Array.isArray(data.proposals) ? data.proposals : []);
     } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load reward proposals.");
       console.warn("Error loading reward proposals:", err);
     }
   };
@@ -297,11 +304,10 @@ export default function CompetitionArenaAdminPage() {
   const loadAuditLogs = async () => {
     try {
       const res = await authFetch("/api/competition/audit-logs");
-      if (res.ok) {
-        const data = await res.json();
-        setAuditLogs(data.logs || []);
-      }
+      const data = await readAdminJson(res, "Unable to load audit logs.");
+      setAuditLogs(Array.isArray(data.logs) ? data.logs : []);
     } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load audit logs.");
       console.warn("Error loading audit logs:", err);
     }
   };
@@ -309,43 +315,43 @@ export default function CompetitionArenaAdminPage() {
   const loadLiveMatches = useCallback(async () => {
     try {
       const res = await authFetch("/api/competition/spectators");
-      if (res.ok) {
-        const d = await res.json();
-        setLiveMatches(d.matches || []);
-      }
-    } catch {}
-  }, []);
+      const d = await readAdminJson(res, "Unable to load live matches.");
+      setLiveMatches(Array.isArray(d.matches) ? d.matches : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load live matches.");
+    }
+  }, [authFetch]);
 
   const loadAdminSquads = useCallback(async () => {
     try {
       const res = await authFetch("/api/competition/teams");
-      if (res.ok) {
-        const d = await res.json();
-        setAdminSquads(d.teams || []);
-      }
-    } catch {}
-  }, []);
+      const d = await readAdminJson(res, "Unable to load squad governance data.");
+      setAdminSquads(Array.isArray(d.teams) ? d.teams : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load squad governance data.");
+    }
+  }, [authFetch]);
 
   const loadAdminDisputes = useCallback(async () => {
     try {
       const res = await authFetch("/api/competition/disputes");
-      if (res.ok) {
-        const d = await res.json();
-        setAdminDisputes(d.disputes || []);
-      }
-    } catch {}
+      const d = await readAdminJson(res, "Unable to load disputes.");
+      setAdminDisputes(Array.isArray(d.disputes) ? d.disputes : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load disputes.");
+    }
   }, [authFetch]);
 
   const loadEmergencyControls = useCallback(async () => {
     try {
       const res = await authFetch("/api/competition/emergency-controls");
-      if (res.ok) {
-        const d = await res.json();
-        if (d.controls) setEmergencyControls(d.controls);
-        setScopedEmergencyControls(d.scopedControls || []);
-      }
-    } catch {}
-  }, []);
+      const d = await readAdminJson(res, "Unable to load emergency controls.");
+      if (d.controls) setEmergencyControls(d.controls);
+      setScopedEmergencyControls(Array.isArray(d.scopedControls) ? d.scopedControls : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load emergency controls.");
+    }
+  }, [authFetch]);
 
   const handleSaveEmergencyControls = async () => {
     if (adminUser?.role !== "super_admin") {
@@ -443,7 +449,6 @@ export default function CompetitionArenaAdminPage() {
           question_bank_id: newCompSourceMode !== "main_bank" ? newCompBankId : null,
           visibility: newCompVisibility,
           access_mode: newCompAccessMode,
-          entry_fee_kobo: newCompAccessMode === "paid" ? Math.round((Number(newCompEntryFeeNaira) || 0) * 100) : 0,
           approval_mode: newCompApprovalMode,
           registration_opens_at: newCompRegistrationOpen || null,
           registration_closes_at: newCompRegistrationClose || null,
@@ -705,6 +710,29 @@ export default function CompetitionArenaAdminPage() {
     }
   };
 
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-slate-50 dark:bg-slate-950 p-8 flex items-center justify-center">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-8 py-6 text-center shadow-sm">
+          <div className="text-sm font-bold text-slate-900 dark:text-white">Verifying Competition Arena access…</div>
+          <p className="mt-2 text-xs text-slate-500">Loading administrator workspace.</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (!adminUser) {
+    return (
+      <main className="min-h-screen bg-slate-50 dark:bg-slate-950 p-8 flex items-center justify-center">
+        <div className="max-w-md rounded-2xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-slate-900 p-6 text-center shadow-sm">
+          <h1 className="text-lg font-black text-slate-950 dark:text-white">Administrator access required</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{error || "Sign in with an authorised Competition Arena administrator account."}</p>
+          <Link href="/admin/login" className="mt-5 inline-flex rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white">Return to admin login</Link>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <div className="admin-page-container arena-admin p-6 max-w-7xl mx-auto space-y-6">
       {/* Top Banner / Hero */}
@@ -827,7 +855,7 @@ export default function CompetitionArenaAdminPage() {
             activeTab === "live_matches" ? "bg-blue-600 text-white shadow-md" : "text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
           }`}
         >
-          👁️ Live Matches (${liveMatches.length})
+          👁️ Live Matches ({liveMatches.length})
         </button>
         <button
           onClick={() => handleTabChange("squads")}
@@ -835,7 +863,7 @@ export default function CompetitionArenaAdminPage() {
             activeTab === "squads" ? "bg-blue-600 text-white shadow-md" : "text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
           }`}
         >
-          🛡️ Squad Governance (${adminSquads.length})
+          🛡️ Squad Governance ({adminSquads.length})
         </button>
         <button
           onClick={() => handleTabChange("disputes")}
@@ -843,7 +871,7 @@ export default function CompetitionArenaAdminPage() {
             activeTab === "disputes" ? "bg-blue-600 text-white shadow-md" : "text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"
           }`}
         >
-          ⚖️ Disputes Queue (${adminDisputes.filter((d) => d.status === "pending").length})
+          ⚖️ Disputes Queue ({adminDisputes.filter((d) => d.status === "pending").length})
         </button>
         <button
           onClick={() => handleTabChange("emergency")}
@@ -1772,7 +1800,7 @@ export default function CompetitionArenaAdminPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-gray-700">Access Mode
                     <select value={newCompAccessMode} onChange={e => setNewCompAccessMode(e.target.value as typeof newCompAccessMode)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl">
-                      <option value="free">Free entry</option><option value="code">Access code</option><option value="request">Request approval</option><option value="paid">Paid (BACHS)</option>
+                      <option value="free">Free entry</option><option value="code">Access code</option><option value="request">Request approval</option>
                     </select>
                   </label>
                   <label className="block text-xs font-semibold text-gray-700">Approval
@@ -1781,9 +1809,6 @@ export default function CompetitionArenaAdminPage() {
                     </select>
                   </label>
                 </div>
-                {newCompAccessMode === "paid" && <label className="block text-xs font-semibold text-gray-700">Entry fee (₦)
-                  <input type="number" min="1" step="1" required value={newCompEntryFeeNaira} onChange={e => setNewCompEntryFeeNaira(e.target.value)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl" />
-                </label>}
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-xs font-semibold text-gray-700">Registration opens
                     <input type="datetime-local" value={newCompRegistrationOpen} onChange={e => setNewCompRegistrationOpen(e.target.value)} className="mt-1 w-full p-2.5 border border-gray-300 rounded-xl" />

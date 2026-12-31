@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
 import { supabase } from "../../lib/supabase";
 
 interface Campaign {
@@ -29,7 +28,6 @@ export default function StudentRewardsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [redemptions, setRedemptions] = useState<UserRedemption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const loadRewards = useCallback(async () => {
     // 1. Fetch available public campaigns
@@ -63,14 +61,6 @@ export default function StudentRewardsPage() {
     return () => window.clearTimeout(timer);
   }, [loadRewards]);
 
-  function copyToClipboard(code: string) {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(code);
-      setCopiedCode(code);
-      setTimeout(() => setCopiedCode(null), 2500);
-    }
-  }
-
   return (
     <div className="public-surface flex min-h-screen flex-col bg-slate-50 text-slate-900">
       
@@ -82,7 +72,7 @@ export default function StudentRewardsPage() {
             </span>
             <h1 className="mt-3 text-3xl font-black text-slate-950">My Rewards &amp; Offers</h1>
             <p className="mt-1 text-sm text-slate-600">
-              Claim verified discount codes to save on monthly study passes and CBT test packs.
+              BrainLab is currently free. Promo codes are temporarily inactive, while your previous redemption history remains available.
             </p>
           </div>
 
@@ -105,33 +95,17 @@ export default function StudentRewardsPage() {
                         <span className="rounded-md bg-indigo-50 px-2.5 py-1 font-mono text-sm font-black text-indigo-700 border border-indigo-200">
                           {camp.code}
                         </span>
-                        <span className="text-xs font-black uppercase text-emerald-700">
-                          {camp.discount_type === "percentage"
-                            ? `${camp.discount_value}% OFF`
-                            : `₦${Number(camp.discount_value).toLocaleString()} OFF`}
-                        </span>
+                        <span className="text-xs font-black uppercase text-slate-500">Temporarily inactive</span>
                       </div>
                       <h3 className="mt-3 text-base font-bold text-slate-900">{camp.name}</h3>
                       <p className="mt-1 text-xs text-slate-500">{camp.description}</p>
                       <p className="mt-2 text-[11px] text-slate-400">
-                        Min. spend: ₦{(camp.min_spend_kobo / 100).toLocaleString()} · Valid until{" "}
-                        {camp.expires_at ? new Date(camp.expires_at).toLocaleDateString() : "further notice"}
+                        Promotions will be reactivated only if BrainLab introduces paid offers again.
                       </p>
                     </div>
 
-                    <div className="mt-5 flex items-center gap-2 pt-3 border-t border-slate-100">
-                      <button
-                        onClick={() => copyToClipboard(camp.code)}
-                        className="flex-1 rounded-xl bg-slate-100 py-2 text-xs font-bold text-slate-800 hover:bg-slate-200 transition"
-                      >
-                        {copiedCode === camp.code ? "✓ Code Copied!" : "Copy Code"}
-                      </button>
-                      <Link
-                        href="/pricing"
-                        className="rounded-xl bg-[#012153] px-4 py-2 text-xs font-bold text-white hover:bg-[#093278] transition"
-                      >
-                        Use Now →
-                      </Link>
+                    <div className="mt-5 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-500">
+                      No coupon is needed while all current platform access is free.
                     </div>
                   </article>
                 ))}
@@ -139,13 +113,13 @@ export default function StudentRewardsPage() {
             )}
           </section>
 
-          {/* Past Redemptions & Total Savings */}
+          {/* Historical Redemptions */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900">Your Redeemed Savings</h2>
+            <h2 className="text-base font-bold text-slate-900">Previous Redemptions</h2>
             <div className="mt-4">
               {redemptions.length === 0 ? (
                 <p className="text-xs text-slate-500">
-                  You haven&apos;t redeemed any discount codes yet. Copy one of the codes above to apply at checkout!
+                  You have no previous promo redemptions. All current BrainLab access is free.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -161,9 +135,7 @@ export default function StudentRewardsPage() {
                         <p className="text-[11px] text-slate-500">{red.coupon_campaigns?.name}</p>
                       </div>
                       <div className="text-right">
-                        <span className="text-xs font-extrabold text-emerald-600">
-                          Saved ₦{(red.discount_applied_kobo / 100).toLocaleString()}
-                        </span>
+                        <span className="text-xs font-extrabold text-emerald-600">Redeemed</span>
                         <p className="text-[10px] text-slate-400">
                           {new Date(red.redeemed_at).toLocaleDateString()}
                         </p>

@@ -18,8 +18,8 @@ export async function GET(req: NextRequest) {
       .order("display_name", { ascending: true })
       .limit(100);
 
-    // An empty query returns the first page of registered BrainLab members;
-    // a supplied query searches private and public profiles by display name.
+    // Private Arena profiles remain discoverable to authenticated members for
+    // squad invitations; the invitation endpoint validates team membership.
     if (query) profileQuery = profileQuery.ilike("display_name", `%${query}%`);
 
     const { data, error } = await profileQuery;

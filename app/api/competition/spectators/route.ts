@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
         participant_a_id, participant_b_id,
         duration_seconds, started_at, spectator_delay_seconds, metadata
       `)
-      .eq("status", "in_progress")
+      .in("status", ["lobby", "in_progress"])
       .order("started_at", { ascending: false })
       .limit(50);
 
@@ -31,12 +31,29 @@ export async function GET(req: NextRequest) {
       : { data: [], error: null };
     if (competitionsError) throw competitionsError;
     const competitionMap = new Map((competitions || []).map((competition) => [competition.id, competition]));
+    // Standalone 1v1 challenges do not belong to a competition row. They are
+    // Arena broadcasts and must remain discoverable; team/official matches
+    // still require an explicitly public competition spectator setting.
     const visibleMatches = isAdmin
       ? (matches || [])
       : (matches || []).filter((match) => {
-          const competition = match.competition_id ? competitionMap.get(match.competition_id) : undefined;
+          if (!match.competition_id) return match.match_type !== "team_vs_team";
+          const competition = competitionMap.get(match.competition_id);
           return competition?.visibility === "public" && competition.allow_spectators === true;
         });
+
+    // Resolve only public competition identities. Do not expose auth IDs or
+    // private metadata in the spectator directory.
+    const participantIds = Array.from(new Set(visibleMatches.flatMap((match) =>
+      [match.participant_a_id, match.participant_b_id].filter((id): id is string => Boolean(id))
+    )));
+    const { data: publicProfiles, error: profilesError } = participantIds.length
+      ? await supabase.from("competition_public_profiles")
+          .select("user_id, display_name")
+          .in("user_id", participantIds)
+      : { data: [], error: null };
+    if (profilesError) throw profilesError;
+    const profileNames = new Map((publicProfiles || []).map((profile) => [profile.user_id, profile.display_name]));
 
     // Fetch spectator counts
     const matchIds = visibleMatches.map((m) => m.id);
@@ -59,7 +76,8 @@ export async function GET(req: NextRequest) {
 
     const liveMatches = visibleMatches.map((match) => {
       const competition = match.competition_id ? competitionMap.get(match.competition_id) : undefined;
-      const canShowScores = isAdmin || (
+      const isStandaloneDuel = !match.competition_id && match.match_type !== "team_vs_team";
+      const canShowScores = isAdmin || isStandaloneDuel || (
         competition?.spectator_scoreboard_visible === true &&
         competition.results_visibility === "public"
       );
@@ -70,8 +88,14 @@ export async function GET(req: NextRequest) {
         competition_id: _competitionId,
         ...safeMatch
       } = match;
+      const metadata = match.metadata && typeof match.metadata === "object" ? match.metadata as Record<string, unknown> : {};
       return {
         ...safeMatch,
+        metadata: {
+          subject: typeof metadata.subject === "string" ? metadata.subject : "General",
+          player_a_name: profileNames.get(match.participant_a_id) || (typeof metadata.player_a_name === "string" ? metadata.player_a_name : "Player A"),
+          player_b_name: profileNames.get(match.participant_b_id) || (typeof metadata.player_b_name === "string" ? metadata.player_b_name : "Player B"),
+        },
         score_a: canShowScores ? match.score_a : null,
         score_b: canShowScores ? match.score_b : null,
         spectators_count: countsMap[match.id] || 0,
@@ -98,13 +122,13 @@ export async function POST(req: NextRequest) {
     const supabase = getSupabaseServerClient();
     const { data: match, error: matchError } = await supabase
       .from("competition_matches")
-      .select("id, status, competition_id")
+      .select("id, status, competition_id, match_type")
       .eq("id", match_id)
       .maybeSingle();
     if (matchError) throw matchError;
     if (!match) return NextResponse.json({ error: "Match not found." }, { status: 404 });
-    if (match.status !== "in_progress") {
-      return NextResponse.json({ error: "Only live matches accept spectator sessions." }, { status: 409 });
+    if (match.status !== "lobby" && match.status !== "in_progress") {
+      return NextResponse.json({ error: "Only live or waiting matches accept spectator sessions." }, { status: 409 });
     }
 
     let competition: { visibility?: string; allow_spectators?: boolean } | null = null;
@@ -119,7 +143,8 @@ export async function POST(req: NextRequest) {
     }
     const role = user ? await resolveAdminRole(user.id) : null;
     const isAdmin = ["super_admin", "platform_admin", "competition_admin", "competition_moderator"].includes(role || "");
-    if (!isAdmin && (!competition || competition.visibility !== "public" || competition.allow_spectators !== true)) {
+    const isStandaloneDuel = !match.competition_id && match.match_type !== "team_vs_team";
+    if (!isAdmin && !isStandaloneDuel && (!competition || competition.visibility !== "public" || competition.allow_spectators !== true)) {
       return NextResponse.json({ error: "Spectator access is not enabled for this match." }, { status: 403 });
     }
 
