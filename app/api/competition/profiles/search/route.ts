@@ -13,14 +13,13 @@ export async function GET(req: NextRequest) {
     let profileQuery = supabase
       .from("competition_public_profiles")
       .select("display_name, slug, avatar_url")
-      // Discovery is independent of whether a player accepts direct challenges.
-      .eq("visibility", "public")
+      .eq("is_available", true)
       .neq("user_id", user.id)
       .order("display_name", { ascending: true })
       .limit(100);
 
-    // Return publicly discoverable registered members. The invitation endpoint
-    // separately validates active team membership and invitation eligibility.
+    // Private Arena profiles remain discoverable to authenticated members for
+    // squad invitations; the invitation endpoint validates team membership.
     if (query) profileQuery = profileQuery.ilike("display_name", `%${query}%`);
 
     const { data, error } = await profileQuery;
