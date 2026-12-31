@@ -13,13 +13,14 @@ export async function GET(req: NextRequest) {
     let profileQuery = supabase
       .from("competition_public_profiles")
       .select("display_name, slug, avatar_url")
-      .eq("is_available", true)
+      // Discovery is independent of whether a player accepts direct challenges.
+      .eq("visibility", "public")
       .neq("user_id", user.id)
       .order("display_name", { ascending: true })
       .limit(100);
 
-    // An empty query returns the first page of registered BrainLab members;
-    // a supplied query searches private and public profiles by display name.
+    // Return publicly discoverable registered members. The invitation endpoint
+    // separately validates active team membership and invitation eligibility.
     if (query) profileQuery = profileQuery.ilike("display_name", `%${query}%`);
 
     const { data, error } = await profileQuery;
