@@ -201,7 +201,7 @@ export async function POST(req: NextRequest) {
     if (submittedFounderSlugs.length > 9) {
       return NextResponse.json({ error: "A team request may include at most nine invited founders plus the requester." }, { status: 400 });
     }
-    const founderSlugs = Array.from(new Set(submittedFounderSlugs));
+    const founderSlugs: string[] = Array.from(new Set<string>(submittedFounderSlugs));
     if (founderSlugs.length < 1) {
       return NextResponse.json({ error: "Invite at least one other registered BrainLab member as a founding member. All founders must accept before approval." }, { status: 400 });
     }
@@ -214,7 +214,7 @@ export async function POST(req: NextRequest) {
     const [{ data: admins, error: adminsError }, { data: legacyAdmins, error: legacyAdminsError }, verifiedUsers] = await Promise.all([
       service.from("admin_profiles").select("user_id"),
       service.from("admin_users").select("id"),
-      Promise.all(founderIdsRequested.map((id) => service.auth.admin.getUserById(id))),
+      Promise.all(founderIdsRequested.map((id: string) => service.auth.admin.getUserById(id))),
     ]);
     if (adminsError) throw adminsError;
     if (legacyAdminsError) throw legacyAdminsError;
