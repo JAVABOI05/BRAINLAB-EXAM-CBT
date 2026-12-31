@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
         score_a, score_b, winner_id, winner_team_id,
         duration_seconds, started_at, ended_at, paused_at,
         remaining_seconds_at_pause, spectator_delay_seconds,
-        questions_snapshot, metadata, created_at
+        questions_snapshot, answer_keys_snapshot, metadata, created_at
       `)
       .eq("id", matchId)
       .single();
@@ -214,6 +214,12 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
         (revealMode === "after_competition" && competitionCompleted);
 
       const safeItem = { ...item };
+      const answerKeys = match.answer_keys_snapshot && typeof match.answer_keys_snapshot === "object"
+        ? match.answer_keys_snapshot as Record<string, string>
+        : {};
+      if (canRevealThisQuestion && revealMode !== "never" && answerKeys[questionId]) {
+        safeItem.correct_answer = String(answerKeys[questionId]).trim().toUpperCase();
+      }
       if (!canRevealThisQuestion || revealMode === "never") {
         delete safeItem.correct_answer;
         delete safeItem.answer;
