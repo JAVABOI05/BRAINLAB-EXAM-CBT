@@ -392,6 +392,12 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
           </div>
         </div>
 
+        {securityNotice && !isSpectator && (
+          <div role="status" className="absolute left-1/2 top-full mt-1 z-50 -translate-x-1/2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-center text-xs font-semibold text-amber-500 shadow-lg">
+            {securityNotice}
+          </div>
+        )}
+
         {/* TIMER & STATUS PILL */}
         <div className="flex items-center gap-4">
           {match.status === "in_progress" && (
