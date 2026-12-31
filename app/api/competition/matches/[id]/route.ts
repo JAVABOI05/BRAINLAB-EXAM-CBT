@@ -308,6 +308,60 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
       .eq("user_id", user.id)
       .maybeSingle();
 
+    // ACTION: SECURITY EVENT — the browser reports focus loss, but the server
+    // owns the count and enforcement threshold. Client-provided counts are ignored.
+    if (action === "security_event") {
+      if (!myParticipant) {
+        return NextResponse.json({ error: "Only match participants can report match security events." }, { status: 403 });
+      }
+      if (match.status !== "in_progress") {
+        return NextResponse.json({ error: "Security events are accepted only during a live match." }, { status: 409 });
+      }
+      const eventType = body.event_type === "focus_lost" ? "focus_lost" : "tab_hidden";
+      const { error: eventError } = await supabase.from("competition_match_security_events").insert({
+        match_id: matchId,
+        user_id: user.id,
+        event_type: eventType,
+      });
+      if (eventError) throw eventError;
+
+      const { count, error: countError } = await supabase
+        .from("competition_match_security_events")
+        .select("id", { count: "exact", head: true })
+        .eq("match_id", matchId)
+        .eq("user_id", user.id)
+        .in("event_type", ["tab_hidden", "focus_lost"]);
+      if (countError) throw countError;
+
+      const metadata = match.metadata && typeof match.metadata === "object"
+        ? match.metadata as Record<string, unknown>
+        : {};
+      const antiCheat = metadata.anti_cheat && typeof metadata.anti_cheat === "object"
+        ? metadata.anti_cheat as Record<string, unknown>
+        : {};
+      const configuredLimit = Number(antiCheat.tab_switch_limit);
+      const violationLimit = Number.isFinite(configuredLimit) && configuredLimit >= 1
+        ? Math.min(Math.floor(configuredLimit), 10)
+        : 3;
+      const violationCount = Number(count || 0);
+      if (violationCount >= violationLimit) {
+        await finalizeMatch(matchId, supabase);
+        return NextResponse.json({
+          ok: true,
+          violation_count: violationCount,
+          violation_limit: violationLimit,
+          auto_submitted: true,
+          message: "The match was automatically submitted after repeated focus violations.",
+        });
+      }
+      return NextResponse.json({
+        ok: true,
+        violation_count: violationCount,
+        violation_limit: violationLimit,
+        warning: true,
+      });
+    }
+
     // ACTION: HEARTBEAT
     if (action === "heartbeat") {
       if (myParticipant) {
