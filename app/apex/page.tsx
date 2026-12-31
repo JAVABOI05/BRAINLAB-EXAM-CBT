@@ -79,7 +79,15 @@ export default function ApexCohortPage() {
             .eq("status", "active")
             .limit(1);
 
-          if (enrolments && enrolments.length > 0) {
+          const { data: activeSubscription } = await supabase
+            .from("user_subscriptions")
+            .select("plan_id")
+            .eq("user_id", currentUser.id)
+            .eq("status", "active")
+            .in("plan_id", ["plus", "apex", "apex_cohort"])
+            .maybeSingle();
+
+          if ((enrolments && enrolments.length > 0) || activeSubscription) {
             setIsApexEnrolled(true);
           }
         }
