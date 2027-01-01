@@ -161,6 +161,23 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
         (isParticipant && resultsVisibility === "participants") ||
         (isParticipant && resultsVisibility === "after_completion" && match.status === "completed"));
 
+    // Standalone 1v1 spectators receive an answer-derived scoreboard delayed by
+    // the match's configured spectator_delay_seconds, rather than live scores.
+    const delayedScoresByUser: Record<string, number> = {};
+    const spectatorDelaySeconds = Number(match.spectator_delay_seconds) || 0;
+    if (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0) {
+      const delayedCutoff = new Date(Date.now() - spectatorDelaySeconds * 1000).toISOString();
+      const { data: delayedAnswers, error: delayedAnswersError } = await supabase
+        .from("competition_match_answers")
+        .select("user_id, points_awarded")
+        .eq("match_id", matchId)
+        .lte("submitted_at", delayedCutoff);
+      if (delayedAnswersError) throw delayedAnswersError;
+      for (const answer of delayedAnswers || []) {
+        delayedScoresByUser[answer.user_id] = (delayedScoresByUser[answer.user_id] || 0) + Number(answer.points_awarded || 0);
+      }
+    }
+
     // Enriched participants. Hidden results are not sent to the browser.
     const enrichedParticipants = (participants || []).map((participant) => {
       const { user_id: _privateUserId, ...publicParticipant } = participant;
@@ -175,7 +192,11 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
             ? "B"
             : participant.user_id === match.participant_a_id ? "A" : "B",
         is_me: Boolean(user && participant.user_id === user.id),
-        score: canSeeScores || Boolean(user && participant.user_id === user.id) ? participant.score : null,
+        score: canSeeScores || Boolean(user && participant.user_id === user.id)
+          ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0
+            ? delayedScoresByUser[participant.user_id] || 0
+            : participant.score)
+          : null,
         profile: profilesMap[participant.user_id] || { full_name: isSpectator ? "Private player" : participant.display_name || "Private player" },
       };
     });
@@ -249,8 +270,12 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
       winner_team_is_mine: Boolean(canSeeScores && user && match.winner_team_id &&
         participants?.some((participant) => participant.user_id === user.id && participant.team_id === match.winner_team_id)),
       has_winner: Boolean(canSeeScores && (match.winner_id || match.winner_team_id)),
-      score_a: canSeeScores ? match.score_a : null,
-      score_b: canSeeScores ? match.score_b : null,
+      score_a: canSeeScores
+        ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0 ? delayedScoresByUser[match.participant_a_id] || 0 : match.score_a)
+        : null,
+      score_b: canSeeScores
+        ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0 ? delayedScoresByUser[match.participant_b_id] || 0 : match.score_b)
+        : null,
       questions_snapshot: safeQuestions,
       remaining_seconds: remainingSeconds,
     };
