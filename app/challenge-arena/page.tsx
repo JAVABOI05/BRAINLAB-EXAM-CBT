@@ -158,6 +158,17 @@ interface LeaderboardEntry {
   };
 }
 
+interface SpectatorChallenge {
+  id: string;
+  subject: string;
+  question_count: number;
+  duration_minutes: number;
+  difficulty: string;
+  challenger_name: string;
+  challenged_name: string | null;
+  created_at: string;
+}
+
 interface SpectatorMatch {
   id: string;
   match_type: string;
@@ -197,6 +208,7 @@ export default function ChallengeArenaPage() {
   const [myTeamRole, setMyTeamRole] = useState<string | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [spectatorMatches, setSpectatorMatches] = useState<SpectatorMatch[]>([]);
+  const [spectatorChallenges, setSpectatorChallenges] = useState<SpectatorChallenge[]>([]);
 
   // Emergency Banner
   const [emergencyAlert, setEmergencyAlert] = useState<{ is_paused: boolean; announcement: string } | null>(null);
@@ -317,6 +329,7 @@ export default function ChallengeArenaPage() {
       if (specRes.ok) {
         const specJson = await specRes.json();
         setSpectatorMatches(specJson.matches || []);
+        setSpectatorChallenges(specJson.pending_challenges || []);
       }
     } catch (err) {
       console.error("Error loading arena data:", err);
@@ -1501,7 +1514,20 @@ export default function ChallengeArenaPage() {
               <p className="text-slate-400 text-xs">Watch active matches with 30-second anti-cheat broadcast latency</p>
             </div>
 
-            {spectatorMatches.length === 0 ? (
+            {spectatorChallenges.length > 0 && (
+              <section className={`rounded-3xl border p-5 ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
+                <div className="mb-4 flex items-center justify-between gap-3"><div><h3 className="font-black text-base">Pending acceptance</h3><p className="text-xs text-slate-400">Challenges waiting for an opponent to accept. Closed battles are not shown here.</p></div><span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-black text-amber-500">{spectatorChallenges.length}</span></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {spectatorChallenges.map(challenge => <article key={challenge.id} className={`rounded-2xl border p-4 ${isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+                    <div className="mb-2 flex items-center justify-between gap-2"><span className="text-[10px] font-black uppercase text-blue-400">{challenge.subject}</span><span className="text-[10px] font-bold text-amber-500">AWAITING ACCEPTANCE</span></div>
+                    <p className="text-sm font-black">{challenge.challenger_name} <span className="text-slate-500">vs</span> {challenge.challenged_name || "Open opponent"}</p>
+                    <p className="mt-1 text-xs text-slate-400">{challenge.question_count} questions · {challenge.duration_minutes} mins · {challenge.difficulty}</p>
+                  </article>)}
+                </div>
+              </section>
+            )}
+
+            {spectatorMatches.length === 0 && spectatorChallenges.length === 0 ? (
               <div className={`p-12 rounded-3xl border text-center shadow-lg ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
                 <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center">
                   <ArenaTabIcon id="spectate" className="w-8 h-8" />
