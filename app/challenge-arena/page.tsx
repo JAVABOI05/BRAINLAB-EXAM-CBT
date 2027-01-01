@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "../lib/supabase";
 import { useLearnerTheme } from "../components/LearnerThemeProvider";
 import ArenaThemeToggle from "../components/arena/ArenaThemeToggle";
@@ -110,6 +110,7 @@ interface Challenge {
   challenger_team?: { id: string; name: string; slug: string; avatar_url: string | null } | null;
   challenged_team?: { id: string; name: string; slug: string; avatar_url: string | null } | null;
   match_id?: string | null;
+  match?: { id: string; status: string; score_a?: number | null; score_b?: number | null; has_winner?: boolean; winner_is_me?: boolean } | null;
   created_at: string;
   challenger?: {
     display_name?: string;
@@ -157,6 +158,17 @@ interface LeaderboardEntry {
   };
 }
 
+interface SpectatorChallenge {
+  id: string;
+  subject: string;
+  question_count: number;
+  duration_minutes: number;
+  difficulty: string;
+  challenger_name: string;
+  challenged_name: string | null;
+  created_at: string;
+}
+
 interface SpectatorMatch {
   id: string;
   match_type: string;
@@ -175,6 +187,7 @@ interface SpectatorMatch {
 
 export default function ChallengeArenaPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isDark } = useLearnerTheme();
 
   // Navigation tabs
@@ -190,11 +203,17 @@ export default function ChallengeArenaPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [competitionLoadError, setCompetitionLoadError] = useState<string | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const [challengeView, setChallengeView] = useState<"ongoing" | "pending" | "closed">("pending");
+  useEffect(() => {
+    const requestedView = searchParams.get("battle");
+    if (requestedView === "ongoing" || requestedView === "pending" || requestedView === "closed") setChallengeView(requestedView);
+  }, [searchParams]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
   const [myTeamRole, setMyTeamRole] = useState<string | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [spectatorMatches, setSpectatorMatches] = useState<SpectatorMatch[]>([]);
+  const [spectatorChallenges, setSpectatorChallenges] = useState<SpectatorChallenge[]>([]);
 
   // Emergency Banner
   const [emergencyAlert, setEmergencyAlert] = useState<{ is_paused: boolean; announcement: string } | null>(null);
@@ -315,6 +334,7 @@ export default function ChallengeArenaPage() {
       if (specRes.ok) {
         const specJson = await specRes.json();
         setSpectatorMatches(specJson.matches || []);
+        setSpectatorChallenges(specJson.pending_challenges || []);
       }
     } catch (err) {
       console.error("Error loading arena data:", err);
@@ -1273,89 +1293,50 @@ export default function ChallengeArenaPage() {
               </div>
             )}
 
-            {/* OPEN CHALLENGES BOARD */}
-            <div className={`p-6 rounded-3xl border shadow-xl ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
-              <h3 className="text-base font-bold mb-4 flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-500" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-                <span>Pending &amp; Recent Challenges ({challenges.filter((c) => c.status === "pending" || (c.is_outgoing && c.status === "accepted")).length})</span>
-              </h3>
-
-              {challenges.filter((c) => c.status === "pending" || (c.is_outgoing && c.status === "accepted")).length === 0 ? (
-                <div className="text-center py-8 text-slate-400 text-xs">
-                  No open challenges currently pending. Be the first to issue a duel!
+            {/* 1V1 BATTLE LIFECYCLE */}
+            <section className={`rounded-3xl border shadow-xl p-5 sm:p-6 ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+                <div>
+                  <h3 className="text-base font-black">Your 1v1 Battle Centre</h3>
+                  <p className="text-xs text-slate-400 mt-1">Track every challenge from invitation through the match and final result.</p>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {challenges
-                    .filter((c) => c.status === "pending" || (c.is_outgoing && c.status === "accepted"))
-                    .map((chal) => (
-                      <div
-                        key={chal.id}
-                        className={`p-5 rounded-2xl border flex flex-col justify-between gap-4 transition hover:border-blue-500/50 ${
-                          isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <span className="text-xs font-black uppercase text-blue-400 bg-blue-500/10 px-2.5 py-0.5 rounded-full border border-blue-500/20">
-                              {chal.subject}
-                            </span>
-                            <span className="text-[11px] text-slate-400">{chal.duration_minutes} Mins</span>
-                          </div>
-                          <h4 className="font-bold text-sm">
-                            {chal.challenge_type === "team"
-                              ? (chal.challenger_team?.name || "Arena team")
-                              : (chal.challenger?.display_name || "Private player")}
-                          </h4>
-                          {chal.challenge_type === "team" && <p className="text-[11px] font-bold text-[#FF5238] mt-1">TEAM BATTLE · {chal.challenged_team?.name || "OPEN CHALLENGE"}</p>}
-                          <p className="text-xs text-slate-400 mt-1">
-                            {chal.question_count} Questions • {chal.difficulty.toUpperCase()} Difficulty
-                          </p>
-                        </div>
-
-                        {chal.is_outgoing && chal.status === "accepted" ? (
-                          <div className="flex flex-col gap-2">
-                            <span className="text-xs font-bold text-emerald-500 text-center">Challenge accepted · Match ready</span>
-                            {chal.match_id ? (
-                              <Link
-                                href={`/challenge-arena/matches/${chal.match_id}`}
-                                className="w-full rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-xs font-bold text-white hover:bg-emerald-500"
-                              >
-                                Enter Match Lobby →
-                              </Link>
-                            ) : (
-                              <span className="text-[11px] text-slate-500 text-center">The match lobby is being prepared. Refresh shortly.</span>
-                            )}
-                          </div>
-                        ) : chal.is_outgoing && chal.status === "pending" ? (
-                          <div className="flex flex-col gap-2">
-                            <span className="text-xs text-slate-400 italic text-center py-2">Your challenge is awaiting acceptance</span>
-                            <button type="button" onClick={() => void handleCancelChallenge(chal.id)} className="w-full rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-500 hover:bg-rose-500/10">Cancel Challenge</button>
-                          </div>
-                        ) : chal.is_outgoing ? (
-                          <span className="text-xs text-slate-400 italic text-center py-2">Challenge {chal.status}</span>
-                        ) : chal.challenge_type === "team" ? (
-                          <button
-                            disabled={!myTeamId || (myTeamRole !== "captain" && myTeamRole !== "co_captain") || submittingTeamChallenge}
-                            onClick={() => myTeamId && handleAcceptChallenge(chal.id, myTeamId)}
-                            className="w-full py-2.5 rounded-xl bg-[#FF5238] hover:bg-[#e9432d] disabled:opacity-40 text-white font-bold text-xs transition"
-                          >
-                            {!myTeamId ? "Join a team to accept" : myTeamRole === "captain" || myTeamRole === "co_captain" ? "Accept with My Team" : "Team leaders can accept"}
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleAcceptChallenge(chal.id)}
-                            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs transition shadow-md shadow-blue-600/20 transform active:scale-95 flex items-center justify-center gap-1.5"
-                          >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" y1="19" x2="19" y2="13" /><line x1="16" y1="16" x2="20" y2="20" /><line x1="19" y1="21" x2="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /></svg>
-                            <span>Accept & Enter Room</span>
-                          </button>
-                        )}
+                <button type="button" onClick={() => void loadArenaData()} className="self-start rounded-lg border border-blue-500/30 px-3 py-2 text-xs font-bold text-blue-500">Refresh battles</button>
+              </div>
+              <div className={`grid grid-cols-3 gap-2 rounded-xl p-1 mb-5 ${isDark ? "bg-[#081126]" : "bg-slate-100"}`}>
+                {([
+                  { id: "ongoing", label: "Ongoing", count: challenges.filter(c => c.status === "accepted" && ["lobby", "waiting", "in_progress", "paused"].includes(c.match?.status || (c.match_id ? "lobby" : ""))).length },
+                  { id: "pending", label: "Pending acceptance", count: challenges.filter(c => c.status === "pending").length },
+                  { id: "closed", label: "Closed", count: challenges.filter(c => ["declined", "expired", "completed", "cancelled"].includes(c.status) || (c.status === "accepted" && ["completed", "cancelled", "disputed"].includes(c.match?.status || ""))).length }
+                ] as const).map(tab => (
+                  <button key={tab.id} type="button" onClick={() => { setChallengeView(tab.id); router.push(`/challenge-arena?battle=${tab.id}`, { scroll: false }); }} className={`rounded-lg px-2 py-3 text-[11px] sm:text-xs font-black transition ${challengeView === tab.id ? "bg-blue-600 text-white shadow" : isDark ? "text-slate-400 hover:bg-slate-800" : "text-slate-500 hover:bg-white"}`}>
+                    {tab.label}<span className="ml-1 opacity-80">({tab.count})</span>
+                  </button>
+                ))}
+              </div>
+              {(() => {
+                const ongoing = challenges.filter(c => c.status === "accepted" && ["lobby", "waiting", "in_progress", "paused"].includes(c.match?.status || (c.match_id ? "lobby" : "")));
+                const pending = challenges.filter(c => c.status === "pending");
+                const closed = challenges.filter(c => ["declined", "expired", "completed", "cancelled"].includes(c.status) || (c.status === "accepted" && ["completed", "cancelled", "disputed"].includes(c.match?.status || "")));
+                const rows = challengeView === "ongoing" ? ongoing : challengeView === "pending" ? pending : closed;
+                if (!rows.length) return <div className="rounded-2xl border border-dashed border-slate-500/30 py-10 text-center"><p className="text-sm font-bold text-slate-400">{challengeView === "ongoing" ? "No ongoing battles" : challengeView === "pending" ? "No challenges awaiting acceptance" : "No closed battles yet"}</p><p className="text-xs text-slate-500 mt-1">{challengeView === "pending" ? "Issue a challenge or accept an open invitation to get started." : "Your battles will appear here as their status changes."}</p></div>;
+                return <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {rows.map(chal => {
+                    const matchStatus = chal.match?.status || (chal.match_id ? "lobby" : "");
+                    const isClosed = challengeView === "closed";
+                    return <article key={chal.id} className={`rounded-2xl border p-4 flex flex-col gap-3 ${isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-1 text-[10px] font-black uppercase">{chal.subject}</span>
+                        <span className="text-[10px] font-bold uppercase text-slate-400">{isClosed ? (matchStatus || chal.status) : challengeView === "ongoing" ? (matchStatus || "Lobby ready") : "Awaiting acceptance"}</span>
                       </div>
-                    ))}
-                </div>
-              )}
-            </div>
+                      <div><h4 className="font-black text-sm">{chal.challenge_type === "team" ? (chal.challenger_team?.name || "Arena squad") : (chal.challenger?.display_name || "Private player")} <span className="text-slate-500">vs</span> {chal.challenged_team?.name || chal.challenged?.display_name || (chal.is_outgoing ? "Open opponent" : "You")}</h4><p className="mt-1 text-xs text-slate-400">{chal.question_count} questions · {chal.duration_minutes} mins · {chal.difficulty.toUpperCase()}</p></div>
+                      {challengeView === "ongoing" && (chal.match_id ? <Link href={`/challenge-arena/matches/${chal.match_id}`} className="mt-auto rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-xs font-black text-white hover:bg-emerald-500">{matchStatus === "in_progress" ? "Re-enter live battle →" : "Enter battle lobby →"}</Link> : <p className="text-xs text-amber-500">Accepted — match room is being prepared. Refresh shortly.</p>)}
+                      {challengeView === "pending" && (chal.is_outgoing ? <><p className="text-xs text-slate-400">You issued this challenge. It is waiting for the opponent to accept.</p><button type="button" onClick={() => void handleCancelChallenge(chal.id)} className="mt-auto rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-500">Cancel challenge</button></> : <><p className="text-xs text-slate-400">Challenge received — accept to open the battle lobby.</p>{chal.challenge_type === "team" ? <button type="button" disabled={!myTeamId || (myTeamRole !== "captain" && myTeamRole !== "co_captain")} onClick={() => myTeamId && void handleAcceptChallenge(chal.id, myTeamId)} className="mt-auto rounded-xl bg-[#FF5238] px-3 py-2.5 text-xs font-black text-white disabled:opacity-40">Accept with my team</button> : <button type="button" onClick={() => void handleAcceptChallenge(chal.id)} className="mt-auto rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-black text-white">Accept challenge →</button>}</>)}
+                      {isClosed && <div className="mt-auto rounded-xl bg-slate-500/10 p-3 text-xs text-slate-400">{matchStatus === "completed" || chal.status === "completed" ? "Battle completed. Your result remains in this history." : `Challenge ${chal.status}.`}{chal.match_id && <Link href={`/challenge-arena/matches/${chal.match_id}`} className="ml-2 font-bold text-blue-500">View result</Link>}</div>}
+                    </article>;
+                  })}
+                </div>;
+              })()}
+            </section>
           </div>
         )}
 
@@ -1537,7 +1518,20 @@ export default function ChallengeArenaPage() {
               <p className="text-slate-400 text-xs">Watch active matches with 30-second anti-cheat broadcast latency</p>
             </div>
 
-            {spectatorMatches.length === 0 ? (
+            {spectatorChallenges.length > 0 && (
+              <section className={`rounded-3xl border p-5 ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
+                <div className="mb-4 flex items-center justify-between gap-3"><div><h3 className="font-black text-base">Pending acceptance</h3><p className="text-xs text-slate-400">Challenges waiting for an opponent to accept. Closed battles are not shown here.</p></div><span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-black text-amber-500">{spectatorChallenges.length}</span></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {spectatorChallenges.map(challenge => <article key={challenge.id} className={`rounded-2xl border p-4 ${isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+                    <div className="mb-2 flex items-center justify-between gap-2"><span className="text-[10px] font-black uppercase text-blue-400">{challenge.subject}</span><span className="text-[10px] font-bold text-amber-500">AWAITING ACCEPTANCE</span></div>
+                    <p className="text-sm font-black">{challenge.challenger_name} <span className="text-slate-500">vs</span> {challenge.challenged_name || "Open opponent"}</p>
+                    <p className="mt-1 text-xs text-slate-400">{challenge.question_count} questions · {challenge.duration_minutes} mins · {challenge.difficulty}</p>
+                  </article>)}
+                </div>
+              </section>
+            )}
+
+            {spectatorMatches.length === 0 && spectatorChallenges.length === 0 ? (
               <div className={`p-12 rounded-3xl border text-center shadow-lg ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
                 <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center">
                   <ArenaTabIcon id="spectate" className="w-8 h-8" />

@@ -54,7 +54,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       .order("created_at", { ascending: true })
       .limit(100);
     if (error) throw error;
-    return NextResponse.json({ messages: data || [], spectator_mode: access.competition?.spectator_mode || "view_only", can_moderate: isModerator });
+    const isStandaloneDuel = !access.match.competition_id && access.match.match_type !== "team_vs_team";
+    return NextResponse.json({ messages: data || [], spectator_mode: access.competition?.spectator_mode || (isStandaloneDuel ? "moderated_chat" : "view_only"), can_moderate: isModerator });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to load spectator messages." }, { status: 500 });
   }
@@ -89,7 +90,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       return NextResponse.json({ error: "You are not authorised to interact with this match." }, { status: 403 });
     }
 
-    const spectatorMode = String(access.competition?.spectator_mode || "view_only");
+    const isStandaloneDuel = !access.match.competition_id && access.match.match_type !== "team_vs_team";
+    const spectatorMode = String(access.competition?.spectator_mode || (isStandaloneDuel ? "moderated_chat" : "view_only"));
     if (!isModerator && spectatorMode === "view_only") {
       return NextResponse.json({ error: "This event is view-only for spectators." }, { status: 403 });
     }

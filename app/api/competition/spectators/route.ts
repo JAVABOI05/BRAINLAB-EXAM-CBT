@@ -42,6 +42,32 @@ export async function GET(req: NextRequest) {
           return competition?.visibility === "public" && competition.allow_spectators === true;
         });
 
+    // Pending 1v1 invitations are visible in spectator mode; closed challenges are excluded.
+    const { data: pendingRows, error: pendingError } = await supabase
+      .from("competition_challenges")
+      .select("id, challenger_id, challenged_id, subject, question_count, duration_minutes, difficulty, created_at")
+      .eq("status", "pending")
+      .or("challenge_type.eq.individual,challenge_type.is.null")
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (pendingError) throw pendingError;
+    const pendingUserIds = Array.from(new Set((pendingRows || []).flatMap(row => [row.challenger_id, row.challenged_id].filter((id): id is string => Boolean(id)))));
+    const { data: pendingProfiles, error: pendingProfilesError } = pendingUserIds.length
+      ? await supabase.from("competition_public_profiles").select("user_id, display_name").in("user_id", pendingUserIds).eq("visibility", "public")
+      : { data: [], error: null };
+    if (pendingProfilesError) throw pendingProfilesError;
+    const pendingNames = new Map((pendingProfiles || []).map(profile => [profile.user_id, profile.display_name]));
+    const pendingChallenges = (pendingRows || []).filter(row => pendingNames.has(row.challenger_id) && (!row.challenged_id || pendingNames.has(row.challenged_id))).map(row => ({
+      id: row.id,
+      subject: row.subject,
+      question_count: row.question_count,
+      duration_minutes: row.duration_minutes,
+      difficulty: row.difficulty,
+      challenger_name: pendingNames.get(row.challenger_id) || "Private player",
+      challenged_name: row.challenged_id ? pendingNames.get(row.challenged_id) || "Private player" : null,
+      created_at: row.created_at,
+    }));
+
     // Resolve only public competition identities. Do not expose auth IDs or
     // private metadata in the spectator directory.
     const participantIds = Array.from(new Set(visibleMatches.flatMap((match) =>
@@ -102,7 +128,7 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ matches: liveMatches });
+    return NextResponse.json({ matches: liveMatches, pending_challenges: pendingChallenges });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error listing spectator matches";
     return NextResponse.json({ error: message }, { status: 500 });
