@@ -199,13 +199,21 @@ export default function AuthCallbackPage() {
         return;
       }
 
-      // Standard learner: fast-route to dashboard
+      // Standard learner: new Google signups must establish an email password
+      // so they can use either Google OAuth or email/password in future.
       clearOperatorGateNonBlocking();
       setStatusText("Welcome to BrainLab Academy! Launching…");
-      // Prevent standard students from being redirected into admin pages
       let safeLearnerTarget = sanitizeRedirectUrl(nextParam, "/dashboard");
       if (safeLearnerTarget.startsWith("/admin")) {
         safeLearnerTarget = "/dashboard";
+      }
+      const authMode = params.get("authMode");
+      const isGoogleSignup = authMode === "signup" &&
+        (activeSession.user.app_metadata?.provider === "google" ||
+         (Array.isArray(activeSession.user.app_metadata?.providers) && activeSession.user.app_metadata.providers.includes("google")));
+      if (isGoogleSignup) {
+        router.replace(`/auth/setup-password?redirect=${encodeURIComponent(safeLearnerTarget)}`);
+        return;
       }
 
       router.replace(safeLearnerTarget);
