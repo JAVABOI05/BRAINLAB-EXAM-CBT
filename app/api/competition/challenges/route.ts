@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
       .from("competition_challenges")
       .select(`
         *,
-        match:competition_matches(id, status, score_a, score_b, winner_id, archived_at)
+        match:competition_matches(id, status, score_a, score_b, winner_id)
       `)
       .order("created_at", { ascending: false })
       .limit(50);
