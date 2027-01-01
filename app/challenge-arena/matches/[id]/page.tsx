@@ -7,6 +7,7 @@ import { supabase } from "@/app/lib/supabase";
 import { useLearnerTheme } from "@/app/components/LearnerThemeProvider";
 import ArenaThemeToggle from "@/app/components/arena/ArenaThemeToggle";
 import ArenaSpectatorChat from "@/app/components/arena/ArenaSpectatorChat";
+import FloatingCalculator from "@/app/components/FloatingCalculator";
 import { normalizeQuestionOptions } from "@/app/lib/competitionEngine";
 
 /** Attach the signed-in Supabase session to every Arena API request.
@@ -25,6 +26,9 @@ async function arenaApiFetch(input: RequestInfo | URL, init: RequestInit = {}) {
 interface QuestionSnapshot {
   id: string;
   question: string;
+  topic?: string | null;
+  subtopic?: string | null;
+  reading_text_id?: string | null;
   option_a: string;
   option_b: string;
   option_c: string;
@@ -100,6 +104,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myAnswers, setMyAnswers] = useState<Record<string, string>>({});
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
 
   // Active game play state
   const [currentQIndex, setCurrentQIndex] = useState(0);
@@ -124,6 +129,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
         throw new Error(errJson.error || "Failed to load match room");
       }
       const data = await res.json();
+      setError(null);
       setMatch(data.match);
       setParticipants(data.participants || []);
       setMyAnswers(data.my_answers || {});
@@ -143,9 +149,10 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
 
   useEffect(() => {
     fetchMatch();
-    const interval = setInterval(fetchMatch, 2500); // Poll match state every 2.5s
+    if (match?.status === "completed" || match?.status === "cancelled") return;
+    const interval = setInterval(fetchMatch, 1000); // Keep opponent and spectator scoreboards responsive
     return () => clearInterval(interval);
-  }, [fetchMatch]);
+  }, [fetchMatch, match?.status]);
 
   useEffect(() => {
     if (!isSpectator || match?.status !== "in_progress") return;
@@ -472,6 +479,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
             </span>
           )}
 
+          {!isSpectator && match.status === "in_progress" && <button type="button" onClick={() => setCalculatorOpen((open) => !open)} className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs font-black text-blue-500 hover:bg-blue-500/20" aria-label="Open competition calculator">Calculator</button>}
           <ArenaThemeToggle />
 
           {isSpectator && <span className="rounded-full border border-cyan-400/40 bg-cyan-400/10 px-3 py-1 text-[10px] font-black tracking-wider text-cyan-500">SPECTATOR VIEW</span>}
@@ -602,6 +610,14 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
               </div>
             ) : currentQ ? (
               <div className={`p-6 sm:p-8 rounded-3xl border shadow-xl flex flex-col gap-6 ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
+                {(currentQ.topic || currentQ.subtopic || currentQ.passage_id) && (
+                  <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-blue-500">
+                    {currentQ.topic && <span className="rounded-full bg-blue-500/10 px-2.5 py-1">{currentQ.topic}</span>}
+                    {currentQ.subtopic && <span className="rounded-full bg-slate-500/10 px-2.5 py-1">{currentQ.subtopic}</span>}
+                    {currentQ.passage_id && !currentQ.passage_text && <span className="rounded-full bg-amber-500/10 px-2.5 py-1">Reference: {currentQ.passage_id}</span>}
+                  </div>
+                )}
+
                 {/* Passage header if comprehension */}
                 {currentQ.passage_text && (
                   <div className={`p-4 rounded-xl border text-xs leading-relaxed max-h-48 overflow-y-auto ${isDark ? "bg-[#0B1536] border-slate-700 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-700"}`}>
@@ -781,6 +797,8 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
         )}
         {(isSpectator || myParticipant) && match.status === "in_progress" && <div className="mx-auto w-full max-w-5xl px-4 pb-8"><ArenaSpectatorChat matchId={match.id} /></div>}
       </main>
+
+      {!isSpectator && <FloatingCalculator isOpen={calculatorOpen} onClose={() => setCalculatorOpen(false)} />}
 
       {/* DISPUTE / APPEAL MODAL */}
       {!isSpectator && showDisputeModal && (

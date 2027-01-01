@@ -503,7 +503,7 @@ export async function PATCH(req: NextRequest) {
 
         let teamQuestionsQuery = supabase
           .from("questions")
-          .select("id, subject, difficulty, question, option_a, option_b, option_c, option_d, option_e, correct_answer, explanation, question_image_url, passage_id, passage_title, passage_text, reading_text_id, marks")
+          .select("id, subject, topic, subtopic, difficulty, question, option_a, option_b, option_c, option_d, option_e, correct_answer, explanation, question_image_url, passage_id, passage_title, passage_text, reading_text_id, marks")
           .eq("is_active", true)
           .eq("is_archived", false);
         if (challenge.subject && challenge.subject !== "General") teamQuestionsQuery = teamQuestionsQuery.eq("subject", challenge.subject);
@@ -543,9 +543,12 @@ export async function PATCH(req: NextRequest) {
           option_d: question.option_d,
           option_e: question.option_e || null,
           question_image_url: question.question_image_url || null,
+          topic: question.topic || null,
+          subtopic: question.subtopic || null,
           passage_id: question.passage_id || null,
           passage_title: question.passage_title || null,
           passage_text: question.passage_text || null,
+          reading_text_id: question.reading_text_id || null,
           marks: Number(question.marks) > 0 ? Number(question.marks) : 10,
           explanation: typeof question.explanation === "string" ? question.explanation : null,
         }));
@@ -603,7 +606,7 @@ export async function PATCH(req: NextRequest) {
       // Load a full, valid source pool and preserve every linked passage as an indivisible unit.
       let questionsQuery = supabase
         .from("questions")
-        .select("id, subject, difficulty, question, option_a, option_b, option_c, option_d, option_e, correct_answer, explanation, question_image_url, passage_id, passage_title, passage_text, reading_text_id, marks")
+        .select("id, subject, topic, subtopic, difficulty, question, option_a, option_b, option_c, option_d, option_e, correct_answer, explanation, question_image_url, passage_id, passage_title, passage_text, reading_text_id, marks")
         .eq("is_active", true)
         .eq("is_archived", false);
 
@@ -655,6 +658,9 @@ export async function PATCH(req: NextRequest) {
         option_d: string;
         option_e?: string | null;
         question_image_url?: string | null;
+        topic?: string | null;
+        subtopic?: string | null;
+        reading_text_id?: string | null;
         passage_id?: string | null;
         passage_title?: string | null;
         passage_text?: string | null;
@@ -675,9 +681,12 @@ export async function PATCH(req: NextRequest) {
           option_d: question.option_d,
           option_e: question.option_e || null,
           question_image_url: question.question_image_url || null,
+          topic: question.topic || null,
+          subtopic: question.subtopic || null,
           passage_id: question.passage_id || null,
           passage_title: question.passage_title || null,
           passage_text: question.passage_text || null,
+          reading_text_id: question.reading_text_id || null,
           marks: Number(question.marks) > 0 ? Number(question.marks) : 10,
           explanation: typeof question.explanation === "string" ? question.explanation : null,
         });
