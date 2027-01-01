@@ -7,6 +7,7 @@ import { supabase } from "@/app/lib/supabase";
 import { useLearnerTheme } from "@/app/components/LearnerThemeProvider";
 import ArenaThemeToggle from "@/app/components/arena/ArenaThemeToggle";
 import ArenaSpectatorChat from "@/app/components/arena/ArenaSpectatorChat";
+import FloatingCalculator from "@/app/components/FloatingCalculator";
 import { normalizeQuestionOptions } from "@/app/lib/competitionEngine";
 
 /** Attach the signed-in Supabase session to every Arena API request.
@@ -100,6 +101,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myAnswers, setMyAnswers] = useState<Record<string, string>>({});
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
 
   // Active game play state
   const [currentQIndex, setCurrentQIndex] = useState(0);
@@ -143,7 +145,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
 
   useEffect(() => {
     fetchMatch();
-    const interval = setInterval(fetchMatch, 2500); // Poll match state every 2.5s
+    const interval = setInterval(fetchMatch, 1000); // Keep opponent and spectator scoreboards responsive
     return () => clearInterval(interval);
   }, [fetchMatch]);
 
@@ -472,6 +474,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
             </span>
           )}
 
+          {!isSpectator && match.status === "in_progress" && <button type="button" onClick={() => setCalculatorOpen((open) => !open)} className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs font-black text-blue-500 hover:bg-blue-500/20" aria-label="Open competition calculator">Calculator</button>}
           <ArenaThemeToggle />
 
           {isSpectator && <span className="rounded-full border border-cyan-400/40 bg-cyan-400/10 px-3 py-1 text-[10px] font-black tracking-wider text-cyan-500">SPECTATOR VIEW</span>}
@@ -781,6 +784,8 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
         )}
         {(isSpectator || myParticipant) && match.status === "in_progress" && <div className="mx-auto w-full max-w-5xl px-4 pb-8"><ArenaSpectatorChat matchId={match.id} /></div>}
       </main>
+
+      {!isSpectator && <FloatingCalculator isOpen={calculatorOpen} onClose={() => setCalculatorOpen(false)} />}
 
       {/* DISPUTE / APPEAL MODAL */}
       {!isSpectator && showDisputeModal && (
