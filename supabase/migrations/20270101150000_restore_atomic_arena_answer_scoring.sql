@@ -69,12 +69,12 @@ begin
     coalesce(nullif(q.item ->> 'marks', '')::numeric, 0)
   into v_expected_answer, v_question_marks
   from (
-    select item
+    select questions.item
     from jsonb_array_elements(
       case when jsonb_typeof(v_match.questions_snapshot) = 'array'
         then v_match.questions_snapshot else '[]'::jsonb end
-    ) item
-    where coalesce(item ->> 'id', item ->> 'question_id') = p_question_id
+    ) as questions(item)
+    where coalesce(questions.item ->> 'id', questions.item ->> 'question_id') = p_question_id
     limit 1
   ) q;
 
