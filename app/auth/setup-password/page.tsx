@@ -2,14 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { sanitizeRedirectUrl } from "../../lib/authRedirect";
 import PasswordStrengthMeter from "@/app/components/ui/PasswordStrengthMeter";
 import { evaluatePasswordStrength } from "../../lib/passwordStrength";
 
 export default function SetupPasswordPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
