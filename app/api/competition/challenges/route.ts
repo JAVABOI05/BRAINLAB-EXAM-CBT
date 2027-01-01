@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
         const displayName = [metadata.full_name, metadata.name, metadata.preferred_name, metadata.username]
           .find((value) => typeof value === "string" && value.trim().length >= 2);
         if (typeof displayName === "string") {
-          profilesMap[id] = { user_id: id, display_name: displayName.trim().slice(0, 80), avatar_url: null };
+          profilesMap[id] = { user_id: id, display_name: displayName.trim().slice(0, 80), avatar_url: undefined };
         }
       });
     }
