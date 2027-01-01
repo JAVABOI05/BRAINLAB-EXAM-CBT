@@ -271,10 +271,14 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
         participants?.some((participant) => participant.user_id === user.id && participant.team_id === match.winner_team_id)),
       has_winner: Boolean(canSeeScores && (match.winner_id || match.winner_team_id)),
       score_a: canSeeScores
-        ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0 ? delayedScoresByUser[match.participant_a_id] || 0 : match.score_a)
+        ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0
+          ? (match.participant_a_id ? delayedScoresByUser[match.participant_a_id] || 0 : 0)
+          : match.score_a)
         : null,
       score_b: canSeeScores
-        ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0 ? delayedScoresByUser[match.participant_b_id] || 0 : match.score_b)
+        ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0
+          ? (match.participant_b_id ? delayedScoresByUser[match.participant_b_id] || 0 : 0)
+          : match.score_b)
         : null,
       questions_snapshot: safeQuestions,
       remaining_seconds: remainingSeconds,
