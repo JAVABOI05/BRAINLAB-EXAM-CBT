@@ -1316,7 +1316,6 @@ export default function ChallengeArenaPage() {
                 if (!rows.length) return <div className="rounded-2xl border border-dashed border-slate-500/30 py-10 text-center"><p className="text-sm font-bold text-slate-400">{challengeView === "ongoing" ? "No ongoing battles" : challengeView === "pending" ? "No challenges awaiting acceptance" : "No closed battles yet"}</p><p className="text-xs text-slate-500 mt-1">{challengeView === "pending" ? "Issue a challenge or accept an open invitation to get started." : "Your battles will appear here as their status changes."}</p></div>;
                 return <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {rows.map(chal => {
-                    const opponent = chal.is_outgoing ? (chal.challenged?.display_name || chal.challenged_team?.name || "Open challenge") : (chal.challenger?.display_name || chal.challenger_team?.name || "Opponent");
                     const matchStatus = chal.match?.status || (chal.match_id ? "lobby" : "");
                     const isClosed = challengeView === "closed";
                     return <article key={chal.id} className={`rounded-2xl border p-4 flex flex-col gap-3 ${isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
