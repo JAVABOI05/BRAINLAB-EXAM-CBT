@@ -134,11 +134,12 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
     const userIds = participants?.map((p) => p.user_id) || [];
     let profilesMap: Record<string, { full_name?: string; username?: string; avatar_url?: string }> = {};
     if (userIds.length > 0) {
-      const profileQuery = supabase
+      let profileQuery = supabase
         .from("competition_public_profiles")
         .select("user_id, display_name, avatar_url, visibility")
         .in("user_id", userIds);
-      // The public match stream exposes competition display names only; no auth identifiers or contact data are returned.
+      // Spectators receive profile details only where the player explicitly made the Arena profile public.
+      if (isSpectator) profileQuery = profileQuery.eq("visibility", "public");
       const { data: profiles } = await profileQuery;
 
       if (profiles) {
@@ -165,6 +166,9 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
       const { user_id: _privateUserId, ...publicParticipant } = participant;
       return {
         ...publicParticipant,
+        display_name: isSpectator
+          ? (profilesMap[participant.user_id]?.full_name || "Private player")
+          : participant.display_name,
         seat: participant.team_id && participant.team_id === match.team_a_id
           ? "A"
           : participant.team_id && participant.team_id === match.team_b_id
@@ -172,7 +176,7 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
             : participant.user_id === match.participant_a_id ? "A" : "B",
         is_me: Boolean(user && participant.user_id === user.id),
         score: canSeeScores || Boolean(user && participant.user_id === user.id) ? participant.score : null,
-        profile: profilesMap[participant.user_id] || { full_name: participant.display_name || "Private player" },
+        profile: profilesMap[participant.user_id] || { full_name: isSpectator ? "Private player" : participant.display_name || "Private player" },
       };
     });
 
