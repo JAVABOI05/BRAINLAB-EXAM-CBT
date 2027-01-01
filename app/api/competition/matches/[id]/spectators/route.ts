@@ -98,6 +98,19 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!isModerator && messageType === "chat" && spectatorMode !== "moderated_chat") {
       return NextResponse.json({ error: "Chat is disabled. Reactions may still be available." }, { status: 403 });
     }
+
+    // Basic per-user rate limit protects the live audience stream from spam.
+    const rateWindowStart = new Date(Date.now() - 10_000).toISOString();
+    const { count: recentMessageCount, error: rateLimitError } = await supabase
+      .from("competition_spectator_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("match_id", matchId)
+      .eq("user_id", user.id)
+      .gte("created_at", rateWindowStart);
+    if (rateLimitError) throw rateLimitError;
+    if (!isModerator && (recentMessageCount || 0) >= 8) {
+      return NextResponse.json({ error: "Slow down a little—please wait before sending another reaction or comment." }, { status: 429 });
+    }
     const { data: publicProfile, error: publicProfileError } = await supabase
       .from("competition_public_profiles")
       .select("display_name")
