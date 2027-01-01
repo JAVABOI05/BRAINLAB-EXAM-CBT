@@ -56,9 +56,25 @@ export async function GET(req: NextRequest) {
     if (profilesError) throw profilesError;
     const profileNames = new Map((publicProfiles || []).map((profile) => [profile.user_id, profile.display_name]));
 
-    // Fetch spectator counts
+    // Fetch spectator counts and delayed score snapshots for standalone 1v1 broadcasts.
     const matchIds = visibleMatches.map((m) => m.id);
     const countsMap: Record<string, number> = {};
+    const duelMatchIds = visibleMatches
+      .filter((match) => !match.competition_id && match.match_type === "1v1" && Number(match.spectator_delay_seconds) > 0)
+      .map((match) => match.id);
+    const delayedAnswersByMatch = new Map<string, Array<{ user_id: string; points_awarded: number; submitted_at: string }>>();
+    if (duelMatchIds.length > 0) {
+      const { data: delayedAnswers, error: delayedAnswersError } = await supabase
+        .from("competition_match_answers")
+        .select("match_id, user_id, points_awarded, submitted_at")
+        .in("match_id", duelMatchIds);
+      if (delayedAnswersError) throw delayedAnswersError;
+      for (const answer of delayedAnswers || []) {
+        const rows = delayedAnswersByMatch.get(answer.match_id) || [];
+        rows.push(answer);
+        delayedAnswersByMatch.set(answer.match_id, rows);
+      }
+    }
 
     if (matchIds.length > 0) {
       const { data: sessions, error: sessionsError } = await supabase
@@ -90,6 +106,15 @@ export async function GET(req: NextRequest) {
         ...safeMatch
       } = match;
       const metadata = match.metadata && typeof match.metadata === "object" ? match.metadata as Record<string, unknown> : {};
+      const delaySeconds = Number(match.spectator_delay_seconds) || 0;
+      const delayedCutoff = Date.now() - delaySeconds * 1000;
+      const delayedAnswers = (delayedAnswersByMatch.get(match.id) || [])
+        .filter((answer) => new Date(answer.submitted_at).getTime() <= delayedCutoff);
+      const delayedScore = (userId: string | null) => userId
+        ? delayedAnswers
+            .filter((answer) => answer.user_id === userId)
+            .reduce((total, answer) => total + Number(answer.points_awarded || 0), 0)
+        : 0;
       return {
         ...safeMatch,
         metadata: {
@@ -97,8 +122,8 @@ export async function GET(req: NextRequest) {
           player_a_name: profileNames.get(match.participant_a_id) || "Private player",
           player_b_name: profileNames.get(match.participant_b_id) || "Private player",
         },
-        score_a: canShowScores ? match.score_a : null,
-        score_b: canShowScores ? match.score_b : null,
+        score_a: canShowScores ? (isStandaloneDuel && delaySeconds > 0 ? delayedScore(match.participant_a_id) : match.score_a) : null,
+        score_b: canShowScores ? (isStandaloneDuel && delaySeconds > 0 ? delayedScore(match.participant_b_id) : match.score_b) : null,
         spectators_count: countsMap[match.id] || 0,
       };
     });
