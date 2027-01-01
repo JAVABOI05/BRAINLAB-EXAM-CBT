@@ -151,6 +151,14 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
     if (!isSpectator || match?.status !== "in_progress") return;
     let active = true;
     let joinedSessionId: string | null = null;
+    const heartbeatInterval = setInterval(() => {
+      if (!joinedSessionId) return;
+      void arenaApiFetch("/api/competition/spectators", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ match_id: matchId, action: "heartbeat", session_id: joinedSessionId }),
+      }).catch(() => {});
+    }, 20_000);
     (async () => {
       try {
         if (!active) return;
@@ -178,6 +186,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
     })();
     return () => {
       active = false;
+      clearInterval(heartbeatInterval);
       if (joinedSessionId) {
         void arenaApiFetch("/api/competition/spectators", {
           method: "POST",
