@@ -81,7 +81,8 @@ export async function GET(req: NextRequest) {
         .from("competition_spectator_sessions")
         .select("match_id")
         .in("match_id", matchIds)
-        .is("left_at", null);
+        .is("left_at", null)
+        .gte("joined_at", new Date(Date.now() - 90_000).toISOString());
       if (sessionsError) throw sessionsError;
 
       if (sessions) {
@@ -172,6 +173,24 @@ export async function POST(req: NextRequest) {
     const isStandaloneDuel = !match.competition_id && match.match_type !== "team_vs_team";
     if (action !== "leave" && !isAdmin && !isStandaloneDuel && (!competition || competition.visibility !== "public" || competition.allow_spectators !== true)) {
       return NextResponse.json({ error: "Spectator access is not enabled for this match." }, { status: 403 });
+    }
+
+    if (action === "heartbeat") {
+      const { session_id } = body;
+      if (typeof session_id !== "string" || !session_id) {
+        return NextResponse.json({ error: "A spectator session is required." }, { status: 400 });
+      }
+      let heartbeatQuery = supabase
+        .from("competition_spectator_sessions")
+        .update({ joined_at: new Date().toISOString() })
+        .eq("id", session_id)
+        .eq("match_id", match_id)
+        .is("left_at", null);
+      heartbeatQuery = user ? heartbeatQuery.eq("user_id", user.id) : heartbeatQuery.is("user_id", null);
+      const { data: activeSession, error: heartbeatError } = await heartbeatQuery.select("id").maybeSingle();
+      if (heartbeatError) throw heartbeatError;
+      if (!activeSession) return NextResponse.json({ error: "Spectator session is no longer active." }, { status: 404 });
+      return NextResponse.json({ ok: true });
     }
 
     if (action === "join") {
