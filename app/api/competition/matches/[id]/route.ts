@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getUserFromRequest, resolveAdminRole } from "@/app/lib/supabaseServer";
+import { getSupabaseServerClient, getSupabaseServiceRoleClient, getUserFromRequest, resolveAdminRole } from "@/app/lib/supabaseServer";
 
 interface MatchParams {
   params: Promise<{ id: string }>;
@@ -55,6 +55,9 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
     const isParticipant = Boolean(user && participants?.some((participant) => participant.user_id === user.id));
     const adminRole = user ? await resolveAdminRole(user.id) : null;
     const isAdmin = ["super_admin", "platform_admin", "competition_admin", "competition_moderator"].includes(adminRole || "");
+    if (isSpectator && match.status !== "in_progress") {
+      return NextResponse.json({ error: "Spectator streams are available only while a match is in progress." }, { status: 410 });
+    }
     const canViewAsSpectator = Boolean(
       isSpectator && ((competition && competition.visibility === "public" && competition.allow_spectators === true) ||
         (!match.competition_id && match.match_type !== "team_vs_team"))
@@ -131,11 +134,12 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
     const userIds = participants?.map((p) => p.user_id) || [];
     let profilesMap: Record<string, { full_name?: string; username?: string; avatar_url?: string }> = {};
     if (userIds.length > 0) {
-      const profileQuery = supabase
+      let profileQuery = supabase
         .from("competition_public_profiles")
         .select("user_id, display_name, avatar_url, visibility")
         .in("user_id", userIds);
-      // The public match stream exposes competition display names only; no auth identifiers or contact data are returned.
+      // Spectators receive profile details only where the player explicitly made the Arena profile public.
+      if (isSpectator) profileQuery = profileQuery.eq("visibility", "public");
       const { data: profiles } = await profileQuery;
 
       if (profiles) {
@@ -145,6 +149,27 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
           avatar_url: profile.avatar_url || undefined,
         }]));
       }
+
+      // A participant's stored Arena name is the first fallback. For older
+      // matches where that field was saved as "Private player", resolve only
+      // the public-facing name metadata from Auth (never contact details).
+      const service = getSupabaseServiceRoleClient();
+      const unresolvedIds = userIds.filter((id) =>
+        !profilesMap[id] || !profilesMap[id].full_name || profilesMap[id].full_name === "Private player"
+      );
+      const authUsers = await Promise.all(unresolvedIds.map((id) => service.auth.admin.getUserById(id)));
+      unresolvedIds.forEach((id, index) => {
+        const metadata = authUsers[index]?.data?.user?.user_metadata || {};
+        const displayName = [metadata.full_name, metadata.name, metadata.preferred_name, metadata.username]
+          .find((value) => typeof value === "string" && value.trim().length >= 2);
+        if (typeof displayName === "string") {
+          profilesMap[id] = {
+            ...profilesMap[id],
+            full_name: displayName.trim().slice(0, 80),
+            username: displayName.trim().slice(0, 80),
+          };
+        }
+      });
     }
 
     // Apply result visibility before returning participant scores.
@@ -157,19 +182,46 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
         (isParticipant && resultsVisibility === "participants") ||
         (isParticipant && resultsVisibility === "after_completion" && match.status === "completed"));
 
+    // Standalone 1v1 spectators receive an answer-derived scoreboard delayed by
+    // the match's configured spectator_delay_seconds, rather than live scores.
+    const delayedScoresByUser: Record<string, number> = {};
+    const spectatorDelaySeconds = Number(match.spectator_delay_seconds) || 0;
+    if (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0) {
+      const delayedCutoff = new Date(Date.now() - spectatorDelaySeconds * 1000).toISOString();
+      const { data: delayedAnswers, error: delayedAnswersError } = await supabase
+        .from("competition_match_answers")
+        .select("user_id, points_awarded")
+        .eq("match_id", matchId)
+        .lte("submitted_at", delayedCutoff);
+      if (delayedAnswersError) throw delayedAnswersError;
+      for (const answer of delayedAnswers || []) {
+        delayedScoresByUser[answer.user_id] = (delayedScoresByUser[answer.user_id] || 0) + Number(answer.points_awarded || 0);
+      }
+    }
+
     // Enriched participants. Hidden results are not sent to the browser.
     const enrichedParticipants = (participants || []).map((participant) => {
       const { user_id: _privateUserId, ...publicParticipant } = participant;
       return {
         ...publicParticipant,
+        display_name: profilesMap[participant.user_id]?.full_name ||
+          (participant.display_name && participant.display_name !== "Private player" ? participant.display_name : "BrainLab competitor"),
         seat: participant.team_id && participant.team_id === match.team_a_id
           ? "A"
           : participant.team_id && participant.team_id === match.team_b_id
             ? "B"
             : participant.user_id === match.participant_a_id ? "A" : "B",
         is_me: Boolean(user && participant.user_id === user.id),
-        score: canSeeScores || Boolean(user && participant.user_id === user.id) ? participant.score : null,
-        profile: profilesMap[participant.user_id] || { full_name: participant.display_name || "Private player" },
+        score: canSeeScores || Boolean(user && participant.user_id === user.id)
+          ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0
+            ? delayedScoresByUser[participant.user_id] || 0
+            : participant.score)
+          : null,
+        profile: profilesMap[participant.user_id] || {
+          full_name: participant.display_name && participant.display_name !== "Private player"
+            ? participant.display_name
+            : "BrainLab competitor",
+        },
       };
     });
 
@@ -242,8 +294,16 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
       winner_team_is_mine: Boolean(canSeeScores && user && match.winner_team_id &&
         participants?.some((participant) => participant.user_id === user.id && participant.team_id === match.winner_team_id)),
       has_winner: Boolean(canSeeScores && (match.winner_id || match.winner_team_id)),
-      score_a: canSeeScores ? match.score_a : null,
-      score_b: canSeeScores ? match.score_b : null,
+      score_a: canSeeScores
+        ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0
+          ? (match.participant_a_id ? delayedScoresByUser[match.participant_a_id] || 0 : 0)
+          : match.score_a)
+        : null,
+      score_b: canSeeScores
+        ? (isSpectator && isStandaloneDuel && spectatorDelaySeconds > 0
+          ? (match.participant_b_id ? delayedScoresByUser[match.participant_b_id] || 0 : 0)
+          : match.score_b)
+        : null,
       questions_snapshot: safeQuestions,
       remaining_seconds: remainingSeconds,
     };

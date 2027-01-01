@@ -18,14 +18,20 @@ export default function ArenaSpectatorChat({ matchId }: { matchId: string }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [available, setAvailable] = useState(true);
 
   const load = useCallback(async (accessToken: string) => {
     const response = await fetch(`/api/competition/matches/${matchId}/spectators`, {
       headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Spectator interaction is unavailable.");
-    setMessages(data.messages || []);
+    if (!response.ok) {
+      if (response.status === 410) setAvailable(false);
+      throw new Error(data.error || "Spectator interaction is unavailable.");
+    }
+    setAvailable(true);
+    setError("");
+    setMessages(Array.isArray(data.messages) ? data.messages : []);
     setMode(data.spectator_mode || "view_only");
     setCanModerate(Boolean(data.can_moderate));
   }, [matchId]);
@@ -43,9 +49,10 @@ export default function ArenaSpectatorChat({ matchId }: { matchId: string }) {
   }, [load]);
 
   useEffect(() => {
-    const interval = setInterval(() => load(token).catch(() => {}), 5000);
+    if (!available) return;
+    const interval = setInterval(() => load(token).catch(err => setError(err instanceof Error ? err.message : "Unable to refresh live reactions.")), 5000);
     return () => clearInterval(interval);
-  }, [load, token]);
+  }, [load, token, available]);
 
   const send = async (event: { preventDefault: () => void }, content = message, messageType: "chat" | "reaction" = "chat") => {
     event.preventDefault();
@@ -83,10 +90,12 @@ export default function ArenaSpectatorChat({ matchId }: { matchId: string }) {
       <div className="max-h-64 space-y-2 overflow-y-auto rounded-2xl bg-slate-50 dark:bg-slate-900 p-3">
         {messages.length === 0 && <p className="py-5 text-center text-sm text-slate-500">No reactions or messages yet.</p>}
         {messages.map(item => <div key={item.id} className="flex items-start justify-between gap-2 rounded-xl bg-white dark:bg-[#111d36] p-3">
-          <div className="min-w-0"><p className="text-[11px] font-bold text-blue-600 dark:text-blue-300">{item.display_name} <span className="ml-2 font-normal text-slate-400">{new Date(item.created_at).toLocaleTimeString()}</span></p><p className="mt-1 break-words text-sm">{item.message}</p></div>
+          <div className="min-w-0"><p className="text-[11px] font-bold text-blue-600 dark:text-blue-300">{item.display_name} <span className="ml-2 font-normal text-slate-400">{new Date(item.created_at).toLocaleTimeString()}</span></p>{item.message_type === "reaction" ? <p className="mt-1 text-2xl" aria-label={`Reaction from ${item.display_name}`}>{item.message}</p> : <p className="mt-1 break-words text-sm">{item.message}</p>}</div>
           {canModerate && <button onClick={() => hideMessage(item.id)} className="shrink-0 text-xs font-bold text-rose-600">Hide</button>}
         </div>)}
       </div>
+      {!token && available && <p className="text-xs text-amber-600 dark:text-amber-400">Sign in to BrainLab to post reactions or comments. You can still watch the live match.</p>}
+      {!available && <p className="text-xs text-slate-500">This live stream has ended. Reactions and comments are now closed.</p>}
       {(mode === "reactions" || mode === "moderated_chat") && <div className="flex flex-wrap gap-2">{REACTIONS.map(reaction => <button key={reaction} disabled={busy || !token} onClick={event => send(event, reaction, "reaction")} className="rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-lg disabled:opacity-40">{reaction}</button>)}</div>}
       {mode === "moderated_chat" && <form onSubmit={event => send(event)} className="space-y-2"><p className="text-[11px] text-slate-500 dark:text-slate-400">Comments are shared with everyone watching this live match, not sent privately to either player.</p><div className="flex gap-2"><input value={message} onChange={event => setMessage(event.target.value)} maxLength={400} placeholder="Comment to the live audience…" className="min-w-0 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" /><button disabled={busy || !token || !message.trim()} className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40">{busy ? "Sending…" : "Send"}</button></div></form>}
     </section>

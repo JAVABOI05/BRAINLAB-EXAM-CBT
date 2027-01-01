@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseServer";
+import { getSupabaseServerClient, getSupabaseServiceRoleClient, getUserFromRequest } from "@/app/lib/supabaseServer";
 import { getSuperAdminUserIds } from "@/app/lib/server/leaderboardExclusions";
 
 export async function GET(req: NextRequest) {
@@ -45,6 +45,21 @@ export async function GET(req: NextRequest) {
             avatar_url: profile.avatar_url || undefined,
           }]));
         }
+
+        // Arena standings need a stable competitor name even when an account
+        // has never created a public Arena profile. Expose only the account's
+        // display-name metadata; never return email, phone or auth identifiers.
+        const service = getSupabaseServiceRoleClient();
+        const missingNameIds = userIds.filter((id) => !profilesMap[id]);
+        const authUsers = await Promise.all(missingNameIds.map((id) => service.auth.admin.getUserById(id)));
+        missingNameIds.forEach((id, index) => {
+          const metadata = authUsers[index]?.data?.user?.user_metadata || {};
+          const displayName = [metadata.full_name, metadata.name, metadata.preferred_name, metadata.username]
+            .find((value) => typeof value === "string" && value.trim().length >= 2);
+          if (typeof displayName === "string") {
+            profilesMap[id] = { full_name: displayName.trim().slice(0, 80), username: displayName.trim().slice(0, 80) };
+          }
+        });
       }
 
       const individualRanked = (individualRows || []).map((row, idx) => {

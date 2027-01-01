@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseServer";
+import { getSupabaseServerClient, getSupabaseServiceRoleClient, getUserFromRequest } from "@/app/lib/supabaseServer";
 import { selectPassageSafeQuestions } from "@/app/lib/competitionEngine";
 
 export async function GET(req: NextRequest) {
   try {
     const user = await getUserFromRequest(req);
     const supabase = getSupabaseServerClient();
-    const { error: archiveError } = await supabase.rpc("archive_completed_competition_matches");
-    if (archiveError) throw archiveError;
     const searchParams = req.nextUrl.searchParams;
     const filter = searchParams.get("filter") || "all"; // 'open', 'incoming', 'outgoing', 'my'
 
@@ -54,7 +52,13 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
 
     // Keep challenge rows visible after match archival so the Closed tab can retain history.
-    const visibleChallenges = challenges || [];
+    const visibleChallenges = (challenges || []).filter((challenge) => {
+      if (!user || challenge.challenger_id !== user.id) return true;
+      const metadata = challenge.metadata && typeof challenge.metadata === "object"
+        ? challenge.metadata as Record<string, unknown>
+        : {};
+      return !metadata.issuer_hidden_at;
+    });
     const teamIds = new Set<string>();
     visibleChallenges.forEach((item) => {
       if (item.challenger_team_id) teamIds.add(item.challenger_team_id);
@@ -84,6 +88,17 @@ export async function GET(req: NextRequest) {
       if (profiles) {
         profilesMap = Object.fromEntries(profiles.map((profile) => [profile.user_id, profile]));
       }
+      const service = getSupabaseServiceRoleClient();
+      const unresolvedIds = Array.from(userIds).filter((id) => !profilesMap[id]?.display_name);
+      const authUsers = await Promise.all(unresolvedIds.map((id) => service.auth.admin.getUserById(id)));
+      unresolvedIds.forEach((id, index) => {
+        const metadata = authUsers[index]?.data?.user?.user_metadata || {};
+        const displayName = [metadata.full_name, metadata.name, metadata.preferred_name, metadata.username]
+          .find((value) => typeof value === "string" && value.trim().length >= 2);
+        if (typeof displayName === "string") {
+          profilesMap[id] = { display_name: displayName.trim().slice(0, 80) };
+        }
+      });
     }
 
     const enriched = visibleChallenges.map((challenge) => {
@@ -290,6 +305,7 @@ export async function POST(req: NextRequest) {
       .insert({
         challenger_id: user.id,
         challenged_id,
+        challenge_type: "individual",
         subject: normalizedSubject,
         question_count: normalizedQuestionCount,
         duration_minutes: normalizedDurationMinutes,
@@ -673,7 +689,17 @@ export async function PATCH(req: NextRequest) {
         .from("competition_public_profiles")
         .select("user_id, display_name")
         .in("user_id", [challenge.challenger_id, acceptingUserId]);
-      const publicName = (id: string) => publicProfiles?.find((profile) => profile.user_id === id)?.display_name || "Private player";
+      const profileNames = new Map((publicProfiles || []).map((profile) => [profile.user_id, profile.display_name]));
+      const service = getSupabaseServiceRoleClient();
+      const unresolvedIds = [challenge.challenger_id, acceptingUserId].filter((id) => !profileNames.get(id));
+      const authUsers = await Promise.all(unresolvedIds.map((id) => service.auth.admin.getUserById(id)));
+      unresolvedIds.forEach((id, index) => {
+        const metadata = authUsers[index]?.data?.user?.user_metadata || {};
+        const displayName = [metadata.full_name, metadata.name, metadata.preferred_name, metadata.username]
+          .find((value) => typeof value === "string" && value.trim().length >= 2);
+        if (typeof displayName === "string") profileNames.set(id, displayName.trim().slice(0, 80));
+      });
+      const publicName = (id: string) => profileNames.get(id) || "BrainLab competitor";
       const challengerName = publicName(challenge.challenger_id);
       const acceptingName = publicName(acceptingUserId);
 
@@ -731,46 +757,100 @@ export async function PATCH(req: NextRequest) {
 
 
 /**
- * Cancel an unaccepted challenge issued by the authenticated challenger.
- * Completed, accepted, declined and expired challenges are immutable from the
- * participant-facing API; historical rows are retained for match integrity.
+ * Issuer-only 1v1 removal. Pending/unstarted battles are cancelled globally;
+ * closed history is hidden only from the issuer. Opponent results are retained.
  */
 export async function DELETE(req: NextRequest) {
   try {
     const user = await getUserFromRequest(req);
-    if (!user) return NextResponse.json({ error: "Sign in to cancel your challenge." }, { status: 401 });
+    if (!user) return NextResponse.json({ error: "Sign in to manage your 1v1 battles." }, { status: 401 });
 
     const challengeId = req.nextUrl.searchParams.get("challenge_id");
     if (!challengeId) return NextResponse.json({ error: "Challenge ID is required." }, { status: 400 });
 
     const supabase = getSupabaseServerClient();
-    const { data: cancelled, error } = await supabase
+    const { data: challenge, error: lookupError } = await supabase
       .from("competition_challenges")
-      .update({ status: "cancelled" })
+      .select("id, challenger_id, challenge_type, status, match_id, metadata")
       .eq("id", challengeId)
-      .eq("challenger_id", user.id)
-      .eq("status", "pending")
-      .select("id, status")
       .maybeSingle();
-
-    if (error) throw error;
-    if (!cancelled) {
-      const { data: existing, error: lookupError } = await supabase
-        .from("competition_challenges")
-        .select("status, challenger_id")
-        .eq("id", challengeId)
-        .maybeSingle();
-      if (lookupError) throw lookupError;
-      if (!existing || existing.challenger_id !== user.id) {
-        return NextResponse.json({ error: "Challenge not found or you are not its issuer." }, { status: 404 });
-      }
-      return NextResponse.json({ error: existing.status === "pending"
-        ? "This challenge could not be cancelled. Refresh and try again."
-        : "Only pending challenges can be cancelled; accepted or completed matches are preserved." }, { status: 409 });
+    if (lookupError) throw lookupError;
+    if (!challenge || challenge.challenger_id !== user.id) {
+      return NextResponse.json({ error: "Battle not found or you are not its issuer." }, { status: 404 });
+    }
+    if (challenge.challenge_type === "team") {
+      return NextResponse.json({ error: "Team battles must be managed from the squad challenge controls." }, { status: 400 });
     }
 
-    return NextResponse.json({ ok: true, challenge: cancelled });
+    const oldMetadata = challenge.metadata && typeof challenge.metadata === "object"
+      ? challenge.metadata as Record<string, unknown>
+      : {};
+    const nextMetadata = { ...oldMetadata, issuer_hidden_at: new Date().toISOString() };
+    let nextStatus = challenge.status;
+    let cancelledLobbyMatchId: string | null = null;
+
+    if (challenge.status === "pending" || (challenge.status === "accepted" && !challenge.match_id)) {
+      // An accepted challenge with no linked match is an orphaned lobby record.
+      nextStatus = "cancelled";
+    } else if (challenge.status === "accepted" && challenge.match_id) {
+      const { data: match, error: matchLookupError } = await supabase
+        .from("competition_matches")
+        .select("id, status, started_at")
+        .eq("id", challenge.match_id)
+        .maybeSingle();
+      if (matchLookupError) throw matchLookupError;
+
+      if (match && (match.status === "in_progress" || match.status === "paused")) {
+        return NextResponse.json({ error: "This battle has already started and cannot be deleted." }, { status: 409 });
+      }
+      if (match && (match.status === "lobby" || match.status === "waiting")) {
+        if (match.started_at) {
+          return NextResponse.json({ error: "This battle has already started and cannot be deleted." }, { status: 409 });
+        }
+        const { data: cancelledMatch, error: cancelMatchError } = await supabase
+          .from("competition_matches")
+          .update({ status: "cancelled", ended_at: new Date().toISOString() })
+          .eq("id", match.id)
+          .in("status", ["lobby", "waiting"])
+          .is("started_at", null)
+          .select("id")
+          .maybeSingle();
+        if (cancelMatchError) throw cancelMatchError;
+        if (!cancelledMatch) return NextResponse.json({ error: "The battle changed state. Refresh and try again." }, { status: 409 });
+        cancelledLobbyMatchId = match.id;
+        nextStatus = "cancelled";
+      }
+    }
+
+    const updateQuery = supabase
+      .from("competition_challenges")
+      .update({ status: nextStatus, metadata: nextMetadata })
+      .eq("id", challengeId)
+      .eq("challenger_id", user.id)
+      .eq("status", challenge.status);
+    const { data: updated, error: updateError } = await updateQuery.select("id, status").maybeSingle();
+    if (updateError || !updated) {
+      if (cancelledLobbyMatchId) {
+        const { error: rollbackError } = await supabase
+          .from("competition_matches")
+          .update({ status: "lobby", ended_at: null })
+          .eq("id", cancelledLobbyMatchId)
+          .eq("status", "cancelled")
+          .is("started_at", null);
+        if (rollbackError) console.error("Unable to restore lobby after failed challenge removal:", rollbackError);
+      }
+      if (updateError) throw updateError;
+      return NextResponse.json({ error: "Battle changed state. Refresh and try again." }, { status: 409 });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      challenge: updated,
+      message: nextStatus === "cancelled" && challenge.status !== "cancelled"
+        ? "Battle cancelled and removed from your Battle Centre."
+        : "Battle removed from your Battle Centre. The opponent's record is unchanged.",
+    });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to cancel challenge." }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to delete battle." }, { status: 500 });
   }
 }

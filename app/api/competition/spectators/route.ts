@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
         participant_a_id, participant_b_id,
         duration_seconds, started_at, spectator_delay_seconds, metadata
       `)
-      .in("status", ["lobby", "in_progress"])
+      .eq("status", "in_progress")
       .order("started_at", { ascending: false })
       .limit(50);
 
@@ -42,32 +42,6 @@ export async function GET(req: NextRequest) {
           return competition?.visibility === "public" && competition.allow_spectators === true;
         });
 
-    // Pending 1v1 invitations are visible in spectator mode; closed challenges are excluded.
-    const { data: pendingRows, error: pendingError } = await supabase
-      .from("competition_challenges")
-      .select("id, challenger_id, challenged_id, subject, question_count, duration_minutes, difficulty, created_at")
-      .eq("status", "pending")
-      .or("challenge_type.eq.individual,challenge_type.is.null")
-      .order("created_at", { ascending: false })
-      .limit(30);
-    if (pendingError) throw pendingError;
-    const pendingUserIds = Array.from(new Set((pendingRows || []).flatMap(row => [row.challenger_id, row.challenged_id].filter((id): id is string => Boolean(id)))));
-    const { data: pendingProfiles, error: pendingProfilesError } = pendingUserIds.length
-      ? await supabase.from("competition_public_profiles").select("user_id, display_name").in("user_id", pendingUserIds).eq("visibility", "public")
-      : { data: [], error: null };
-    if (pendingProfilesError) throw pendingProfilesError;
-    const pendingNames = new Map((pendingProfiles || []).map(profile => [profile.user_id, profile.display_name]));
-    const pendingChallenges = (pendingRows || []).filter(row => pendingNames.has(row.challenger_id) && (!row.challenged_id || pendingNames.has(row.challenged_id))).map(row => ({
-      id: row.id,
-      subject: row.subject,
-      question_count: row.question_count,
-      duration_minutes: row.duration_minutes,
-      difficulty: row.difficulty,
-      challenger_name: pendingNames.get(row.challenger_id) || "Private player",
-      challenged_name: row.challenged_id ? pendingNames.get(row.challenged_id) || "Private player" : null,
-      created_at: row.created_at,
-    }));
-
     // Resolve only public competition identities. Do not expose auth IDs or
     // private metadata in the spectator directory.
     const participantIds = Array.from(new Set(visibleMatches.flatMap((match) =>
@@ -77,20 +51,38 @@ export async function GET(req: NextRequest) {
       ? await supabase.from("competition_public_profiles")
           .select("user_id, display_name")
           .in("user_id", participantIds)
+          .eq("visibility", "public")
       : { data: [], error: null };
     if (profilesError) throw profilesError;
     const profileNames = new Map((publicProfiles || []).map((profile) => [profile.user_id, profile.display_name]));
 
-    // Fetch spectator counts
+    // Fetch spectator counts and delayed score snapshots for standalone 1v1 broadcasts.
     const matchIds = visibleMatches.map((m) => m.id);
     const countsMap: Record<string, number> = {};
+    const duelMatchIds = visibleMatches
+      .filter((match) => !match.competition_id && match.match_type === "1v1" && Number(match.spectator_delay_seconds) > 0)
+      .map((match) => match.id);
+    const delayedAnswersByMatch = new Map<string, Array<{ user_id: string; points_awarded: number; submitted_at: string }>>();
+    if (duelMatchIds.length > 0) {
+      const { data: delayedAnswers, error: delayedAnswersError } = await supabase
+        .from("competition_match_answers")
+        .select("match_id, user_id, points_awarded, submitted_at")
+        .in("match_id", duelMatchIds);
+      if (delayedAnswersError) throw delayedAnswersError;
+      for (const answer of delayedAnswers || []) {
+        const rows = delayedAnswersByMatch.get(answer.match_id) || [];
+        rows.push(answer);
+        delayedAnswersByMatch.set(answer.match_id, rows);
+      }
+    }
 
     if (matchIds.length > 0) {
       const { data: sessions, error: sessionsError } = await supabase
         .from("competition_spectator_sessions")
         .select("match_id")
         .in("match_id", matchIds)
-        .is("left_at", null);
+        .is("left_at", null)
+        .gte("joined_at", new Date(Date.now() - 90_000).toISOString());
       if (sessionsError) throw sessionsError;
 
       if (sessions) {
@@ -115,20 +107,29 @@ export async function GET(req: NextRequest) {
         ...safeMatch
       } = match;
       const metadata = match.metadata && typeof match.metadata === "object" ? match.metadata as Record<string, unknown> : {};
+      const delaySeconds = Number(match.spectator_delay_seconds) || 0;
+      const delayedCutoff = Date.now() - delaySeconds * 1000;
+      const delayedAnswers = (delayedAnswersByMatch.get(match.id) || [])
+        .filter((answer) => new Date(answer.submitted_at).getTime() <= delayedCutoff);
+      const delayedScore = (userId: string | null) => userId
+        ? delayedAnswers
+            .filter((answer) => answer.user_id === userId)
+            .reduce((total, answer) => total + Number(answer.points_awarded || 0), 0)
+        : 0;
       return {
         ...safeMatch,
         metadata: {
           subject: typeof metadata.subject === "string" ? metadata.subject : "General",
-          player_a_name: profileNames.get(match.participant_a_id) || (typeof metadata.player_a_name === "string" ? metadata.player_a_name : "Player A"),
-          player_b_name: profileNames.get(match.participant_b_id) || (typeof metadata.player_b_name === "string" ? metadata.player_b_name : "Player B"),
+          player_a_name: profileNames.get(match.participant_a_id) || "Private player",
+          player_b_name: profileNames.get(match.participant_b_id) || "Private player",
         },
-        score_a: canShowScores ? match.score_a : null,
-        score_b: canShowScores ? match.score_b : null,
+        score_a: canShowScores ? (isStandaloneDuel && delaySeconds > 0 ? delayedScore(match.participant_a_id) : match.score_a) : null,
+        score_b: canShowScores ? (isStandaloneDuel && delaySeconds > 0 ? delayedScore(match.participant_b_id) : match.score_b) : null,
         spectators_count: countsMap[match.id] || 0,
       };
     });
 
-    return NextResponse.json({ matches: liveMatches, pending_challenges: pendingChallenges });
+    return NextResponse.json({ matches: liveMatches });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error listing spectator matches";
     return NextResponse.json({ error: message }, { status: 500 });
@@ -153,8 +154,8 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     if (matchError) throw matchError;
     if (!match) return NextResponse.json({ error: "Match not found." }, { status: 404 });
-    if (match.status !== "lobby" && match.status !== "in_progress") {
-      return NextResponse.json({ error: "Only live or waiting matches accept spectator sessions." }, { status: 409 });
+    if (action !== "leave" && match.status !== "in_progress") {
+      return NextResponse.json({ error: "Only matches already in progress accept spectator sessions." }, { status: 409 });
     }
 
     let competition: { visibility?: string; allow_spectators?: boolean } | null = null;
@@ -170,23 +171,31 @@ export async function POST(req: NextRequest) {
     const role = user ? await resolveAdminRole(user.id) : null;
     const isAdmin = ["super_admin", "platform_admin", "competition_admin", "competition_moderator"].includes(role || "");
     const isStandaloneDuel = !match.competition_id && match.match_type !== "team_vs_team";
-    if (!isAdmin && !isStandaloneDuel && (!competition || competition.visibility !== "public" || competition.allow_spectators !== true)) {
+    if (action !== "leave" && !isAdmin && !isStandaloneDuel && (!competition || competition.visibility !== "public" || competition.allow_spectators !== true)) {
       return NextResponse.json({ error: "Spectator access is not enabled for this match." }, { status: 403 });
     }
 
-    if (action === "join") {
-      if (user) {
-        const { data: existing, error: existingError } = await supabase
-          .from("competition_spectator_sessions")
-          .select("id")
-          .eq("match_id", match_id)
-          .eq("user_id", user.id)
-          .is("left_at", null)
-          .maybeSingle();
-        if (existingError) throw existingError;
-        if (existing) return NextResponse.json({ ok: true, session_id: existing.id, alreadyJoined: true });
+    if (action === "heartbeat") {
+      const { session_id } = body;
+      if (typeof session_id !== "string" || !session_id) {
+        return NextResponse.json({ error: "A spectator session is required." }, { status: 400 });
       }
+      let heartbeatQuery = supabase
+        .from("competition_spectator_sessions")
+        .update({ joined_at: new Date().toISOString() })
+        .eq("id", session_id)
+        .eq("match_id", match_id)
+        .is("left_at", null);
+      heartbeatQuery = user ? heartbeatQuery.eq("user_id", user.id) : heartbeatQuery.is("user_id", null);
+      const { data: activeSession, error: heartbeatError } = await heartbeatQuery.select("id").maybeSingle();
+      if (heartbeatError) throw heartbeatError;
+      if (!activeSession) return NextResponse.json({ error: "Spectator session is no longer active." }, { status: 404 });
+      return NextResponse.json({ ok: true });
+    }
 
+    if (action === "join") {
+      // Each browser tab gets its own session so one tab leaving cannot
+      // accidentally close another tab's active spectator presence.
       const { data: session, error } = await supabase
         .from("competition_spectator_sessions")
         .insert({ match_id, user_id: user?.id || null })

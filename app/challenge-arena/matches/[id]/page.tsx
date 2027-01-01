@@ -147,6 +147,56 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
     return () => clearInterval(interval);
   }, [fetchMatch]);
 
+  useEffect(() => {
+    if (!isSpectator || match?.status !== "in_progress") return;
+    let active = true;
+    let joinedSessionId: string | null = null;
+    const heartbeatInterval = setInterval(() => {
+      if (!joinedSessionId) return;
+      void arenaApiFetch("/api/competition/spectators", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ match_id: matchId, action: "heartbeat", session_id: joinedSessionId }),
+      }).catch(() => {});
+    }, 20_000);
+    (async () => {
+      try {
+        if (!active) return;
+        const response = await arenaApiFetch("/api/competition/spectators", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ match_id: matchId, action: "join" }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Unable to join spectator count.");
+        if (!active) {
+          if (data.session_id) {
+            await arenaApiFetch("/api/competition/spectators", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ match_id: matchId, action: "leave", session_id: data.session_id }),
+            }).catch(() => {});
+          }
+          return;
+        }
+        joinedSessionId = data.session_id || null;
+      } catch (error) {
+        console.warn("Spectator session could not be registered:", error);
+      }
+    })();
+    return () => {
+      active = false;
+      clearInterval(heartbeatInterval);
+      if (joinedSessionId) {
+        void arenaApiFetch("/api/competition/spectators", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ match_id: matchId, action: "leave", session_id: joinedSessionId }),
+        }).catch(() => {});
+      }
+    };
+  }, [isSpectator, match?.status, matchId]);
+
   // Sync countdown timer locally
   useEffect(() => {
     if (match?.status !== "in_progress" || timeLeft <= 0) return;
@@ -729,7 +779,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
             </div>
           </div>
         )}
-        {(isSpectator || myParticipant) && <div className="mx-auto w-full max-w-5xl px-4 pb-8"><ArenaSpectatorChat matchId={match.id} /></div>}
+        {(isSpectator || myParticipant) && match.status === "in_progress" && <div className="mx-auto w-full max-w-5xl px-4 pb-8"><ArenaSpectatorChat matchId={match.id} /></div>}
       </main>
 
       {/* DISPUTE / APPEAL MODAL */}

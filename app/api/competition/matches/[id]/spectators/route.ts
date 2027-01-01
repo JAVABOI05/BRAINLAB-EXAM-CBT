@@ -36,8 +36,8 @@ export async function GET(req: NextRequest, { params }: Params) {
     const supabase = getSupabaseServerClient();
     const access = await getMatchAccess(matchId, user?.id || null, supabase);
     if (!access.match) return NextResponse.json({ error: "Match not found." }, { status: 404 });
-    if (access.match.status !== "lobby" && access.match.status !== "in_progress") {
-      return NextResponse.json({ error: "Spectator interaction is available only while a match is live or waiting." }, { status: 410 });
+    if (access.match.status !== "in_progress") {
+      return NextResponse.json({ error: "Spectator interaction is available only while a match is in progress." }, { status: 410 });
     }
 
     const role = user ? await resolveAdminRole(user.id) : null;
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const supabase = getSupabaseServerClient();
     const access = await getMatchAccess(matchId, user.id, supabase);
     if (!access.match) return NextResponse.json({ error: "Match not found." }, { status: 404 });
-    if (access.match.status !== "lobby" && access.match.status !== "in_progress") {
+    if (access.match.status !== "in_progress") {
       return NextResponse.json({ error: "This match is no longer accepting spectator interaction." }, { status: 409 });
     }
     const role = await resolveAdminRole(user.id);
@@ -98,10 +98,27 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!isModerator && messageType === "chat" && spectatorMode !== "moderated_chat") {
       return NextResponse.json({ error: "Chat is disabled. Reactions may still be available." }, { status: 403 });
     }
-    const metadata = user.user_metadata || {};
-    const displayName = [metadata.full_name, metadata.name, metadata.preferred_name]
-      .find((value) => typeof value === "string" && value.trim().length >= 2)?.trim().slice(0, 80)
-      || "Arena Contender";
+
+    // Basic per-user rate limit protects the live audience stream from spam.
+    const rateWindowStart = new Date(Date.now() - 10_000).toISOString();
+    const { count: recentMessageCount, error: rateLimitError } = await supabase
+      .from("competition_spectator_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("match_id", matchId)
+      .eq("user_id", user.id)
+      .gte("created_at", rateWindowStart);
+    if (rateLimitError) throw rateLimitError;
+    if (!isModerator && (recentMessageCount || 0) >= 8) {
+      return NextResponse.json({ error: "Slow down a little—please wait before sending another reaction or comment." }, { status: 429 });
+    }
+    const { data: publicProfile, error: publicProfileError } = await supabase
+      .from("competition_public_profiles")
+      .select("display_name")
+      .eq("user_id", user.id)
+      .eq("visibility", "public")
+      .maybeSingle();
+    if (publicProfileError) throw publicProfileError;
+    const displayName = publicProfile?.display_name || "Private spectator";
 
     const { data, error } = await supabase.from("competition_spectator_messages")
       .insert({
