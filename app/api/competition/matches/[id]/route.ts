@@ -669,7 +669,7 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
         submitted: true,
         next_question_index: nextIndex,
         score: Number(progress?.score ?? myParticipant.score ?? 0),
-        points_awarded: pointsAwarded,
+        points_awarded: Number(progress?.points_awarded ?? pointsAwarded),
         is_correct: isCorrect,
       });
     }
