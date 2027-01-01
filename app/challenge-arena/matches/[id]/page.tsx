@@ -153,8 +153,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
     let joinedSessionId: string | null = null;
     (async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.access_token || !active) return;
+        if (!active) return;
         const response = await arenaApiFetch("/api/competition/spectators", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
