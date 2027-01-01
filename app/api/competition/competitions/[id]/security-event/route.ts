@@ -11,8 +11,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const body = await req.json().catch(() => ({}));
     const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
     const guestSessionId = typeof body.guestSessionId === "string" ? body.guestSessionId : null;
-    const eventType = body.eventType === "focus_lost" ? "focus_lost" : "tab_hidden";
+    const eventType = body.eventType;
     if (!sessionId) return NextResponse.json({ error: "Attempt session is required." }, { status: 400 });
+    if (eventType !== "focus_lost" && eventType !== "tab_hidden") {
+      return NextResponse.json({ error: "Unsupported security event." }, { status: 400 });
+    }
 
     const user = await getUserFromRequest(req);
     const service = getSupabaseServiceRoleClient();
@@ -28,8 +31,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const ownsAttempt = user
       ? snapshot.user_id === user.id && !snapshot.guest_session_id
       : !snapshot.user_id && Boolean(snapshot.guest_session_id) &&
-        (!guestSessionId || snapshot.guest_session_id === guestSessionId);
+        Boolean(guestSessionId) && snapshot.guest_session_id === guestSessionId;
     if (!ownsAttempt) return NextResponse.json({ error: "This attempt does not belong to this session." }, { status: 403 });
+    if (snapshot.user_id && snapshot.guest_session_id) {
+      return NextResponse.json({ error: "Attempt ownership is invalid." }, { status: 409 });
+    }
 
     const { data: competition, error: competitionError } = await service
       .from("competitions")
