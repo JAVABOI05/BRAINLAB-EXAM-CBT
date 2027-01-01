@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getUserFromRequest, getSupabaseServerClient } from "@/app/lib/supabaseServer";
+import { getUserFromRequest, getSupabaseServerClient, getSupabaseServiceRoleClient } from "@/app/lib/supabaseServer";
 import {
   generateCompetitionAssessmentSnapshot,
   normalizeClientQuestion,
@@ -429,6 +429,15 @@ export async function POST(
           option_c: row.option_c,
           option_d: row.option_d,
           option_e: row.option_e,
+          option_images: Object.fromEntries([
+            ["A", row.option_a_image_url],
+            ["B", row.option_b_image_url],
+            ["C", row.option_c_image_url],
+            ["D", row.option_d_image_url],
+            ["E", row.option_e_image_url],
+          ].filter(([, url]) => typeof url === "string" && url.trim().length > 0)),
+          question_image_url: row.question_image_url || null,
+          question_image_alt: row.question_image_alt || null,
           correct_answer: row.correct_answer.trim().toUpperCase(),
           explanation: row.explanation,
           marks: Number(row.marks) > 0 ? Number(row.marks) : 1.0,
@@ -496,7 +505,8 @@ export async function POST(
     }
 
     // 11. Save attempt snapshot with verified persistence
-    const { error: snapInsertErr } = await supabase
+    const snapshotWriter = getSupabaseServiceRoleClient();
+    const { error: snapInsertErr } = await snapshotWriter
       .from("competition_attempt_snapshots")
       .insert({
         session_id: sessionId,
@@ -537,7 +547,7 @@ export async function POST(
         .eq("id", existing.id);
 
       if (partUpdateErr) {
-        await supabase.from("competition_attempt_snapshots").delete().eq("session_id", sessionId);
+        await snapshotWriter.from("competition_attempt_snapshots").delete().eq("session_id", sessionId);
         logCompetitionDiagnostic({
           correlationId,
           competitionId: id,

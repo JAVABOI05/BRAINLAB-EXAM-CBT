@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "../lib/supabase";
@@ -10,6 +10,7 @@ import { normalizeQuestionOptions, normalizeClientQuestion, type ClientCompetiti
 import { toast } from "../lib/toast";
 import { arenaApiFetch } from "../lib/arenaApiClient";
 import { getUserGamificationProfile } from "../lib/gamification";
+import FloatingCalculator from "../components/FloatingCalculator";
 
 
 function ArenaTabIcon({ id, className = "w-4 h-4" }: { id: string; className?: string }) {
@@ -93,6 +94,12 @@ interface CBTQuestion {
   options: { key: string; text: string }[];
   option_images?: Record<string, string>;
   question_image_url?: string;
+  question_image_alt?: string;
+  passage_id?: string | null;
+  passage_title?: string | null;
+  passage_text?: string | null;
+  reading_text_id?: string | null;
+  subtopic?: string | null;
   marks?: number;
 }
 
@@ -254,6 +261,10 @@ export default function ChallengeArenaPage() {
     xpEarned?: number;
   } | null>(null);
   const [examLoading, setExamLoading] = useState(false);
+  const [securityCountdown, setSecurityCountdown] = useState<number | null>(null);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const securityEventLock = useRef(false);
+  const lastSecurityEventAt = useRef(0);
 
   // Fetch initial user & arena data
   const loadArenaData = useCallback(async () => {
@@ -719,6 +730,59 @@ export default function ChallengeArenaPage() {
 
     return () => clearInterval(timer);
   }, [activeExamSessionId, activeExamResult, activeExamTimeRemaining]);
+
+  // Server-recorded focus/tab-switch enforcement for official tournament attempts.
+  useEffect(() => {
+    if (!activeExamSessionId || !activeExamComp || activeExamResult || securityCountdown !== null) return;
+    const recordSecurityEvent = async (eventType: "tab_hidden" | "focus_lost") => {
+      const now = Date.now();
+      if (securityEventLock.current || now - lastSecurityEventAt.current < 1200) return;
+      lastSecurityEventAt.current = now;
+      securityEventLock.current = true;
+      try {
+        const response = await arenaApiFetch(`/api/competition/competitions/${activeExamComp.id}/security-event`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: activeExamSessionId, eventType }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to record focus warning.");
+        if (data.disabled) return;
+        if (data.auto_submit) {
+          toast.error("The permitted tab-switch limit has been reached. Your attempt will submit in 5 seconds.");
+          setSecurityCountdown(5);
+        } else {
+          toast.error(`Focus warning: ${data.violation_count} of ${data.violation_limit} permitted switches.`);
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Competition security check failed.");
+      } finally {
+        securityEventLock.current = false;
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") void recordSecurityEvent("tab_hidden");
+    };
+    const onBlur = () => void recordSecurityEvent("focus_lost");
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [activeExamSessionId, activeExamComp, activeExamResult, securityCountdown, handleSubmitAttempt]);
+
+  useEffect(() => {
+    if (securityCountdown === null || securityCountdown <= 0) return;
+    const timer = setTimeout(() => setSecurityCountdown((value) => value === null ? null : value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [securityCountdown]);
+
+  useEffect(() => {
+    if (securityCountdown !== 0) return;
+    void handleSubmitAttempt();
+    setSecurityCountdown(null);
+  }, [securityCountdown, handleSubmitAttempt]);
 
   // Helper for tier color
   const getTierColor = (tier: string) => {
@@ -1695,11 +1759,14 @@ export default function ChallengeArenaPage() {
                     : "bg-blue-500/20 text-blue-400 border-blue-500/30"
                 }`}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  {securityCountdown !== null && securityCountdown > 0 && <span className="mr-2 text-red-400">Auto-submit {securityCountdown}s</span>}
                   <span>
                     {Math.floor(activeExamTimeRemaining / 60)}:
                     {String(activeExamTimeRemaining % 60).padStart(2, "0")}
                   </span>
                 </div>
+
+                {!activeExamResult && <button type="button" onClick={() => setCalculatorOpen((open) => !open)} className="px-3 py-2 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-400 text-xs font-black">Calculator</button>}
 
                 {!activeExamResult && (
                   <button
@@ -1789,12 +1856,33 @@ export default function ChallengeArenaPage() {
                         </span>
                       </div>
 
+                      {currentQ.passage_text && (
+                        <section className={`rounded-2xl border p-5 ${isDark ? "bg-[#111D38] border-blue-500/20" : "bg-blue-50 border-blue-200"}`}>
+                          {currentQ.passage_title && <h3 className="mb-2 text-sm font-black uppercase tracking-wide text-blue-500">{currentQ.passage_title}</h3>}
+                          <p className="whitespace-pre-wrap text-sm leading-relaxed">{currentQ.passage_text}</p>
+                        </section>
+                      )}
+                      {(currentQ.passage_id || currentQ.reading_text_id || currentQ.subtopic) && (
+                        <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-blue-500">
+                          {currentQ.subtopic && <span className="rounded-full bg-blue-500/10 px-2.5 py-1">{currentQ.subtopic}</span>}
+                          {currentQ.passage_id && <span className="rounded-full bg-amber-500/10 px-2.5 py-1">Reference: {currentQ.passage_id}</span>}
+                          {currentQ.reading_text_id && <span className="rounded-full bg-slate-500/10 px-2.5 py-1">Reading text: {currentQ.reading_text_id}</span>}
+                        </div>
+                      )}
+
                       {/* QUESTION STEM */}
                       <div className={`p-5 rounded-2xl border text-sm sm:text-base font-semibold leading-relaxed ${
                         isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200 text-slate-900"
                       }`}>
                         {currentQ.question}
                       </div>
+
+                      {currentQ.question_image_url && (
+                        <figure className={`rounded-2xl border p-3 ${isDark ? "bg-[#0B1536] border-slate-700" : "bg-white border-slate-200"}`}>
+                          <img src={currentQ.question_image_url} alt={"Illustration for this competition question"} className="mx-auto max-h-80 w-auto max-w-full rounded-xl object-contain" />
+                          
+                        </figure>
+                      )}
 
                       {/* OPTIONS LIST */}
                       <div className="grid grid-cols-1 gap-3">
@@ -1827,7 +1915,7 @@ export default function ChallengeArenaPage() {
                               }`}>
                                 {opt.key}
                               </span>
-                              <span className="text-sm font-medium mt-0.5">{opt.text}</span>
+                              <span className="text-sm font-medium mt-0.5">{currentQ.option_images?.[opt.key] && <img src={currentQ.option_images[opt.key]} alt={`Option ${opt.key} illustration`} className="mb-2 max-h-28 max-w-full rounded-lg object-contain" />}{opt.text}</span>
                             </button>
                           );
                         })}
@@ -2070,6 +2158,7 @@ export default function ChallengeArenaPage() {
           </div>
         </div>
       )}
+      <FloatingCalculator isOpen={calculatorOpen} onClose={() => setCalculatorOpen(false)} />
     </div>
   );
 }

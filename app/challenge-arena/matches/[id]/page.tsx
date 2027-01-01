@@ -104,6 +104,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myAnswers, setMyAnswers] = useState<Record<string, string>>({});
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+  const [securityCountdown, setSecurityCountdown] = useState<number | null>(null);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
 
   // Active game play state
@@ -249,9 +250,9 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Unable to record focus violation.");
-        if (data.auto_submitted) {
-          setSecurityNotice("The match was automatically submitted after repeated tab switches.");
-          await fetchMatch();
+        if (data.auto_submit_required) {
+          setSecurityNotice("Tab-switch limit reached. The match will submit automatically in 5 seconds.");
+          setSecurityCountdown(5);
         } else {
           setSecurityNotice(`Focus warning: ${data.violation_count} of ${data.violation_limit} permitted tab switches recorded.`);
         }
@@ -262,6 +263,39 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [matchId, isSpectator, match?.status, fetchMatch]);
+
+  useEffect(() => {
+    if (securityCountdown === null || securityCountdown <= 0) return;
+    const timer = setTimeout(() => setSecurityCountdown((value) => value === null ? null : value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [securityCountdown]);
+
+  useEffect(() => {
+    if (securityCountdown !== 0) return;
+    let active = true;
+    (async () => {
+      try {
+        const response = await arenaApiFetch(`/api/competition/matches/${matchId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "security_auto_submit" }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Automatic submission failed.");
+        if (active) {
+          setSecurityNotice("The match was automatically submitted after repeated tab switches.");
+          setSecurityCountdown(null);
+          await fetchMatch();
+        }
+      } catch (error) {
+        if (active) {
+          setSecurityNotice(error instanceof Error ? error.message : "Automatic submission failed.");
+          setSecurityCountdown(null);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [securityCountdown, matchId, fetchMatch]);
 
   // Handle Ready Up
   const handleToggleReady = async () => {
@@ -456,7 +490,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
 
         {securityNotice && !isSpectator && (
           <div role="status" className="absolute left-1/2 top-full mt-1 z-50 -translate-x-1/2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-center text-xs font-semibold text-amber-500 shadow-lg">
-            {securityNotice}
+            {securityCountdown !== null && securityCountdown > 0 ? `${securityNotice} (${securityCountdown})` : securityNotice}
           </div>
         )}
 
@@ -559,35 +593,28 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
            ========================================================================= */}
         {match.status === "in_progress" && (
           <div className="flex flex-col gap-6">
-            {/* SCORE TRACKER BAR */}
+            {/* SCORE TRACKER BAR: fixed A/B seats on every participant and spectator screen */}
             <div className={`p-4 rounded-2xl border flex items-center justify-between shadow-md ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
-              {/* Me */}
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
-                  {myParticipant?.display_name?.slice(0, 2).toUpperCase() || "YOU"}
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 shrink-0 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
+                  {participantA?.display_name?.slice(0, 2).toUpperCase() || "A"}
                 </div>
-                <div>
-                  <p className="text-xs font-bold">{isTeamMatch ? (match.metadata?.team_a_name || "Team A") : (isSpectator ? (participantA?.display_name || "Player 1") : (myParticipant?.display_name || "You"))}</p>
-                  <p className="text-lg font-black text-blue-500">{isTeamMatch ? (liveTeamScoreA === null ? "Hidden" : Number(liveTeamScoreA.toFixed(1))) : (myParticipant?.score ?? (isSpectator ? "Hidden" : 0))} {isTeamMatch ? (liveTeamScoreA === null ? "" : "PTS") : (myParticipant?.score === null && isSpectator ? "" : "PTS")}</p>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold truncate">{isTeamMatch ? (match.metadata?.team_a_name || "Team A") : (participantA?.display_name || "Player A")} {participantA?.is_me && !isSpectator ? "· YOU" : ""}</p>
+                  <p className="text-lg font-black text-blue-500">{isTeamMatch ? (liveTeamScoreA === null ? "Hidden" : Number(liveTeamScoreA.toFixed(1))) : (participantA?.score ?? (isSpectator ? "Hidden" : 0))} {isTeamMatch ? (liveTeamScoreA === null ? "" : "PTS") : (participantA?.score === null && isSpectator ? "" : "PTS")}</p>
                 </div>
               </div>
-
-              {/* Progress counter */}
-              <div className="flex flex-col items-center">
-                <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">PROGRESS</span>
-                <span className="font-mono font-bold text-sm">
-                  {Math.min(currentQIndex + 1, questions.length)} / {questions.length}
-                </span>
+              <div className="flex flex-col items-center px-2">
+                <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">VS</span>
+                <span className="font-mono font-bold text-xs text-slate-500">{Math.min(currentQIndex + 1, questions.length)} / {questions.length}</span>
               </div>
-
-              {/* Opponent */}
-              <div className="flex items-center gap-3 text-right">
-                <div>
-                  <p className="text-xs font-bold">{isTeamMatch ? (match.metadata?.team_b_name || "Team B") : (isSpectator ? (participantB?.display_name || "Player 2") : (opponentParticipant?.display_name || "Opponent"))}</p>
-                  <p className="text-lg font-black text-[#FF5238]">{isTeamMatch ? (liveTeamScoreB === null ? "Hidden" : Number(liveTeamScoreB.toFixed(1))) : (opponentParticipant?.score ?? (isSpectator ? "Hidden" : 0))} {isTeamMatch ? (liveTeamScoreB === null ? "" : "PTS") : (opponentParticipant?.score === null && isSpectator ? "" : "PTS")}</p>
+              <div className="flex items-center gap-3 text-right min-w-0">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold truncate">{isTeamMatch ? (match.metadata?.team_b_name || "Team B") : (participantB?.display_name || "Player B")} {participantB?.is_me && !isSpectator ? "· YOU" : ""}</p>
+                  <p className="text-lg font-black text-[#FF5238]">{isTeamMatch ? (liveTeamScoreB === null ? "Hidden" : Number(liveTeamScoreB.toFixed(1))) : (participantB?.score ?? (isSpectator ? "Hidden" : 0))} {isTeamMatch ? (liveTeamScoreB === null ? "" : "PTS") : (participantB?.score === null && isSpectator ? "" : "PTS")}</p>
                 </div>
-                <div className="w-10 h-10 rounded-full bg-[#FF5238] text-white flex items-center justify-center font-bold text-sm">
-                  {opponentParticipant?.display_name?.slice(0, 2).toUpperCase() || "OP"}
+                <div className="w-10 h-10 shrink-0 rounded-full bg-[#FF5238] text-white flex items-center justify-center font-bold text-sm">
+                  {participantB?.display_name?.slice(0, 2).toUpperCase() || "B"}
                 </div>
               </div>
             </div>
@@ -725,14 +752,14 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
                 </div>
               )}
 
-              {/* FINAL SCORES SUMMARY */}
+              {/* FINAL SCORES SUMMARY: fixed A/B identity, never relative to viewer */}
               <div className={`grid grid-cols-2 gap-4 p-5 rounded-2xl border my-6 ${isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
                 <div className="text-center">
-                  <p className="text-xs text-slate-400 uppercase font-bold">{isSpectator ? (participantA?.display_name || "Player 1") : (myParticipant?.display_name || "You")}</p>
+                  <p className="text-xs text-slate-400 uppercase font-bold">{participantA?.display_name || "Player A"} {participantA?.is_me && !isSpectator ? "· YOU" : ""}</p>
                   <p className="text-2xl font-black text-blue-500 mt-1">{match.score_a === null ? "Hidden" : `${match.score_a} PTS`}</p>
                 </div>
                 <div className="text-center border-l border-slate-700/40">
-                  <p className="text-xs text-slate-400 uppercase font-bold">{isSpectator ? (participantB?.display_name || "Player 2") : (opponentParticipant?.display_name || "Opponent")}</p>
+                  <p className="text-xs text-slate-400 uppercase font-bold">{participantB?.display_name || "Player B"} {participantB?.is_me && !isSpectator ? "· YOU" : ""}</p>
                   <p className="text-2xl font-black text-[#FF5238] mt-1">{match.score_b === null ? "Hidden" : `${match.score_b} PTS`}</p>
                 </div>
               </div>

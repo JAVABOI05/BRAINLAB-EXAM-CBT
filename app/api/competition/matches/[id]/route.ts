@@ -405,13 +405,12 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
         : 3;
       const violationCount = Number(count || 0);
       if (violationCount >= violationLimit) {
-        await finalizeMatch(matchId, supabase);
         return NextResponse.json({
           ok: true,
           violation_count: violationCount,
           violation_limit: violationLimit,
-          auto_submitted: true,
-          message: "The match was automatically submitted after repeated focus violations.",
+          auto_submit_required: true,
+          message: "The tab-switch limit has been reached. The match will submit after the security countdown.",
         });
       }
       return NextResponse.json({
@@ -420,6 +419,14 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
         violation_limit: violationLimit,
         warning: true,
       });
+    }
+
+    // ACTION: SECURITY AUTO-SUBMIT after the visible warning countdown.
+    if (action === "security_auto_submit") {
+      if (!myParticipant) return NextResponse.json({ error: "Only match participants can auto-submit." }, { status: 403 });
+      if (match.status !== "in_progress") return NextResponse.json({ error: "Match is no longer active." }, { status: 409 });
+      await finalizeMatch(matchId, supabase);
+      return NextResponse.json({ ok: true, auto_submitted: true });
     }
 
     // ACTION: HEARTBEAT
@@ -662,7 +669,7 @@ export async function POST(req: NextRequest, { params }: MatchParams) {
         submitted: true,
         next_question_index: nextIndex,
         score: Number(progress?.score ?? myParticipant.score ?? 0),
-        points_awarded: pointsAwarded,
+        points_awarded: Number(progress?.points_awarded ?? pointsAwarded),
         is_correct: isCorrect,
       });
     }
