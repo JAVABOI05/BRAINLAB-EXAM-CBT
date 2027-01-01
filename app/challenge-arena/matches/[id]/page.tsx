@@ -100,7 +100,6 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myAnswers, setMyAnswers] = useState<Record<string, string>>({});
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
-  const [spectatorSessionId, setSpectatorSessionId] = useState<string | null>(null);
 
   // Active game play state
   const [currentQIndex, setCurrentQIndex] = useState(0);
@@ -174,7 +173,6 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
           return;
         }
         joinedSessionId = data.session_id || null;
-        setSpectatorSessionId(joinedSessionId);
       } catch (error) {
         console.warn("Spectator session could not be registered:", error);
       }
@@ -188,7 +186,6 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
           body: JSON.stringify({ match_id: matchId, action: "leave", session_id: joinedSessionId }),
         }).catch(() => {});
       }
-      setSpectatorSessionId(null);
     };
   }, [isSpectator, match?.status, matchId]);
 
