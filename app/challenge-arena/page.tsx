@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "../lib/supabase";
 import { useLearnerTheme } from "../components/LearnerThemeProvider";
 import ArenaThemeToggle from "../components/arena/ArenaThemeToggle";
@@ -187,6 +187,7 @@ interface SpectatorMatch {
 
 export default function ChallengeArenaPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isDark } = useLearnerTheme();
 
   // Navigation tabs
@@ -203,6 +204,10 @@ export default function ChallengeArenaPage() {
   const [competitionLoadError, setCompetitionLoadError] = useState<string | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [challengeView, setChallengeView] = useState<"ongoing" | "pending" | "closed">("pending");
+  useEffect(() => {
+    const requestedView = searchParams.get("battle");
+    if (requestedView === "ongoing" || requestedView === "pending" || requestedView === "closed") setChallengeView(requestedView);
+  }, [searchParams]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [myTeamId, setMyTeamId] = useState<string | null>(null);
   const [myTeamRole, setMyTeamRole] = useState<string | null>(null);
@@ -1303,7 +1308,7 @@ export default function ChallengeArenaPage() {
                   { id: "pending", label: "Pending acceptance", count: challenges.filter(c => c.status === "pending").length },
                   { id: "closed", label: "Closed", count: challenges.filter(c => ["declined", "expired", "completed", "cancelled"].includes(c.status) || (c.status === "accepted" && ["completed", "cancelled", "disputed"].includes(c.match?.status || ""))).length }
                 ] as const).map(tab => (
-                  <button key={tab.id} type="button" onClick={() => setChallengeView(tab.id)} className={`rounded-lg px-2 py-3 text-[11px] sm:text-xs font-black transition ${challengeView === tab.id ? "bg-blue-600 text-white shadow" : isDark ? "text-slate-400 hover:bg-slate-800" : "text-slate-500 hover:bg-white"}`}>
+                  <button key={tab.id} type="button" onClick={() => { setChallengeView(tab.id); router.push(`/challenge-arena?battle=${tab.id}`, { scroll: false }); }} className={`rounded-lg px-2 py-3 text-[11px] sm:text-xs font-black transition ${challengeView === tab.id ? "bg-blue-600 text-white shadow" : isDark ? "text-slate-400 hover:bg-slate-800" : "text-slate-500 hover:bg-white"}`}>
                     {tab.label}<span className="ml-1 opacity-80">({tab.count})</span>
                   </button>
                 ))}
