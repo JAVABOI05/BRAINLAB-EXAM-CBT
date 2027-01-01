@@ -63,6 +63,9 @@ export default function SetupPasswordPage() {
         <p className="mt-2 text-sm leading-relaxed text-slate-300">
           Your Google account is ready{email ? ` for ${email}` : ""}. Add a password so you can also sign in with your email address whenever you prefer.
         </p>
+        <p className="mt-3 text-xs leading-relaxed text-amber-200">
+          If you already use an email password for this account, saving a new one here will replace it. You can continue with Google without changing your existing password.
+        </p>
         {error && <p role="alert" className="mt-4 rounded-xl border border-rose-500/40 bg-rose-950/50 p-3 text-sm text-rose-200">{error}</p>}
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
@@ -82,6 +85,18 @@ export default function SetupPasswordPage() {
           </button>
         </form>
         <p className="mt-5 text-center text-xs text-slate-500">Your Google sign-in will continue to work.</p>
+        <button
+          type="button"
+          onClick={() => {
+            const params = new URLSearchParams(window.location.search);
+            const target = sanitizeRedirectUrl(params.get("redirect"), "/dashboard");
+            window.location.replace(target.startsWith("/admin") ? "/dashboard" : target);
+          }}
+          disabled={!ready || busy}
+          className="mt-3 w-full rounded-xl border border-slate-700 px-4 py-3 text-xs font-bold text-slate-200 transition hover:bg-slate-800 disabled:opacity-50"
+        >
+          Continue with Google only
+        </button>
         <div className="mt-5 text-center"><Link href="/login?mode=signin" className="text-xs font-bold text-sky-400 hover:underline">Return to sign in</Link></div>
       </section>
     </main>
