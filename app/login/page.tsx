@@ -10,6 +10,7 @@ import { getAuthRedirectUrl, sanitizeRedirectUrl } from "../lib/authRedirect";
 import { isAdminPinLocallyVerified } from "../lib/adminPinAuth";
 import { isGovernanceAdminRole, isInstructorRole } from "../lib/adminRoles";
 import { setCachedAdminSession, type AdminUser } from "../lib/adminAuth";
+import type { AdminRole } from "../lib/adminRoles";
 import { trackEvent } from "@/app/lib/analytics";
 import PasswordStrengthMeter from "@/app/components/ui/PasswordStrengthMeter";
 import { evaluatePasswordStrength } from "@/app/lib/passwordStrength";
@@ -147,7 +148,7 @@ function CentralLoginForm() {
       const adminObj: AdminUser = {
         id: session.user.id,
         email: session.user.email || "",
-        role: roleStr as any,
+        role: roleStr as AdminRole,
       };
       setCachedAdminSession(adminObj);
 
