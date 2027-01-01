@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
-import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseServer";
+import { getSupabaseServerClient, getSupabaseServiceRoleClient, getUserFromRequest } from "@/app/lib/supabaseServer";
 import { isCurrentUserAdmin } from "@/app/lib/subscriptionEntitlements";
 
 interface RouteParams {
@@ -118,7 +118,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     // Free, code and request registration is committed atomically with
     // competition capacity and access-code redemption under database locks.
-    const { data: registrationResult, error: registrationError } = await supabase.rpc(
+    const service = getSupabaseServiceRoleClient();
+    const { data: registrationResult, error: registrationError } = await service.rpc(
       "register_competition_participant_atomic",
       {
         p_competition_id: competitionId,
