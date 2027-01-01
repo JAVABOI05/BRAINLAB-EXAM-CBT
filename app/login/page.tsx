@@ -394,7 +394,7 @@ function CentralLoginForm() {
     setError("");
     setMessage("");
     const cleanToken = otpCode.trim();
-    if (!/^\\d{6}$/.test(cleanToken)) {
+    if (!/^[0-9]{6}$/.test(cleanToken)) {
       setError("Please enter the 6-digit verification code sent to your email.");
       return;
     }
