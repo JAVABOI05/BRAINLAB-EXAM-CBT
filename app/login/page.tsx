@@ -182,6 +182,13 @@ function CentralLoginForm() {
     await clearOperatorGate();
     const redirectParam = searchParams.get("redirect") || searchParams.get("next");
     const safeTarget = sanitizeRedirectUrl(redirectParam, "/dashboard");
+    const googleSignup = searchParams.get("authMode") === "signup" &&
+      (session.user.app_metadata?.provider === "google" ||
+       (Array.isArray(session.user.app_metadata?.providers) && session.user.app_metadata.providers.includes("google")));
+    if (googleSignup) {
+      router.replace(`/auth/setup-password?redirect=${encodeURIComponent(safeTarget)}`);
+      return;
+    }
     router.replace(safeTarget);
   }
 
@@ -291,7 +298,7 @@ function CentralLoginForm() {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: getAuthRedirectUrl(`/auth/callback?redirect=${encodeURIComponent(safeRedirect)}`),
+          redirectTo: getAuthRedirectUrl(`/auth/callback?redirect=${encodeURIComponent(safeRedirect)}&authMode=${mode}`),
         },
       });
       if (oauthError) {
@@ -362,6 +369,7 @@ function CentralLoginForm() {
       const { error: otpError } = await supabase.auth.signInWithOtp({
         email: clean,
         options: {
+          shouldCreateUser: false,
           emailRedirectTo: getAuthRedirectUrl(`/auth/callback?redirect=${encodeURIComponent(safeRedirect)}`),
         },
       });
@@ -384,7 +392,7 @@ function CentralLoginForm() {
     setError("");
     setMessage("");
     const cleanToken = otpCode.trim();
-    if (!cleanToken || cleanToken.length < 6) {
+    if (!/^\\d{6}$/.test(cleanToken)) {
       setError("Please enter the 6-digit verification code sent to your email.");
       return;
     }
@@ -944,7 +952,7 @@ function CentralLoginForm() {
                               }}
                               className="font-bold text-sky-400 hover:text-sky-300 transition cursor-pointer"
                             >
-                              Forgot password?
+                              Forgot / set password?
                             </button>
                           </div>
                         )}
