@@ -335,6 +335,7 @@ export default function ChallengeArenaPage() {
         setSpectatorMatches(Array.isArray(specJson.matches) ? specJson.matches : []);
         setSpectatorLoadError(null);
       } else {
+        setSpectatorMatches([]);
         setSpectatorLoadError(specJson.error || "Live spectator broadcasts could not be loaded. Please retry.");
       }
     } catch (err) {
