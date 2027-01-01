@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
     if (matchError) throw matchError;
     if (!match) return NextResponse.json({ error: "Match not found." }, { status: 404 });
     if (match.status !== "in_progress") {
-      return NextResponse.json({ error: "Only live or waiting matches accept spectator sessions." }, { status: 409 });
+      return NextResponse.json({ error: "Only matches already in progress accept spectator sessions." }, { status: 409 });
     }
 
     let competition: { visibility?: string; allow_spectators?: boolean } | null = null;
