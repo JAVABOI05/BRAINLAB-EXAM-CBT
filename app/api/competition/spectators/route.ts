@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
       .from("competition_challenges")
       .select("id, challenger_id, challenged_id, subject, question_count, duration_minutes, difficulty, created_at")
       .eq("status", "pending")
-      .eq("challenge_type", "individual")
+      .or("challenge_type.eq.individual,challenge_type.is.null")
       .order("created_at", { ascending: false })
       .limit(30);
     if (pendingError) throw pendingError;
