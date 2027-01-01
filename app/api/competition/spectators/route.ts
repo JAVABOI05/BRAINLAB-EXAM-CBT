@@ -128,7 +128,8 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     if (matchError) throw matchError;
     if (!match) return NextResponse.json({ error: "Match not found." }, { status: 404 });
-    if (match.status !== "in_progress") {
+    const { action = "join" } = body;
+    if (action !== "leave" && match.status !== "in_progress") {
       return NextResponse.json({ error: "Only matches already in progress accept spectator sessions." }, { status: 409 });
     }
 
