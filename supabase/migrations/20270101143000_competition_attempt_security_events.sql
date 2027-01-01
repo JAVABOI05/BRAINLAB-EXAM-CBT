@@ -17,4 +17,17 @@ alter table public.competition_attempt_security_events enable row level security
 revoke all on public.competition_attempt_security_events from public, anon, authenticated;
 grant all on public.competition_attempt_security_events to service_role;
 
+-- Prevent authenticated callers from inserting snapshots under another user's
+-- identity. Anonymous guest attempts may only create unowned guest snapshots.
+drop policy if exists comp_snapshots_insert on public.competition_attempt_snapshots;
+create policy comp_snapshots_insert
+  on public.competition_attempt_snapshots
+  for insert
+  to anon, authenticated
+  with check (
+    (auth.uid() is not null and user_id = auth.uid() and guest_session_id is null)
+    or
+    (auth.uid() is null and user_id is null and guest_session_id is not null)
+  );
+
 commit;
