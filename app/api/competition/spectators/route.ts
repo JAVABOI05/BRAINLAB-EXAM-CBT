@@ -150,18 +150,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "join") {
-      if (user) {
-        const { data: existing, error: existingError } = await supabase
-          .from("competition_spectator_sessions")
-          .select("id")
-          .eq("match_id", match_id)
-          .eq("user_id", user.id)
-          .is("left_at", null)
-          .maybeSingle();
-        if (existingError) throw existingError;
-        if (existing) return NextResponse.json({ ok: true, session_id: existing.id, alreadyJoined: true });
-      }
-
+      // Each browser tab gets its own session so one tab leaving cannot
+      // accidentally close another tab's active spectator presence.
       const { data: session, error } = await supabase
         .from("competition_spectator_sessions")
         .insert({ match_id, user_id: user?.id || null })
