@@ -193,6 +193,7 @@ export default function ChallengeArenaPage() {
   const [competitionLoadError, setCompetitionLoadError] = useState<string | null>(null);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [challengeLoadError, setChallengeLoadError] = useState<string | null>(null);
+  const [deletingChallengeId, setDeletingChallengeId] = useState<string | null>(null);
   const [challengeView, setChallengeView] = useState<"ongoing" | "pending" | "closed">("pending");
   useEffect(() => {
     const requestedView = searchParams.get("battle");
@@ -424,21 +425,23 @@ export default function ChallengeArenaPage() {
     }
   };
 
-  // Handle Cancel Challenge (pending outgoing challenges only)
-  const handleCancelChallenge = async (challengeId: string) => {
-    if (!window.confirm("Cancel this pending challenge? The opponent will no longer be able to accept it.")) return;
+  // Issuer-only removal: pending challenges are cancelled; closed history is hidden only for the issuer.
+  const handleDeleteChallenge = async (challengeId: string) => {
+    if (!window.confirm("Delete this 1v1 battle from your Battle Centre? Pending or unstarted lobby battles will be cancelled. Completed results remain intact for the opponent.")) return;
     try {
-      const response = await arenaApiFetch("/api/competition/challenges", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ challenge_id: challengeId, action: "cancel" }),
+      setDeletingChallengeId(challengeId);
+      const response = await arenaApiFetch(`/api/competition/challenges?challenge_id=${encodeURIComponent(challengeId)}`, {
+        method: "DELETE",
+        cache: "no-store",
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to cancel challenge.");
-      toast.success("Challenge cancelled.");
+      if (!response.ok) throw new Error(data.error || "Unable to delete this battle.");
+      toast.success(data.message || "Battle removed from your Battle Centre.");
       await loadArenaData();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to cancel challenge.");
+      toast.error(error instanceof Error ? error.message : "Unable to delete this battle.");
+    } finally {
+      setDeletingChallengeId(null);
     }
   };
 
@@ -1327,9 +1330,9 @@ export default function ChallengeArenaPage() {
                         <span className="text-[10px] font-bold uppercase text-slate-400">{isClosed ? (matchStatus || chal.status) : challengeView === "ongoing" ? (matchStatus || "Lobby ready") : "Awaiting acceptance"}</span>
                       </div>
                       <div><h4 className="font-black text-sm">{chal.challenge_type === "team" ? (chal.challenger_team?.name || "Arena squad") : (chal.challenger?.display_name || "Private player")} <span className="text-slate-500">vs</span> {chal.challenged_team?.name || chal.challenged?.display_name || (chal.is_outgoing ? "Open opponent" : "You")}</h4><p className="mt-1 text-xs text-slate-400">{chal.question_count} questions · {chal.duration_minutes} mins · {chal.difficulty.toUpperCase()}</p></div>
-                      {challengeView === "ongoing" && (chal.match_id ? <Link href={`/challenge-arena/matches/${chal.match_id}`} className="mt-auto rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-xs font-black text-white hover:bg-emerald-500">{matchStatus === "in_progress" ? "Re-enter live battle →" : "Enter battle lobby →"}</Link> : <p className="text-xs text-amber-500">Accepted — match room is being prepared. Refresh shortly.</p>)}
-                      {challengeView === "pending" && (chal.is_outgoing ? <><p className="text-xs text-slate-400">You issued this challenge. It is waiting for the opponent to accept.</p><button type="button" onClick={() => void handleCancelChallenge(chal.id)} className="mt-auto rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-500">Cancel challenge</button></> : <><p className="text-xs text-slate-400">Challenge received — accept to open the battle lobby.</p>{chal.challenge_type === "team" ? <button type="button" disabled={!myTeamId || (myTeamRole !== "captain" && myTeamRole !== "co_captain")} onClick={() => myTeamId && void handleAcceptChallenge(chal.id, myTeamId)} className="mt-auto rounded-xl bg-[#FF5238] px-3 py-2.5 text-xs font-black text-white disabled:opacity-40">Accept with my team</button> : <button type="button" onClick={() => void handleAcceptChallenge(chal.id)} className="mt-auto rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-black text-white">Accept challenge →</button>}</>)}
-                      {isClosed && <div className="mt-auto rounded-xl bg-slate-500/10 p-3 text-xs text-slate-400">{matchStatus === "completed" || chal.status === "completed" ? "Battle completed. Your result remains in this history." : `Challenge ${chal.status}.`}{chal.match_id && <Link href={`/challenge-arena/matches/${chal.match_id}`} className="ml-2 font-bold text-blue-500">View result</Link>}</div>}
+                      {challengeView === "ongoing" && <>{chal.match_id ? <Link href={`/challenge-arena/matches/${chal.match_id}`} className="mt-auto rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-xs font-black text-white hover:bg-emerald-500">{matchStatus === "in_progress" ? "Re-enter live battle →" : "Enter battle lobby →"}</Link> : <p className="text-xs text-amber-500">Accepted — match room is being prepared. Refresh shortly.</p>}{chal.is_outgoing && <button type="button" disabled={deletingChallengeId === chal.id || matchStatus === "in_progress" || matchStatus === "paused"} onClick={() => void handleDeleteChallenge(chal.id)} title={matchStatus === "in_progress" || matchStatus === "paused" ? "A live battle cannot be deleted." : "Cancel and delete this unstarted battle."} className="rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-500 disabled:opacity-40">{deletingChallengeId === chal.id ? "Deleting…" : matchStatus === "in_progress" || matchStatus === "paused" ? "Live battle cannot be deleted" : "Cancel & delete battle"}</button>}</>}
+                      {challengeView === "pending" && (chal.is_outgoing ? <><p className="text-xs text-slate-400">You issued this challenge. It is waiting for the opponent to accept.</p><button type="button" disabled={deletingChallengeId === chal.id} onClick={() => void handleDeleteChallenge(chal.id)} className="mt-auto rounded-xl border border-rose-500/30 px-3 py-2 text-xs font-bold text-rose-500 disabled:opacity-50">{deletingChallengeId === chal.id ? "Deleting…" : "Cancel & delete battle"}</button></> : <><p className="text-xs text-slate-400">Challenge received — accept to open the battle lobby.</p>{chal.challenge_type === "team" ? <button type="button" disabled={!myTeamId || (myTeamRole !== "captain" && myTeamRole !== "co_captain")} onClick={() => myTeamId && void handleAcceptChallenge(chal.id, myTeamId)} className="mt-auto rounded-xl bg-[#FF5238] px-3 py-2.5 text-xs font-black text-white disabled:opacity-40">Accept with my team</button> : <button type="button" onClick={() => void handleAcceptChallenge(chal.id)} className="mt-auto rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-black text-white">Accept challenge →</button>}</>)}
+                      {isClosed && <div className="mt-auto rounded-xl bg-slate-500/10 p-3 text-xs text-slate-400">{matchStatus === "completed" || chal.status === "completed" ? "Battle completed. Your result remains in this history." : `Challenge ${chal.status}.`}{chal.match_id && <Link href={`/challenge-arena/matches/${chal.match_id}`} className="ml-2 font-bold text-blue-500">View result</Link>}{chal.is_outgoing && <button type="button" disabled={deletingChallengeId === chal.id} onClick={() => void handleDeleteChallenge(chal.id)} className="mt-3 block rounded-lg border border-rose-500/30 px-3 py-2 font-bold text-rose-500 disabled:opacity-50">{deletingChallengeId === chal.id ? "Deleting…" : "Delete from my history"}</button>}</div>}
                     </article>;
                   })}
                 </div>;
