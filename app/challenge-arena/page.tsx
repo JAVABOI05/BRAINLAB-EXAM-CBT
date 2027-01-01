@@ -261,6 +261,10 @@ export default function ChallengeArenaPage() {
     xpEarned?: number;
   } | null>(null);
   const [examLoading, setExamLoading] = useState(false);
+  const [securityCountdown, setSecurityCountdown] = useState<number | null>(null);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const securityEventLock = useRef(false);
+  const lastSecurityEventAt = useRef(0);
 
   // Fetch initial user & arena data
   const loadArenaData = useCallback(async () => {
@@ -1875,8 +1879,8 @@ export default function ChallengeArenaPage() {
 
                       {currentQ.question_image_url && (
                         <figure className={`rounded-2xl border p-3 ${isDark ? "bg-[#0B1536] border-slate-700" : "bg-white border-slate-200"}`}>
-                          <img src={currentQ.question_image_url} alt={currentQ.question_image_alt || "Illustration for this competition question"} className="mx-auto max-h-80 w-auto max-w-full rounded-xl object-contain" />
-                          {currentQ.question_image_alt && <figcaption className="mt-2 text-center text-xs text-slate-400">{currentQ.question_image_alt}</figcaption>}
+                          <img src={currentQ.question_image_url} alt={"Illustration for this competition question"} className="mx-auto max-h-80 w-auto max-w-full rounded-xl object-contain" />
+                          
                         </figure>
                       )}
 
