@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getUserFromRequest } from "@/app/lib/supabaseServer";
+import { getSupabaseServerClient, getSupabaseServiceRoleClient, getUserFromRequest } from "@/app/lib/supabaseServer";
 import { selectPassageSafeQuestions } from "@/app/lib/competitionEngine";
 
 export async function GET(req: NextRequest) {
@@ -88,6 +88,17 @@ export async function GET(req: NextRequest) {
       if (profiles) {
         profilesMap = Object.fromEntries(profiles.map((profile) => [profile.user_id, profile]));
       }
+      const service = getSupabaseServiceRoleClient();
+      const unresolvedIds = Array.from(userIds).filter((id) => !profilesMap[id]?.display_name);
+      const authUsers = await Promise.all(unresolvedIds.map((id) => service.auth.admin.getUserById(id)));
+      unresolvedIds.forEach((id, index) => {
+        const metadata = authUsers[index]?.data?.user?.user_metadata || {};
+        const displayName = [metadata.full_name, metadata.name, metadata.preferred_name, metadata.username]
+          .find((value) => typeof value === "string" && value.trim().length >= 2);
+        if (typeof displayName === "string") {
+          profilesMap[id] = { user_id: id, display_name: displayName.trim().slice(0, 80), avatar_url: null };
+        }
+      });
     }
 
     const enriched = visibleChallenges.map((challenge) => {
@@ -678,7 +689,17 @@ export async function PATCH(req: NextRequest) {
         .from("competition_public_profiles")
         .select("user_id, display_name")
         .in("user_id", [challenge.challenger_id, acceptingUserId]);
-      const publicName = (id: string) => publicProfiles?.find((profile) => profile.user_id === id)?.display_name || "Private player";
+      const profileNames = new Map((publicProfiles || []).map((profile) => [profile.user_id, profile.display_name]));
+      const service = getSupabaseServiceRoleClient();
+      const unresolvedIds = [challenge.challenger_id, acceptingUserId].filter((id) => !profileNames.get(id));
+      const authUsers = await Promise.all(unresolvedIds.map((id) => service.auth.admin.getUserById(id)));
+      unresolvedIds.forEach((id, index) => {
+        const metadata = authUsers[index]?.data?.user?.user_metadata || {};
+        const displayName = [metadata.full_name, metadata.name, metadata.preferred_name, metadata.username]
+          .find((value) => typeof value === "string" && value.trim().length >= 2);
+        if (typeof displayName === "string") profileNames.set(id, displayName.trim().slice(0, 80));
+      });
+      const publicName = (id: string) => profileNames.get(id) || "BrainLab competitor";
       const challengerName = publicName(challenge.challenger_id);
       const acceptingName = publicName(acceptingUserId);
 
