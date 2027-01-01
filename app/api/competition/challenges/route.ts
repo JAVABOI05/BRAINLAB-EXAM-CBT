@@ -6,8 +6,6 @@ export async function GET(req: NextRequest) {
   try {
     const user = await getUserFromRequest(req);
     const supabase = getSupabaseServerClient();
-    const { error: archiveError } = await supabase.rpc("archive_completed_competition_matches");
-    if (archiveError) throw archiveError;
     const searchParams = req.nextUrl.searchParams;
     const filter = searchParams.get("filter") || "all"; // 'open', 'incoming', 'outgoing', 'my'
 
@@ -290,6 +288,7 @@ export async function POST(req: NextRequest) {
       .insert({
         challenger_id: user.id,
         challenged_id,
+        challenge_type: "individual",
         subject: normalizedSubject,
         question_count: normalizedQuestionCount,
         duration_minutes: normalizedDurationMinutes,
