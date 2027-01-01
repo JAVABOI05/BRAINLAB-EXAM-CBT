@@ -1,7 +1,7 @@
 begin;
 
 -- A participant may answer each immutable match question only once. The
--- unique index is the final concurrency guard (not merely an application check).
+-- unique index is the final concurrency guard, including concurrent retries.
 create unique index if not exists competition_match_answers_once_per_question
   on public.competition_match_answers (match_id, user_id, question_id);
 
@@ -27,8 +27,21 @@ declare
   v_question_marks numeric;
   v_is_correct boolean;
   v_points numeric;
-  v_time numeric := greatest(coalesce(p_time_taken_seconds, 0), 0);
+  v_time numeric;
+  v_base_points numeric;
+  v_negative_penalty numeric := 0;
+  v_speed_bonus numeric := 0;
+  v_speed_window numeric := 30;
+  v_speed_bonus_max numeric := 0;
+  v_scoring_config jsonb := '{}'::jsonb;
 begin
+  -- The API calls this with the user's authenticated Supabase client.
+  -- Service-role calls are also permitted for trusted server workflows.
+  if auth.uid() is distinct from p_user_id
+     and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+    raise exception 'Authenticated user does not match the submitting participant';
+  end if;
+
   -- Serialize all answer writes for a match, then lock the participant row.
   select * into v_match
   from public.competition_matches
@@ -51,7 +64,7 @@ begin
 
   select
     upper(trim(v_match.answer_keys_snapshot ->> p_question_id)),
-    coalesce(nullif(q.item ->> 'marks', '')::numeric, 1)
+    coalesce(nullif(q.item ->> 'marks', '')::numeric, 0)
   into v_expected_answer, v_question_marks
   from (
     select item
@@ -67,16 +80,6 @@ begin
     raise exception 'Question or its answer key does not belong to this match';
   end if;
 
-  v_is_correct := upper(trim(p_selected_option)) = v_expected_answer;
-  v_points := case when v_is_correct then greatest(coalesce(v_question_marks, 1), 0) else 0 end;
-
-  -- Reject inconsistent client/API grading payloads. The immutable server
-  -- snapshot above is the only source of truth for correctness and marks.
-  if coalesce(p_is_correct, false) <> v_is_correct
-     or coalesce(p_points_awarded, 0) <> v_points then
-    raise exception 'Submitted grading does not match the authoritative answer key';
-  end if;
-
   select * into v_participant
   from public.competition_match_participants
   where id = p_participant_id
@@ -85,6 +88,51 @@ begin
   for update;
   if not found then
     raise exception 'Participant does not belong to the authenticated user and match';
+  end if;
+
+  -- Never trust browser-supplied points or elapsed time. Recompute both from
+  -- the frozen answer key, match rules and server-side question clock.
+  v_is_correct := upper(trim(p_selected_option)) = v_expected_answer;
+  v_base_points := case when v_question_marks > 0 then v_question_marks else 10 end;
+  v_time := greatest(0, least(
+    coalesce(v_match.duration_seconds, 0)::numeric,
+    floor(extract(epoch from (now() - coalesce(v_participant.current_question_started_at, v_match.started_at))))
+  ));
+
+  if jsonb_typeof(v_match.metadata -> 'scoring_config') = 'object'
+     and v_match.metadata -> 'scoring_config' <> '{}'::jsonb then
+    v_scoring_config := v_match.metadata -> 'scoring_config';
+  elsif v_match.competition_id is not null then
+    select coalesce(c.scoring_config, '{}'::jsonb)
+    into v_scoring_config
+    from public.competitions c where c.id = v_match.competition_id;
+  end if;
+
+  if coalesce((v_scoring_config ->> 'negative_marking_enabled')::boolean, false) then
+    v_negative_penalty := least(
+      v_base_points,
+      greatest(coalesce(nullif(v_scoring_config ->> 'negative_marking_value', '')::numeric, 0), 0)
+    );
+  end if;
+
+  if v_is_correct
+     and coalesce((v_scoring_config ->> 'speed_bonus_enabled')::boolean, false) then
+    v_speed_bonus_max := greatest(coalesce(nullif(v_scoring_config ->> 'speed_bonus_max_points', '')::numeric, 0), 0);
+    v_speed_window := greatest(coalesce(nullif(v_scoring_config ->> 'speed_bonus_window_seconds', '')::numeric, 30), 0.001);
+    v_speed_bonus := case when v_speed_bonus_max > 0
+      then greatest(0, v_speed_bonus_max * (1 - least(v_time, v_speed_window) / v_speed_window))
+      else 0 end;
+  end if;
+
+  v_points := case
+    when v_is_correct then v_base_points + v_speed_bonus
+    when v_negative_penalty > 0 then -v_negative_penalty
+    else 0
+  end;
+
+  if coalesce(p_is_correct, false) <> v_is_correct
+     or abs(coalesce(p_points_awarded, 0) - v_points) > 0.000001 then
+    raise exception 'Submitted grading does not match the authoritative answer key and scoring rules';
   end if;
 
   insert into public.competition_match_answers (
@@ -122,6 +170,6 @@ $function$;
 revoke all on function public.record_competition_match_answer(uuid, uuid, uuid, text, text, boolean, numeric, numeric)
   from public, anon, authenticated;
 grant execute on function public.record_competition_match_answer(uuid, uuid, uuid, text, text, boolean, numeric, numeric)
-  to service_role;
+  to authenticated, service_role;
 
 commit;
