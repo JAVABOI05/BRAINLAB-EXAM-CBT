@@ -766,6 +766,7 @@ export async function DELETE(req: NextRequest) {
       : {};
     const nextMetadata = { ...oldMetadata, issuer_hidden_at: new Date().toISOString() };
     let nextStatus = challenge.status;
+    let cancelledLobbyMatchId: string | null = null;
 
     if (challenge.status === "pending") {
       nextStatus = "cancelled";
@@ -794,6 +795,7 @@ export async function DELETE(req: NextRequest) {
           .maybeSingle();
         if (cancelMatchError) throw cancelMatchError;
         if (!cancelledMatch) return NextResponse.json({ error: "The battle changed state. Refresh and try again." }, { status: 409 });
+        cancelledLobbyMatchId = match.id;
         nextStatus = "cancelled";
       }
     }
@@ -805,8 +807,19 @@ export async function DELETE(req: NextRequest) {
       .eq("challenger_id", user.id)
       .eq("status", challenge.status);
     const { data: updated, error: updateError } = await updateQuery.select("id, status").maybeSingle();
-    if (updateError) throw updateError;
-    if (!updated) return NextResponse.json({ error: "Battle changed state. Refresh and try again." }, { status: 409 });
+    if (updateError || !updated) {
+      if (cancelledLobbyMatchId) {
+        const { error: rollbackError } = await supabase
+          .from("competition_matches")
+          .update({ status: "lobby", ended_at: null })
+          .eq("id", cancelledLobbyMatchId)
+          .eq("status", "cancelled")
+          .is("started_at", null);
+        if (rollbackError) console.error("Unable to restore lobby after failed challenge removal:", rollbackError);
+      }
+      if (updateError) throw updateError;
+      return NextResponse.json({ error: "Battle changed state. Refresh and try again." }, { status: 409 });
+    }
 
     return NextResponse.json({
       ok: true,
