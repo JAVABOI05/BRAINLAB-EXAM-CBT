@@ -55,6 +55,9 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
     const isParticipant = Boolean(user && participants?.some((participant) => participant.user_id === user.id));
     const adminRole = user ? await resolveAdminRole(user.id) : null;
     const isAdmin = ["super_admin", "platform_admin", "competition_admin", "competition_moderator"].includes(adminRole || "");
+    if (isSpectator && match.status !== "in_progress") {
+      return NextResponse.json({ error: "Spectator streams are available only while a match is in progress." }, { status: 410 });
+    }
     const canViewAsSpectator = Boolean(
       isSpectator && ((competition && competition.visibility === "public" && competition.allow_spectators === true) ||
         (!match.competition_id && match.match_type !== "team_vs_team"))
