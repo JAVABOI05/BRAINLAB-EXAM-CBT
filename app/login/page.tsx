@@ -58,12 +58,13 @@ function CentralLoginForm() {
       return;
     }
     const modeParam = searchParams.get("mode");
-    if (modeParam === "signin") {
-      setMode("signin");
-    } else {
-      // Default to signup when visitors click "Start Free"
+    if (modeParam === "signup") {
       setMode("signup");
       trackEvent("signup_started", { source: "url_param" });
+    } else {
+      // A direct visit to the authentication gateway is a sign-in intent.
+      // Public "Start Free" links should pass ?mode=signup explicitly.
+      setMode("signin");
     }
 
     let active = true;
