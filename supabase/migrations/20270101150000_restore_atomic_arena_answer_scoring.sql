@@ -5,7 +5,7 @@ begin;
 create unique index if not exists competition_match_answers_once_per_question
   on public.competition_match_answers (match_id, user_id, question_id);
 
-create or replace function public.record_competition_match_answer(
+drop function if exists public.record_competition_match_answer(uuid, uuid, uuid, text, text, boolean, numeric, numeric);\n\ncreate function public.record_competition_match_answer(
   p_match_id uuid,
   p_participant_id uuid,
   p_user_id uuid,
@@ -15,7 +15,7 @@ create or replace function public.record_competition_match_answer(
   p_points_awarded numeric,
   p_time_taken_seconds numeric
 )
-returns table(score numeric, current_question_index integer, total_time_spent_seconds numeric)
+returns table(score numeric, current_question_index integer, total_time_spent_seconds numeric, points_awarded numeric)
 language plpgsql
 security definer
 set search_path = public, pg_temp
@@ -130,9 +130,8 @@ begin
     else 0
   end;
 
-  if coalesce(p_is_correct, false) <> v_is_correct
-     or abs(coalesce(p_points_awarded, 0) - v_points) > 0.000001 then
-    raise exception 'Submitted grading does not match the authoritative answer key and scoring rules';
+  if coalesce(p_is_correct, false) <> v_is_correct then
+    raise exception 'Submitted correctness does not match the authoritative answer key';
   end if;
 
   insert into public.competition_match_answers (
