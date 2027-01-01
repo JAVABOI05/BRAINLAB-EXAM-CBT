@@ -10,6 +10,7 @@ import { getAuthRedirectUrl, sanitizeRedirectUrl } from "../lib/authRedirect";
 import { isAdminPinLocallyVerified } from "../lib/adminPinAuth";
 import { isGovernanceAdminRole, isInstructorRole } from "../lib/adminRoles";
 import { setCachedAdminSession, type AdminUser } from "../lib/adminAuth";
+import type { AdminRole } from "../lib/adminRoles";
 import { trackEvent } from "@/app/lib/analytics";
 import PasswordStrengthMeter from "@/app/components/ui/PasswordStrengthMeter";
 import { evaluatePasswordStrength } from "@/app/lib/passwordStrength";
@@ -58,12 +59,13 @@ function CentralLoginForm() {
       return;
     }
     const modeParam = searchParams.get("mode");
-    if (modeParam === "signin") {
-      setMode("signin");
-    } else {
-      // Default to signup when visitors click "Start Free"
+    if (modeParam === "signup") {
       setMode("signup");
       trackEvent("signup_started", { source: "url_param" });
+    } else {
+      // A direct visit to the authentication gateway is a sign-in intent.
+      // Public "Start Free" links should pass ?mode=signup explicitly.
+      setMode("signin");
     }
 
     let active = true;
@@ -146,7 +148,7 @@ function CentralLoginForm() {
       const adminObj: AdminUser = {
         id: session.user.id,
         email: session.user.email || "",
-        role: roleStr as any,
+        role: roleStr as AdminRole,
       };
       setCachedAdminSession(adminObj);
 
@@ -182,6 +184,13 @@ function CentralLoginForm() {
     await clearOperatorGate();
     const redirectParam = searchParams.get("redirect") || searchParams.get("next");
     const safeTarget = sanitizeRedirectUrl(redirectParam, "/dashboard");
+    const googleSignup = searchParams.get("authMode") === "signup" &&
+      (session.user.app_metadata?.provider === "google" ||
+       (Array.isArray(session.user.app_metadata?.providers) && session.user.app_metadata.providers.includes("google")));
+    if (googleSignup) {
+      router.replace(`/auth/setup-password?redirect=${encodeURIComponent(safeTarget)}`);
+      return;
+    }
     router.replace(safeTarget);
   }
 
@@ -291,7 +300,7 @@ function CentralLoginForm() {
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: getAuthRedirectUrl(`/auth/callback?redirect=${encodeURIComponent(safeRedirect)}`),
+          redirectTo: getAuthRedirectUrl(`/auth/callback?redirect=${encodeURIComponent(safeRedirect)}&authMode=${mode}`),
         },
       });
       if (oauthError) {
@@ -362,6 +371,7 @@ function CentralLoginForm() {
       const { error: otpError } = await supabase.auth.signInWithOtp({
         email: clean,
         options: {
+          shouldCreateUser: false,
           emailRedirectTo: getAuthRedirectUrl(`/auth/callback?redirect=${encodeURIComponent(safeRedirect)}`),
         },
       });
@@ -384,7 +394,7 @@ function CentralLoginForm() {
     setError("");
     setMessage("");
     const cleanToken = otpCode.trim();
-    if (!cleanToken || cleanToken.length < 6) {
+    if (!/^[0-9]{6}$/.test(cleanToken)) {
       setError("Please enter the 6-digit verification code sent to your email.");
       return;
     }
@@ -944,7 +954,7 @@ function CentralLoginForm() {
                               }}
                               className="font-bold text-sky-400 hover:text-sky-300 transition cursor-pointer"
                             >
-                              Forgot password?
+                              Forgot / set password?
                             </button>
                           </div>
                         )}
