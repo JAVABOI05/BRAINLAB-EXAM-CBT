@@ -543,7 +543,7 @@ export async function PATCH(req: NextRequest) {
           option_d: question.option_d,
           option_e: question.option_e || null,
           question_image_url: question.question_image_url || null,
-          topic: question.topic || question.category || null,
+          topic: question.topic || null,
           subtopic: question.subtopic || null,
           passage_id: question.passage_id || null,
           passage_title: question.passage_title || null,
@@ -658,6 +658,9 @@ export async function PATCH(req: NextRequest) {
         option_d: string;
         option_e?: string | null;
         question_image_url?: string | null;
+        topic?: string | null;
+        subtopic?: string | null;
+        reading_text_id?: string | null;
         passage_id?: string | null;
         passage_title?: string | null;
         passage_text?: string | null;
@@ -678,7 +681,7 @@ export async function PATCH(req: NextRequest) {
           option_d: question.option_d,
           option_e: question.option_e || null,
           question_image_url: question.question_image_url || null,
-          topic: question.topic || question.category || null,
+          topic: question.topic || null,
           subtopic: question.subtopic || null,
           passage_id: question.passage_id || null,
           passage_title: question.passage_title || null,
