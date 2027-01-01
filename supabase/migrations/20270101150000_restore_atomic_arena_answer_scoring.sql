@@ -1,5 +1,10 @@
 begin;
 
+-- A participant may answer each immutable match question only once. The
+-- unique index is the final concurrency guard (not merely an application check).
+create unique index if not exists competition_match_answers_once_per_question
+  on public.competition_match_answers (match_id, user_id, question_id);
+
 create or replace function public.record_competition_match_answer(
   p_match_id uuid,
   p_participant_id uuid,
@@ -18,20 +23,19 @@ as $function$
 declare
   v_match public.competition_matches%rowtype;
   v_participant public.competition_match_participants%rowtype;
-  v_points numeric := coalesce(p_points_awarded, 0);
+  v_expected_answer text;
+  v_question_marks numeric;
+  v_is_correct boolean;
+  v_points numeric;
   v_time numeric := greatest(coalesce(p_time_taken_seconds, 0), 0);
-  v_question_exists boolean := false;
 begin
-  -- Lock the match first so concurrent submissions cannot race the seat
-  -- identity or score_a/score_b projection.
+  -- Serialize all answer writes for a match, then lock the participant row.
   select * into v_match
   from public.competition_matches
   where id = p_match_id
   for update;
 
-  if not found then
-    raise exception 'Match not found';
-  end if;
+  if not found then raise exception 'Match not found'; end if;
   if v_match.status <> 'in_progress' then
     raise exception 'Match is not accepting answers';
   end if;
@@ -41,17 +45,36 @@ begin
   if nullif(trim(p_question_id), '') is null then
     raise exception 'Question ID is required';
   end if;
+  if upper(trim(coalesce(p_selected_option, ''))) not in ('A','B','C','D','E') then
+    raise exception 'A valid answer option is required';
+  end if;
 
-  select exists (
-    select 1
+  select
+    upper(trim(v_match.answer_keys_snapshot ->> p_question_id)),
+    coalesce(nullif(q.item ->> 'marks', '')::numeric, 1)
+  into v_expected_answer, v_question_marks
+  from (
+    select item
     from jsonb_array_elements(
       case when jsonb_typeof(v_match.questions_snapshot) = 'array'
         then v_match.questions_snapshot else '[]'::jsonb end
-    ) q
-    where coalesce(q->>'id', q->>'question_id') = p_question_id
-  ) into v_question_exists;
-  if not v_question_exists then
-    raise exception 'Question does not belong to this match';
+    ) item
+    where coalesce(item ->> 'id', item ->> 'question_id') = p_question_id
+    limit 1
+  ) q;
+
+  if not found or v_expected_answer is null then
+    raise exception 'Question or its answer key does not belong to this match';
+  end if;
+
+  v_is_correct := upper(trim(p_selected_option)) = v_expected_answer;
+  v_points := case when v_is_correct then greatest(coalesce(v_question_marks, 1), 0) else 0 end;
+
+  -- Reject inconsistent client/API grading payloads. The immutable server
+  -- snapshot above is the only source of truth for correctness and marks.
+  if coalesce(p_is_correct, false) <> v_is_correct
+     or coalesce(p_points_awarded, 0) <> v_points then
+    raise exception 'Submitted grading does not match the authoritative answer key';
   end if;
 
   select * into v_participant
@@ -68,14 +91,14 @@ begin
     match_id, participant_id, user_id, question_id, selected_option,
     is_correct, points_awarded, time_taken_seconds
   ) values (
-    p_match_id, p_participant_id, p_user_id, p_question_id, p_selected_option,
-    coalesce(p_is_correct, false), v_points, v_time
+    p_match_id, p_participant_id, p_user_id, p_question_id,
+    upper(trim(p_selected_option)), v_is_correct, v_points, v_time
   );
 
   update public.competition_match_participants as participant
-  set score = coalesce(participant.score, 0) + v_points,
-      current_question_index = coalesce(participant.current_question_index, 0) + 1,
-      total_time_spent_seconds = coalesce(participant.total_time_spent_seconds, 0) + v_time,
+  set score = participant.score + v_points,
+      current_question_index = participant.current_question_index + 1,
+      total_time_spent_seconds = participant.total_time_spent_seconds + v_time,
       current_question_started_at = now()
   where participant.id = p_participant_id
   returning participant.score, participant.current_question_index,
@@ -84,11 +107,11 @@ begin
 
   if p_user_id = v_match.participant_a_id then
     update public.competition_matches
-    set score_a = coalesce(score_a, 0) + v_points
+    set score_a = score_a + v_points
     where id = p_match_id;
-  elsif p_user_id = v_match.participant_b_id then
+  else
     update public.competition_matches
-    set score_b = coalesce(score_b, 0) + v_points
+    set score_b = score_b + v_points
     where id = p_match_id;
   end if;
 
