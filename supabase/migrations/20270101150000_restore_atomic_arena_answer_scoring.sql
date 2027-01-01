@@ -5,7 +5,9 @@ begin;
 create unique index if not exists competition_match_answers_once_per_question
   on public.competition_match_answers (match_id, user_id, question_id);
 
-drop function if exists public.record_competition_match_answer(uuid, uuid, uuid, text, text, boolean, numeric, numeric);\n\ncreate function public.record_competition_match_answer(
+drop function if exists public.record_competition_match_answer(uuid, uuid, uuid, text, text, boolean, numeric, numeric);
+
+create function public.record_competition_match_answer(
   p_match_id uuid,
   p_participant_id uuid,
   p_user_id uuid,
@@ -162,6 +164,7 @@ begin
     where id = p_match_id;
   end if;
 
+  points_awarded := v_points;
   return next;
 end;
 $function$;
