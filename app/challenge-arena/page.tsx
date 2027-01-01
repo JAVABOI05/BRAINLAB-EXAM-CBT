@@ -729,7 +729,7 @@ export default function ChallengeArenaPage() {
 
   // Server-recorded focus/tab-switch enforcement for official tournament attempts.
   useEffect(() => {
-    if (!activeExamSessionId || !activeExamComp || activeExamResult) return;
+    if (!activeExamSessionId || !activeExamComp || activeExamResult || securityCountdown !== null) return;
     const recordSecurityEvent = async (eventType: "tab_hidden" | "focus_lost") => {
       const now = Date.now();
       if (securityEventLock.current || now - lastSecurityEventAt.current < 1200) return;
@@ -745,8 +745,8 @@ export default function ChallengeArenaPage() {
         if (!response.ok) throw new Error(data.error || "Unable to record focus warning.");
         if (data.disabled) return;
         if (data.auto_submit) {
-          toast.error("The permitted tab-switch limit has been reached. Your attempt is being submitted.");
-          void handleSubmitAttempt();
+          toast.error("The permitted tab-switch limit has been reached. Your attempt will submit in 5 seconds.");
+          setSecurityCountdown(5);
         } else {
           toast.error(`Focus warning: ${data.violation_count} of ${data.violation_limit} permitted switches.`);
         }
@@ -766,7 +766,19 @@ export default function ChallengeArenaPage() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("blur", onBlur);
     };
-  }, [activeExamSessionId, activeExamComp, activeExamResult, handleSubmitAttempt]);
+  }, [activeExamSessionId, activeExamComp, activeExamResult, securityCountdown, handleSubmitAttempt]);
+
+  useEffect(() => {
+    if (securityCountdown === null || securityCountdown <= 0) return;
+    const timer = setTimeout(() => setSecurityCountdown((value) => value === null ? null : value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [securityCountdown]);
+
+  useEffect(() => {
+    if (securityCountdown !== 0) return;
+    void handleSubmitAttempt();
+    setSecurityCountdown(null);
+  }, [securityCountdown, handleSubmitAttempt]);
 
   // Helper for tier color
   const getTierColor = (tier: string) => {
@@ -1743,6 +1755,7 @@ export default function ChallengeArenaPage() {
                     : "bg-blue-500/20 text-blue-400 border-blue-500/30"
                 }`}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  {securityCountdown !== null && securityCountdown > 0 && <span className="mr-2 text-red-400">Auto-submit {securityCountdown}s</span>}
                   <span>
                     {Math.floor(activeExamTimeRemaining / 60)}:
                     {String(activeExamTimeRemaining % 60).padStart(2, "0")}
