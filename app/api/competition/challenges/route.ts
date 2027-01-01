@@ -53,7 +53,8 @@ export async function GET(req: NextRequest) {
     const { data: challenges, error } = await query;
     if (error) throw error;
 
-    const visibleChallenges = (challenges || []).filter((challenge) => !challenge.match?.archived_at);
+    // Keep challenge rows visible after match archival so the Closed tab can retain history.
+    const visibleChallenges = challenges || [];
     const teamIds = new Set<string>();
     visibleChallenges.forEach((item) => {
       if (item.challenger_team_id) teamIds.add(item.challenger_team_id);
