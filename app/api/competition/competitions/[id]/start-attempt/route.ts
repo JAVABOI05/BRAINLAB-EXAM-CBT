@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getUserFromRequest, getSupabaseServerClient } from "@/app/lib/supabaseServer";
+import { getUserFromRequest, getSupabaseServerClient, getSupabaseServiceRoleClient } from "@/app/lib/supabaseServer";
 import {
   generateCompetitionAssessmentSnapshot,
   normalizeClientQuestion,
@@ -505,7 +505,8 @@ export async function POST(
     }
 
     // 11. Save attempt snapshot with verified persistence
-    const { error: snapInsertErr } = await supabase
+    const snapshotWriter = getSupabaseServiceRoleClient();
+    const { error: snapInsertErr } = await snapshotWriter
       .from("competition_attempt_snapshots")
       .insert({
         session_id: sessionId,
@@ -546,7 +547,7 @@ export async function POST(
         .eq("id", existing.id);
 
       if (partUpdateErr) {
-        await supabase.from("competition_attempt_snapshots").delete().eq("session_id", sessionId);
+        await snapshotWriter.from("competition_attempt_snapshots").delete().eq("session_id", sessionId);
         logCompetitionDiagnostic({
           correlationId,
           competitionId: id,
