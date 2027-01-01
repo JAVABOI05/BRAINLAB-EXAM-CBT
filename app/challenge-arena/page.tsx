@@ -1521,7 +1521,7 @@ export default function ChallengeArenaPage() {
           <div className="flex flex-col gap-6">
             <div>
               <h2 className="text-xl font-black">Live Spectator Broadcasts</h2>
-              <p className="text-slate-400 text-xs">Only matches already in progress appear here. Waiting rooms and completed matches are excluded.</p>
+              <p className="text-slate-400 text-xs">Only matches already in progress appear here. Waiting rooms and completed matches are excluded; 1v1 scores respect the configured broadcast delay.</p>
             </div>
 
             {spectatorLoadError && <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-500">{spectatorLoadError} <button type="button" onClick={() => void loadArenaData()} className="ml-2 font-bold underline">Retry</button></div>}
