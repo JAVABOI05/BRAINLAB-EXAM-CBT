@@ -50,7 +50,7 @@ export default function ArenaSpectatorChat({ matchId }: { matchId: string }) {
 
   useEffect(() => {
     if (!available) return;
-    const interval = setInterval(() => load(token).catch(err => setError(err instanceof Error ? err.message : "Unable to refresh live reactions.")), 5000);
+    const interval = setInterval(() => load(token).catch(err => setError(err instanceof Error ? err.message : "Unable to refresh live reactions.")), 1500);
     return () => clearInterval(interval);
   }, [load, token, available]);
 
