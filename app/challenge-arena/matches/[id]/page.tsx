@@ -129,6 +129,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
         throw new Error(errJson.error || "Failed to load match room");
       }
       const data = await res.json();
+      setError(null);
       setMatch(data.match);
       setParticipants(data.participants || []);
       setMyAnswers(data.my_answers || {});
@@ -148,9 +149,10 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
 
   useEffect(() => {
     fetchMatch();
+    if (match?.status === "completed" || match?.status === "cancelled") return;
     const interval = setInterval(fetchMatch, 1000); // Keep opponent and spectator scoreboards responsive
     return () => clearInterval(interval);
-  }, [fetchMatch]);
+  }, [fetchMatch, match?.status]);
 
   useEffect(() => {
     if (!isSpectator || match?.status !== "in_progress") return;
