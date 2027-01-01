@@ -768,7 +768,8 @@ export async function DELETE(req: NextRequest) {
     let nextStatus = challenge.status;
     let cancelledLobbyMatchId: string | null = null;
 
-    if (challenge.status === "pending") {
+    if (challenge.status === "pending" || (challenge.status === "accepted" && !challenge.match_id)) {
+      // An accepted challenge with no linked match is an orphaned lobby record.
       nextStatus = "cancelled";
     } else if (challenge.status === "accepted" && challenge.match_id) {
       const { data: match, error: matchLookupError } = await supabase
