@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient, getUserFromRequest, resolveAdminRole } from "@/app/lib/supabaseServer";
+import { getSupabaseServerClient, getSupabaseServiceRoleClient, getUserFromRequest, resolveAdminRole } from "@/app/lib/supabaseServer";
 
 interface MatchParams {
   params: Promise<{ id: string }>;
@@ -149,6 +149,27 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
           avatar_url: profile.avatar_url || undefined,
         }]));
       }
+
+      // A participant's stored Arena name is the first fallback. For older
+      // matches where that field was saved as "Private player", resolve only
+      // the public-facing name metadata from Auth (never contact details).
+      const service = getSupabaseServiceRoleClient();
+      const unresolvedIds = userIds.filter((id) =>
+        !profilesMap[id] || !profilesMap[id].full_name || profilesMap[id].full_name === "Private player"
+      );
+      const authUsers = await Promise.all(unresolvedIds.map((id) => service.auth.admin.getUserById(id)));
+      unresolvedIds.forEach((id, index) => {
+        const metadata = authUsers[index]?.data?.user?.user_metadata || {};
+        const displayName = [metadata.full_name, metadata.name, metadata.preferred_name, metadata.username]
+          .find((value) => typeof value === "string" && value.trim().length >= 2);
+        if (typeof displayName === "string") {
+          profilesMap[id] = {
+            ...profilesMap[id],
+            full_name: displayName.trim().slice(0, 80),
+            username: displayName.trim().slice(0, 80),
+          };
+        }
+      });
     }
 
     // Apply result visibility before returning participant scores.
@@ -183,9 +204,8 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
       const { user_id: _privateUserId, ...publicParticipant } = participant;
       return {
         ...publicParticipant,
-        display_name: isSpectator
-          ? (profilesMap[participant.user_id]?.full_name || "Private player")
-          : participant.display_name,
+        display_name: profilesMap[participant.user_id]?.full_name ||
+          (participant.display_name && participant.display_name !== "Private player" ? participant.display_name : "BrainLab competitor"),
         seat: participant.team_id && participant.team_id === match.team_a_id
           ? "A"
           : participant.team_id && participant.team_id === match.team_b_id
@@ -197,7 +217,11 @@ export async function GET(req: NextRequest, { params }: MatchParams) {
             ? delayedScoresByUser[participant.user_id] || 0
             : participant.score)
           : null,
-        profile: profilesMap[participant.user_id] || { full_name: isSpectator ? "Private player" : participant.display_name || "Private player" },
+        profile: profilesMap[participant.user_id] || {
+          full_name: participant.display_name && participant.display_name !== "Private player"
+            ? participant.display_name
+            : "BrainLab competitor",
+        },
       };
     });
 
