@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
       ? await supabase.from("competition_public_profiles")
           .select("user_id, display_name")
           .in("user_id", participantIds)
+          .eq("visibility", "public")
       : { data: [], error: null };
     if (profilesError) throw profilesError;
     const profileNames = new Map((publicProfiles || []).map((profile) => [profile.user_id, profile.display_name]));
@@ -93,8 +94,8 @@ export async function GET(req: NextRequest) {
         ...safeMatch,
         metadata: {
           subject: typeof metadata.subject === "string" ? metadata.subject : "General",
-          player_a_name: profileNames.get(match.participant_a_id) || (typeof metadata.player_a_name === "string" ? metadata.player_a_name : "Player A"),
-          player_b_name: profileNames.get(match.participant_b_id) || (typeof metadata.player_b_name === "string" ? metadata.player_b_name : "Player B"),
+          player_a_name: profileNames.get(match.participant_a_id) || "Private player",
+          player_b_name: profileNames.get(match.participant_b_id) || "Private player",
         },
         score_a: canShowScores ? match.score_a : null,
         score_b: canShowScores ? match.score_b : null,
