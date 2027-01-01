@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, use } from "react";
+import { useEffect, useState, useCallback, use, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/app/lib/supabase";
@@ -87,6 +87,7 @@ interface MatchState {
     roster_size?: number;
     team_scoring_mode?: "sum" | "average" | "top_performers" | "custom";
     top_performer_count?: number;
+    anti_cheat?: { tab_switch_limit?: number; tab_switch_grace_seconds?: number };
   };
 }
 
@@ -104,6 +105,10 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myAnswers, setMyAnswers] = useState<Record<string, string>>({});
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+  const [focusCountdown, setFocusCountdown] = useState<number | null>(null);
+  const antiTabActiveRef = useRef(false);
+  const antiTabDeadlineRef = useRef<number | null>(null);
+  const focusTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
 
   // Active game play state
@@ -234,34 +239,86 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
     return () => clearInterval(hb);
   }, [matchId, isSpectator]);
 
-  // Record tab/app switching while a player is actively competing. The server
-  // counts violations and applies the configured match threshold.
+  // Match anti-cheat mirrors the assessment runner: a blur/hidden event
+  // starts a visible grace countdown. Returning before expiry clears the event;
+  // only an expired violation is recorded and counted by the server.
   useEffect(() => {
     if (!matchId || isSpectator || match?.status !== "in_progress") return;
-    const onVisibilityChange = async () => {
-      if (document.visibilityState !== "hidden") return;
+    const configuredGrace = Number(match.metadata?.anti_cheat?.tab_switch_grace_seconds);
+    const graceSeconds = Number.isFinite(configuredGrace) && configuredGrace >= 5
+      ? Math.min(120, Math.floor(configuredGrace))
+      : 15;
+    const clearViolation = () => {
+      if (focusTimerRef.current !== null) clearInterval(focusTimerRef.current);
+      focusTimerRef.current = null;
+      antiTabActiveRef.current = false;
+      antiTabDeadlineRef.current = null;
+      setFocusCountdown(null);
+    };
+    const reportViolation = async () => {
       try {
         const response = await arenaApiFetch(`/api/competition/matches/${matchId}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "security_event", event_type: "tab_hidden" }),
+          body: JSON.stringify({ action: "security_event", event_type: "focus_lost" }),
           keepalive: true,
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Unable to record focus violation.");
         if (data.auto_submitted) {
-          setSecurityNotice("The match was automatically submitted after repeated tab switches.");
+          setSecurityNotice("The match was automatically submitted after repeated focus violations.");
           await fetchMatch();
         } else {
-          setSecurityNotice(`Focus warning: ${data.violation_count} of ${data.violation_limit} permitted tab switches recorded.`);
+          setSecurityNotice(`Focus warning: ${data.violation_count} of ${data.violation_limit} permitted violations recorded.`);
         }
       } catch {
         setSecurityNotice("A focus change was detected, but its security event could not be confirmed. Stay on the match screen.");
       }
     };
+    const triggerViolation = () => {
+      if (antiTabActiveRef.current || document.visibilityState === "visible" && document.hasFocus()) return;
+      antiTabActiveRef.current = true;
+      antiTabDeadlineRef.current = Date.now() + graceSeconds * 1000;
+      setFocusCountdown(graceSeconds);
+      focusTimerRef.current = setInterval(() => {
+        const remaining = Math.max(0, Math.ceil(((antiTabDeadlineRef.current ?? Date.now()) - Date.now()) / 1000));
+        setFocusCountdown(remaining);
+        if (remaining <= 0) {
+          if (focusTimerRef.current !== null) clearInterval(focusTimerRef.current);
+          focusTimerRef.current = null;
+          antiTabActiveRef.current = false;
+          antiTabDeadlineRef.current = null;
+          setFocusCountdown(null);
+          void reportViolation();
+        }
+      }, 250);
+    };
+    const returnFromViolation = () => {
+      if (antiTabActiveRef.current && antiTabDeadlineRef.current !== null && Date.now() >= antiTabDeadlineRef.current) {
+        void reportViolation();
+        clearViolation();
+        return;
+      }
+      clearViolation();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") triggerViolation();
+      else if (document.visibilityState === "visible" && document.hasFocus()) returnFromViolation();
+    };
+    const onBlur = () => triggerViolation();
+    const onFocus = () => {
+      if (document.visibilityState === "visible") returnFromViolation();
+    };
     document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, [matchId, isSpectator, match?.status, fetchMatch]);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      clearViolation();
+    };
+  }, [matchId, isSpectator, match?.status, match?.metadata?.anti_cheat?.tab_switch_grace_seconds, fetchMatch]);
 
   // Handle Ready Up
   const handleToggleReady = async () => {
@@ -725,15 +782,34 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
                 </div>
               )}
 
-              {/* FINAL SCORES SUMMARY */}
+              {/* FINAL SCORES SUMMARY: participant view is always YOU vs OPPONENT.
+                  Database score_a/score_b remain fixed to challenger/acceptor seats. */}
               <div className={`grid grid-cols-2 gap-4 p-5 rounded-2xl border my-6 ${isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
                 <div className="text-center">
-                  <p className="text-xs text-slate-400 uppercase font-bold">{isSpectator ? (participantA?.display_name || "Player 1") : (myParticipant?.display_name || "You")}</p>
-                  <p className="text-2xl font-black text-blue-500 mt-1">{match.score_a === null ? "Hidden" : `${match.score_a} PTS`}</p>
+                  <p className="text-xs text-slate-400 uppercase font-bold">
+                    {isSpectator
+                      ? (isTeamMatch ? (match.metadata?.team_a_name || "Team A") : (participantA?.display_name || "Player 1"))
+                      : (isTeamMatch ? (myParticipant?.seat === "A" ? (match.metadata?.team_a_name || "Your team") : (match.metadata?.team_b_name || "Your team")) : (myParticipant?.display_name || "You"))}
+                  </p>
+                  <p className="text-2xl font-black text-blue-500 mt-1">
+                    {(() => {
+                      const score = isSpectator ? match.score_a : isTeamMatch ? (myParticipant?.seat === "A" ? liveTeamScoreA : liveTeamScoreB) : myParticipant?.score;
+                      return score === null || score === undefined ? "Hidden" : `${Number(score)} PTS`;
+                    })()}
+                  </p>
                 </div>
                 <div className="text-center border-l border-slate-700/40">
-                  <p className="text-xs text-slate-400 uppercase font-bold">{isSpectator ? (participantB?.display_name || "Player 2") : (opponentParticipant?.display_name || "Opponent")}</p>
-                  <p className="text-2xl font-black text-[#FF5238] mt-1">{match.score_b === null ? "Hidden" : `${match.score_b} PTS`}</p>
+                  <p className="text-xs text-slate-400 uppercase font-bold">
+                    {isSpectator
+                      ? (isTeamMatch ? (match.metadata?.team_b_name || "Team B") : (participantB?.display_name || "Player 2"))
+                      : (isTeamMatch ? (myParticipant?.seat === "A" ? (match.metadata?.team_b_name || "Opponent team") : (match.metadata?.team_a_name || "Opponent team")) : (opponentParticipant?.display_name || "Opponent"))}
+                  </p>
+                  <p className="text-2xl font-black text-[#FF5238] mt-1">
+                    {(() => {
+                      const score = isSpectator ? match.score_b : isTeamMatch ? (myParticipant?.seat === "A" ? liveTeamScoreB : liveTeamScoreA) : opponentParticipant?.score;
+                      return score === null || score === undefined ? "Hidden" : `${Number(score)} PTS`;
+                    })()}
+                  </p>
                 </div>
               </div>
 
@@ -798,6 +874,15 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
         {(isSpectator || myParticipant) && match.status === "in_progress" && <div className="mx-auto w-full max-w-5xl px-4 pb-8"><ArenaSpectatorChat matchId={match.id} /></div>}
       </main>
 
+        {focusCountdown !== null && !isSpectator && (
+          <div role="alertdialog" aria-modal="true" aria-live="assertive" className="fixed inset-0 z-[120] flex items-center justify-center bg-[#071a38]/95 px-6 text-center text-white backdrop-blur-2xl">
+            <div className="max-w-md rounded-3xl border border-amber-400/30 bg-[#0B1536] p-8 shadow-2xl">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-amber-300">Focus violation detected</p>
+              <p className="mt-3 text-6xl font-black tabular-nums">{focusCountdown}</p>
+              <p className="mt-3 text-sm text-slate-200">Return to the live match immediately. The match will record this violation when the countdown expires.</p>
+            </div>
+          </div>
+        )}
       {!isSpectator && <FloatingCalculator isOpen={calculatorOpen} onClose={() => setCalculatorOpen(false)} />}
 
       {/* DISPUTE / APPEAL MODAL */}
