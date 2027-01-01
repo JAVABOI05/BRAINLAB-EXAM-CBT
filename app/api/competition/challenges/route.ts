@@ -822,7 +822,7 @@ export async function DELETE(req: NextRequest) {
       }
     }
 
-    let updateQuery = supabase
+    const updateQuery = supabase
       .from("competition_challenges")
       .update({ status: nextStatus, metadata: nextMetadata })
       .eq("id", challengeId)
