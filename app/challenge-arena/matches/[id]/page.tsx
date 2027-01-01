@@ -104,6 +104,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [myAnswers, setMyAnswers] = useState<Record<string, string>>({});
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+  const [securityCountdown, setSecurityCountdown] = useState<number | null>(null);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
 
   // Active game play state
@@ -249,9 +250,9 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Unable to record focus violation.");
-        if (data.auto_submitted) {
-          setSecurityNotice("The match was automatically submitted after repeated tab switches.");
-          await fetchMatch();
+        if (data.auto_submit_required) {
+          setSecurityNotice("Tab-switch limit reached. The match will submit automatically in 5 seconds.");
+          setSecurityCountdown(5);
         } else {
           setSecurityNotice(`Focus warning: ${data.violation_count} of ${data.violation_limit} permitted tab switches recorded.`);
         }
@@ -262,6 +263,39 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [matchId, isSpectator, match?.status, fetchMatch]);
+
+  useEffect(() => {
+    if (securityCountdown === null || securityCountdown <= 0) return;
+    const timer = setTimeout(() => setSecurityCountdown((value) => value === null ? null : value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [securityCountdown]);
+
+  useEffect(() => {
+    if (securityCountdown !== 0) return;
+    let active = true;
+    (async () => {
+      try {
+        const response = await arenaApiFetch(`/api/competition/matches/${matchId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "security_auto_submit" }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Automatic submission failed.");
+        if (active) {
+          setSecurityNotice("The match was automatically submitted after repeated tab switches.");
+          setSecurityCountdown(null);
+          await fetchMatch();
+        }
+      } catch (error) {
+        if (active) {
+          setSecurityNotice(error instanceof Error ? error.message : "Automatic submission failed.");
+          setSecurityCountdown(null);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [securityCountdown, matchId, fetchMatch]);
 
   // Handle Ready Up
   const handleToggleReady = async () => {
@@ -456,7 +490,7 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
 
         {securityNotice && !isSpectator && (
           <div role="status" className="absolute left-1/2 top-full mt-1 z-50 -translate-x-1/2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-center text-xs font-semibold text-amber-500 shadow-lg">
-            {securityNotice}
+            {securityCountdown !== null && securityCountdown > 0 ? `${securityNotice} (${securityCountdown})` : securityNotice}
           </div>
         )}
 
