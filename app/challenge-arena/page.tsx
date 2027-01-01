@@ -204,6 +204,7 @@ export default function ChallengeArenaPage() {
   const [myTeamRole, setMyTeamRole] = useState<string | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [spectatorMatches, setSpectatorMatches] = useState<SpectatorMatch[]>([]);
+  const [spectatorLoadError, setSpectatorLoadError] = useState<string | null>(null);
 
   // Emergency Banner
   const [emergencyAlert, setEmergencyAlert] = useState<{ is_paused: boolean; announcement: string } | null>(null);
@@ -329,9 +330,12 @@ export default function ChallengeArenaPage() {
 
       // 7. Fetch Spectator Matches
       const specRes = await arenaApiFetch("/api/competition/spectators", { headers: authHeaders });
+      const specJson = await specRes.json().catch(() => ({}));
       if (specRes.ok) {
-        const specJson = await specRes.json();
         setSpectatorMatches(Array.isArray(specJson.matches) ? specJson.matches : []);
+        setSpectatorLoadError(null);
+      } else {
+        setSpectatorLoadError(specJson.error || "Live spectator broadcasts could not be loaded. Please retry.");
       }
     } catch (err) {
       console.error("Error loading arena data:", err);
@@ -1516,9 +1520,10 @@ export default function ChallengeArenaPage() {
           <div className="flex flex-col gap-6">
             <div>
               <h2 className="text-xl font-black">Live Spectator Broadcasts</h2>
-              <p className="text-slate-400 text-xs">Watch active matches with 30-second anti-cheat broadcast latency</p>
+              <p className="text-slate-400 text-xs">Only matches already in progress appear here. Waiting rooms and completed matches are excluded.</p>
             </div>
 
+            {spectatorLoadError && <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-500">{spectatorLoadError} <button type="button" onClick={() => void loadArenaData()} className="ml-2 font-bold underline">Retry</button></div>}
             {spectatorMatches.length === 0 ? (
               <div className={`p-12 rounded-3xl border text-center shadow-lg ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
                 <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center">
