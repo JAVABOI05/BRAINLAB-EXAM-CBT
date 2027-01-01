@@ -26,6 +26,9 @@ async function arenaApiFetch(input: RequestInfo | URL, init: RequestInit = {}) {
 interface QuestionSnapshot {
   id: string;
   question: string;
+  topic?: string | null;
+  subtopic?: string | null;
+  reading_text_id?: string | null;
   option_a: string;
   option_b: string;
   option_c: string;
@@ -605,6 +608,14 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
               </div>
             ) : currentQ ? (
               <div className={`p-6 sm:p-8 rounded-3xl border shadow-xl flex flex-col gap-6 ${isDark ? "bg-[#0D172E] border-slate-800" : "bg-white border-slate-200"}`}>
+                {(currentQ.topic || currentQ.subtopic || currentQ.passage_id) && (
+                  <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-blue-500">
+                    {currentQ.topic && <span className="rounded-full bg-blue-500/10 px-2.5 py-1">{currentQ.topic}</span>}
+                    {currentQ.subtopic && <span className="rounded-full bg-slate-500/10 px-2.5 py-1">{currentQ.subtopic}</span>}
+                    {currentQ.passage_id && !currentQ.passage_text && <span className="rounded-full bg-amber-500/10 px-2.5 py-1">Reference: {currentQ.passage_id}</span>}
+                  </div>
+                )}
+
                 {/* Passage header if comprehension */}
                 {currentQ.passage_text && (
                   <div className={`p-4 rounded-xl border text-xs leading-relaxed max-h-48 overflow-y-auto ${isDark ? "bg-[#0B1536] border-slate-700 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-700"}`}>
