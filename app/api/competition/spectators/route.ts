@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
       : { data: [], error: null };
     if (pendingProfilesError) throw pendingProfilesError;
     const pendingNames = new Map((pendingProfiles || []).map(profile => [profile.user_id, profile.display_name]));
-    const pendingChallenges = (pendingRows || []).map(row => ({
+    const pendingChallenges = (pendingRows || []).filter(row => pendingNames.has(row.challenger_id) && (!row.challenged_id || pendingNames.has(row.challenged_id))).map(row => ({
       id: row.id,
       subject: row.subject,
       question_count: row.question_count,
