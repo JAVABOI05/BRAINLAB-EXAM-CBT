@@ -439,6 +439,9 @@ export default function CompetitionArenaAdminPage() {
     e.preventDefault();
     setError(null);
     try {
+      // Convert browser-local datetime-local values to explicit UTC instants.
+      // A timezone-less value can otherwise be interpreted in the API server's timezone.
+      const toIsoDateTime = (value: string) => value ? new Date(value).toISOString() : null;
       const res = await authFetch("/api/competition/competitions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -450,10 +453,10 @@ export default function CompetitionArenaAdminPage() {
           visibility: newCompVisibility,
           access_mode: newCompAccessMode,
           approval_mode: newCompApprovalMode,
-          registration_opens_at: newCompRegistrationOpen || null,
-          registration_closes_at: newCompRegistrationClose || null,
-          start_time: newCompStartTime || null,
-          end_time: newCompEndTime || null,
+          registration_opens_at: toIsoDateTime(newCompRegistrationOpen),
+          registration_closes_at: toIsoDateTime(newCompRegistrationClose),
+          start_time: toIsoDateTime(newCompStartTime),
+          end_time: toIsoDateTime(newCompEndTime),
           max_participants: newCompMaxParticipants ? Number(newCompMaxParticipants) : null,
           allow_spectators: newCompAllowSpectators,
           spectator_mode: newCompSpectatorMode,

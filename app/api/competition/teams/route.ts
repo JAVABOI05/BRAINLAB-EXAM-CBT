@@ -281,7 +281,7 @@ export async function POST(req: NextRequest) {
       ? body.recruitment_mode
       : "invitation_only";
 
-    const { data: requestId, error: requestError } = await supabase.rpc(
+    const { data: requestId, error: requestError } = await service.rpc(
       "create_competition_team_request_atomic",
       {
         p_requested_by: user.id,
