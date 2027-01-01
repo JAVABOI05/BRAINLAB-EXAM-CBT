@@ -730,11 +730,10 @@ export default function ChallengeArenaPage() {
   // Server-recorded focus/tab-switch enforcement for official tournament attempts.
   useEffect(() => {
     if (!activeExamSessionId || !activeExamComp || activeExamResult) return;
-    let lastEventAt = 0;
     const recordSecurityEvent = async (eventType: "tab_hidden" | "focus_lost") => {
       const now = Date.now();
-      if (securityEventLock.current || now - lastEventAt < 1200) return;
-      lastEventAt = now;
+      if (securityEventLock.current || now - lastSecurityEventAt.current < 1200) return;
+      lastSecurityEventAt.current = now;
       securityEventLock.current = true;
       try {
         const response = await arenaApiFetch(`/api/competition/competitions/${activeExamComp.id}/security-event`, {
@@ -1899,7 +1898,7 @@ export default function ChallengeArenaPage() {
                               }`}>
                                 {opt.key}
                               </span>
-                              <span className="text-sm font-medium mt-0.5">{opt.text}</span>
+                              <span className="text-sm font-medium mt-0.5">{currentQ.option_images?.[opt.key] && <img src={currentQ.option_images[opt.key]} alt={`Option ${opt.key} illustration`} className="mb-2 max-h-28 max-w-full rounded-lg object-contain" />}{opt.text}</span>
                             </button>
                           );
                         })}
