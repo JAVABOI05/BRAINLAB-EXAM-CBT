@@ -725,15 +725,34 @@ export default function MatchRoomPage({ params }: { params: Promise<{ id: string
                 </div>
               )}
 
-              {/* FINAL SCORES SUMMARY */}
+              {/* FINAL SCORES SUMMARY: participant view is always YOU vs OPPONENT.
+                  Database score_a/score_b remain fixed to challenger/acceptor seats. */}
               <div className={`grid grid-cols-2 gap-4 p-5 rounded-2xl border my-6 ${isDark ? "bg-[#0B1536] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
                 <div className="text-center">
-                  <p className="text-xs text-slate-400 uppercase font-bold">{isSpectator ? (participantA?.display_name || "Player 1") : (myParticipant?.display_name || "You")}</p>
-                  <p className="text-2xl font-black text-blue-500 mt-1">{match.score_a === null ? "Hidden" : `${match.score_a} PTS`}</p>
+                  <p className="text-xs text-slate-400 uppercase font-bold">
+                    {isSpectator
+                      ? (isTeamMatch ? (match.metadata?.team_a_name || "Team A") : (participantA?.display_name || "Player 1"))
+                      : (isTeamMatch ? (myParticipant?.seat === "A" ? (match.metadata?.team_a_name || "Your team") : (match.metadata?.team_b_name || "Your team")) : (myParticipant?.display_name || "You"))}
+                  </p>
+                  <p className="text-2xl font-black text-blue-500 mt-1">
+                    {(() => {
+                      const score = isSpectator ? match.score_a : isTeamMatch ? (myParticipant?.seat === "A" ? liveTeamScoreA : liveTeamScoreB) : myParticipant?.score;
+                      return score === null || score === undefined ? "Hidden" : `${Number(score)} PTS`;
+                    })()}
+                  </p>
                 </div>
                 <div className="text-center border-l border-slate-700/40">
-                  <p className="text-xs text-slate-400 uppercase font-bold">{isSpectator ? (participantB?.display_name || "Player 2") : (opponentParticipant?.display_name || "Opponent")}</p>
-                  <p className="text-2xl font-black text-[#FF5238] mt-1">{match.score_b === null ? "Hidden" : `${match.score_b} PTS`}</p>
+                  <p className="text-xs text-slate-400 uppercase font-bold">
+                    {isSpectator
+                      ? (isTeamMatch ? (match.metadata?.team_b_name || "Team B") : (participantB?.display_name || "Player 2"))
+                      : (isTeamMatch ? (myParticipant?.seat === "A" ? (match.metadata?.team_b_name || "Opponent team") : (match.metadata?.team_a_name || "Opponent team")) : (opponentParticipant?.display_name || "Opponent"))}
+                  </p>
+                  <p className="text-2xl font-black text-[#FF5238] mt-1">
+                    {(() => {
+                      const score = isSpectator ? match.score_b : isTeamMatch ? (myParticipant?.seat === "A" ? liveTeamScoreB : liveTeamScoreA) : opponentParticipant?.score;
+                      return score === null || score === undefined ? "Hidden" : `${Number(score)} PTS`;
+                    })()}
+                  </p>
                 </div>
               </div>
 
